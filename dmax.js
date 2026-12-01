@@ -1451,7 +1451,7 @@
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
           if (isSseCt) {
-            ss(M_BUSY, false) // an open stream is not a pending request
+            if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
             if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats)
             else {
               ss(M_SSE_OPEN, true)
