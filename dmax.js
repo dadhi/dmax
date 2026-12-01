@@ -32,14 +32,13 @@
     const M_JSON = 'json', M_TEXT = 'text', M_HTML = 'html', M_FORM = 'form', M_SSE = 'sse'
     const M_BUSY = 'busy', M_COMPLETE = 'complete', M_ERR = 'err', M_CODE = 'code', M_STAT = 'stat'
     const M_NO_CACHE = 'noCache', M_HS = 'hs', M_HS_RAW = 'hsRaw', M_AUTH = 'auth'
-    const M_BROTLI = 'brotli', M_BR = 'br', M_GZIP = 'gzip', M_DEFLATE = 'deflate', M_COMPRESS = 'compress'
     const M_REPLACE='replace', M_MERGE='merge', M_APPEND='append', M_PREPEND='prepend', M_INC='inc', M_DEC='dec'
     const M_BEFORE = 'before', M_AFTER = 'after', M_INNER = 'inner', M_REMOVE = 'remove', M_OUTER = 'outer'
     const M_SSE_OPEN = 'open', M_SSE_CLOSE = 'close', M_RETRY = 'retry', M_ABORT = 'abort'
     const M_URL = 'url', M_BODY = 'body', M_HDR = 'h'
     const M_SPREAD = 'spread', M_SEND_ALL = 'sendAll', M_PATCH_ALL = 'patchAll', M_SYNC_ALL = 'syncAll'
     const M_DEBOUNCE_MS = 500, M_THROTTLE_MS = 500, M_RETRY_MS = 1000
-    const H_ACCEPT = 'accept', H_ACCEPT_ENCODING = 'accept-encoding', H_AUTHORIZATION = 'authorization'
+    const H_ACCEPT = 'accept', H_AUTHORIZATION = 'authorization'
     const H_CACHE_CONTROL = 'cache-control', H_CONTENT_TYPE = 'content-type', H_PRAGMA = 'pragma'
     const noProto = () => Object.create(null)
     const ACT_HS_EMPTY = Object.freeze(noProto())
@@ -565,14 +564,10 @@
       return Object.freeze(out)
     }
 
-    const buildActBaseHs = (isJson, isText, isHtml, isForm, isSse, noCache, enc) => {
+    const buildActBaseHs = (isJson, isText, isHtml, isForm, isSse, noCache) => {
       let hs = isJson ? ACT_HS_JSON : isForm ? ACT_HS_FORM : isText ? ACT_HS_TEXT : ACT_HS_EMPTY
       if (isHtml) hs = mergeActHs(hs, ACT_HS_HTML)
-      hs = isSse ? mergeActHs(hs, ACT_HS_SSE) : noCache ? mergeActHs(hs, ACT_HS_NO_CACHE) : hs
-      if (!enc) return hs
-      const out = hs === ACT_HS_EMPTY ? noProto() : cloneOwnProps(hs)
-      out[H_ACCEPT_ENCODING] = enc
-      return Object.freeze(out)
+      return isSse ? mergeActHs(hs, ACT_HS_SSE) : noCache ? mergeActHs(hs, ACT_HS_NO_CACHE) : hs
     }
 
     const isDigitsOnly = (s) => typeof s == 'string' && RE_DIGITS.test(s)
@@ -1323,7 +1318,6 @@
       const resultTa = findFirstKind(tars, SI)
       let statMod = null
       let isJson = false, isText = false, isHtml = false, isForm = false, isSse = false, noCache = false
-      let encBr = false, encGzip = false, encDeflate = false, encCompress = false
       let hdrsMod = null, authMod = null
       let hsNoKebab = false
       let sendAll = false, patchAll = false
@@ -1338,10 +1332,6 @@
         else if (mr === M_FORM) isForm = true
         else if (mr === M_SSE) noCache = isSse = true
         else if (mr === M_NO_CACHE) noCache = true
-        else if (mr === M_BROTLI || mr === M_BR) encBr = true
-        else if (mr === M_GZIP) encGzip = true
-        else if (mr === M_DEFLATE) encDeflate = true
-        else if (mr === M_COMPRESS) encCompress = true
         else if (mr === M_HS && !hdrsMod) hdrsMod = m
         else if (mr === M_HS_RAW) hsNoKebab = true
         else if (mr === M_AUTH && !authMod) authMod = m
@@ -1361,8 +1351,7 @@
       const actStats = mkActStats(statMod)
       const hdrsPath = hdrsMod?.path, authPath = authMod?.path
       const retryDelay = retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0
-      const enc = [encBr && 'br', encGzip && 'gzip', encDeflate && 'deflate', encCompress && 'compress'].filter(Boolean).join(', ')
-      const baseHs = buildActBaseHs(isJson, isText, isHtml, isForm, isSse, noCache, enc)
+      const baseHs = buildActBaseHs(isJson, isText, isHtml, isForm, isSse, noCache)
       const isGetOrDelete = method === 'GET' || method === 'DELETE'
       let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
       for (const add of adds) {
