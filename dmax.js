@@ -1480,7 +1480,8 @@
         }
       }
       const elSubs = upsert(_cleanupBoundSubs, el)
-      elSubs.push({ off: () => { dead = true, ++gen, clearTimeout(retryTm), activeAbort?.() } }) // removal ends the request and its retries
+      // removal ends retries and a ^sse stream; a one-shot request finishes: a command's answer often re-renders its own button
+      elSubs.push({ off: () => { dead = true, clearTimeout(retryTm), isSse && (++gen, activeAbort?.()) } })
       if (!trigs.length) { doRequest(); return }
       let ran = false
       for (const tr of trigs) {

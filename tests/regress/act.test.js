@@ -39,3 +39,13 @@ test('a non-2xx response is an error, not a result', async () => {
   assert.strictEqual(window.dm.req.code, 503)
   assert.ok(window.dm.req.err)
 })
+
+test('a command whose answer re-renders its own button still completes', async () => {
+  const { window, document } = await withFetch(`() => new Promise((res) => setTimeout(() => res({ ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => 'done' }), 20))`,
+    '<div id="w"><button id="b" data-m-post^stat.req:out@.click="\'/x\'"></button></div>')
+  document.getElementById('b').click()
+  document.getElementById('w').innerHTML = '<button id="b" data-m-post^stat.req:out@.click="\'/x\'"></button>'
+  await tick(60)
+  assert.strictEqual(window.dm.out, 'done')
+  assert.strictEqual(window.dm.req.busy, false)
+})
