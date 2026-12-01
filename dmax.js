@@ -193,19 +193,38 @@
       return s.f
     }
     const _compiledFnCache = new Map()
+    // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
+    const cacheFn = (key, fn) => { if (_compiledFnCache.set(key, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value) }
+    const fnBody = (val, dKey) => {
+      const returnPos = val.indexOf('return')
+      const body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
+      return `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
+    }
     const compileFn = (dVal, dKey, args = FN_ARGS) => {
       const cacheKey = args === FN_ARGS ? dVal + '\x00' + dKey : null
       if (cacheKey !== null && _compiledFnCache.has(cacheKey)) return _compiledFnCache.get(cacheKey)
-      let val = '' + dVal
-      const returnPos = val.indexOf('return')
-      let body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
-      body = `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
+      const val = '' + dVal
       let fn
-      try { fn = mkFn(args, body) }
+      try { fn = mkFn(args, fnBody(val, dKey)) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
-      // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
-      if (cacheKey !== null && _compiledFnCache.set(cacheKey, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value)
+      if (cacheKey !== null) cacheFn(cacheKey, fn)
       return fn;
+    }
+    // With a nonce every compile is a <script> insertion: compile the not yet seen expressions of these trees in one script.
+    // A syntax error fails the whole script; each expression then takes the one-by-one path, which names the bad one.
+    const precompile = (roots) => {
+      if (!NONCE) return
+      const keys = new Set(), bodies = []
+      for (const r of roots) for (const el of [r, ...r.querySelectorAll('*')]) for (const a of el.attributes || NIL) {
+        const n = a.name, k = a.value + '\x00' + n
+        if (n.indexOf(DM_KEY) || !a.value || /^data-m-(wc|no|it|dbg)/.test(n) || keys.has(k) || _compiledFnCache.has(k)) continue
+        keys.add(k), bodies.push(`function(${FN_ARGS}){${fnBody(a.value, n)}}`)
+      }
+      if (!keys.size) return
+      const s = document.createElement('script')
+      s.setAttribute('nonce', NONCE), s.text = `document.currentScript.f=[${bodies.join(',')}]`
+      document.head.appendChild(s).remove()
+      if (s.f) { let i = 0; for (const k of keys) cacheFn(k, s.f[i++]) }
     }
 
     const _dm = new Map()
@@ -1182,7 +1201,7 @@
     }
     const noOp = () => {}
     let observeCleanupRoot = noOp
-    const dmScan = (root = document.body) => (observeCleanupRoot(root), scanTree(root))
+    const dmScan = (root = document.body) => (observeCleanupRoot(root), precompile([root]), scanTree(root))
     const scanTree = (root) => {
       const nodes = [root], deferred = []
       for (let i = 0; i < nodes.length; ++i) {
@@ -1777,6 +1796,7 @@
       const m = !userSel && ns === 'html' && rawEls && HTML_ID_RE.exec(rawEls)
       const sel = userSel || (m ? '#' + (m[1] || m[2] || '') : '')
       const srcEls = parseSseEls(rawEls, ns)
+      precompile(srcEls)
       if (mode === M_REMOVE) {
         if (sel) for (const t of document.querySelectorAll(sel)) t.remove()
         else for (const src of srcEls) src.id ? document.getElementById(src.id)?.remove() : warn('patch-elements remove needs ids without selector')
