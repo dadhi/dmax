@@ -1380,7 +1380,7 @@
         ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null)
         try {
           const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
-          if (sendAll) for (const [siName, siVal] of _dm.entries()) bodyFields[siName] = siVal
+          if (sendAll) for (const [siName, siVal] of _dm.entries()) addDst[siName] = siVal
           for (const add of adds) {
             const val = add.isEv ? getElPrVal(add.taEl || el, add.path) : getSiValOrIt(add, el)
             if (add.spread) {
@@ -1390,7 +1390,7 @@
           }
           for (const [isBody, key, path, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = ref ? getSiValOrIt(ref, el) : _dm.get(path)
           let finalUrl = url, hasQ = finalUrl.includes('?')
-          for (const k in queryParams) finalUrl += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent('' + (queryParams[k] ?? '')), hasQ = true
+          for (const k in queryParams) finalUrl += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(typeof queryParams[k] === 'object' && queryParams[k] ? JSON.stringify(queryParams[k]) : '' + (queryParams[k] ?? '')), hasQ = true
           let hs = ACT_HS_EMPTY, sharedHs = 1
           if (hdrsPath) {
             const hdrObj = resolveMPathVal(hdrsPath)
