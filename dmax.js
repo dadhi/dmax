@@ -194,7 +194,8 @@
       let fn
       try { fn = Function(...args, body) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
-      if (cacheKey !== null) _compiledFnCache.set(cacheKey, fn)
+      // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
+      if (cacheKey !== null && _compiledFnCache.set(cacheKey, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value)
       return fn;
     }
 
@@ -1097,7 +1098,7 @@
         if (!mod) continue
         if (tr.isSi) {
           const sub = addTrSub(el, tr, mod, fn, elSubs)
-          sub.view = tars.length && !tars.some((t) => t.isSi)
+          sub.view = tars.length && tars.every((t) => t.isEv) // element props only: never replay history/window/document calls
           if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
           continue
         }
@@ -1622,7 +1623,7 @@
       for (let i = fl - 1; i >= 0; i--) { const n = fromAttrs[i].name; if (!to.hasAttribute(n)) from.removeAttribute(n), n.indexOf(DM_KEY) === 0 && (ch = 3) }
       return ch
     }
-    const insertScanned = (parent, node, before) => (parent.insertBefore(node, before), node.nodeType === ELEMENT_NODE && scanTree(node))
+    const insertScanned = (parent, node, before) => (parent.insertBefore(node, before), node.nodeType === ELEMENT_NODE && !parent.closest?.('[data-m-no],[data-m-no\\^scan]') && scanTree(node))
 
     // Reconcile from children to match to children with one forward pass.
     const morphChildren = (from, to) => {
