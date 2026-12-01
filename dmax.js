@@ -1096,8 +1096,8 @@
         const mod = compileTrMods(tr, globMods)
         if (!mod) continue
         if (tr.isSi) {
-
           const sub = addTrSub(el, tr, mod, fn, elSubs)
+          sub.view = tars.length && !tars.some((t) => t.isSi)
           if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
           continue
         }
@@ -1122,6 +1122,7 @@
         const mod = compileTrMods(tr, globMods)
         if (tr.isSi) {
           const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyClVal(adds, taEl, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
+          sub.view = true
           if (tr.isImmediate != false) invokeBoundSub(sub)
         } else {
           const prTa = tr.isEv ? getTrPrTa(el, dKey, tr, mod, E_TRIG_EL, E_TRIG_EV, false) : null
@@ -1147,6 +1148,7 @@
         const mod = compileTrMods(tr, globMods)
         if (tr.isSi) {
           const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyDisplayValue(taEl, inline, origDisp, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
+          sub.view = true
           if (tr.isImmediate != false) invokeBoundSub(sub)
         } else {
           const prTa = tr.isEv ? getTrPrTa(el, dKey, tr, mod, E_TRIG_EL, E_TRIG_EV, false) : null
@@ -1592,7 +1594,7 @@
       return true
     }
 
-    // true when a data-m attr changed; setAttribute would reject names like data-m-ex:x@.click
+    // 0/false: same; 1: changed; 3: a data-m attr changed. setAttribute would reject names like data-m-ex:x@.click
     const updateAttrs = (from, to) => {
       const toAttrs = to.attributes, fromAttrs = from.attributes, tl = toAttrs.length, fl = fromAttrs.length
       if (!fl && !tl) return false
@@ -1613,13 +1615,13 @@
           if (same) return false
         }
       }
-      let dm = false
+      let ch = 1
       for (let i = 0; i < tl; i++) {
         const ta = toAttrs[i], fa = fromAttrs.getNamedItem(ta.name)
-        if (!fa || fa.value !== ta.value) from.setAttributeNode(ta.cloneNode()), dm ||= ta.name.indexOf(DM_KEY) === 0
+        if (!fa || fa.value !== ta.value) from.setAttributeNode(ta.cloneNode()), ta.name.indexOf(DM_KEY) === 0 && (ch = 3)
       }
-      for (let i = fl - 1; i >= 0; i--) { const n = fromAttrs[i].name; if (!to.hasAttribute(n)) from.removeAttribute(n), dm ||= n.indexOf(DM_KEY) === 0 }
-      return dm
+      for (let i = fl - 1; i >= 0; i--) { const n = fromAttrs[i].name; if (!to.hasAttribute(n)) from.removeAttribute(n), n.indexOf(DM_KEY) === 0 && (ch = 3) }
+      return ch
     }
     const insertScanned = (parent, node, before) => (parent.insertBefore(node, before), node.nodeType === ELEMENT_NODE && scanTree(node))
 
@@ -1700,7 +1702,10 @@
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
       const scrollTop = from.scrollTop, scrollLeft = from.scrollLeft, keepScroll = scrollTop || scrollLeft
-      if (updateAttrs(from, to)) rewire(from)
+      const ch = updateAttrs(from, to)
+      if (ch & 2) rewire(from)
+      // the server markup lacks what bindings wrote (a bound class, title, style): replay the element's view bindings now, in this task
+      if (ch) for (const sub of _cleanupBoundSubs.get(from) || NIL) if (sub.view) invokeBoundSub(sub)
       if (textOnly) {
         if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
       } else if (fromFirst || toFirst) morphChildren(from, to)
