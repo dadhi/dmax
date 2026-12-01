@@ -1383,7 +1383,7 @@
       }
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
       const doRequest = async () => {
-        if (dead) return
+        if (dead) return // a removed element starts nothing, a pending retry included
         const url = urlFn ? urlFn(DM, el, null, null, null) : ''
         if (!url) return logErr('Error: dmAct: URL is empty in:', dKey)
         const my = ++gen; clearTimeout(retryTm); activeAbort?.()

@@ -49,3 +49,12 @@ test('a command whose answer re-renders its own button still completes', async (
   assert.strictEqual(window.dm.out, 'done')
   assert.strictEqual(window.dm.req.busy, false)
 })
+
+test('a failed request of a removed element does not retry', async () => {
+  const { window, document } = await withFetch(`() => new Promise((_, rej) => setTimeout(() => rej(new TypeError('offline')), 20))`,
+    '<button id="b" data-m-post^retry.10:out@.click="\'/x\'"></button>')
+  document.getElementById('b').click()
+  document.getElementById('b').remove()
+  await tick(80)
+  assert.strictEqual(window.calls.length, 1)
+})
