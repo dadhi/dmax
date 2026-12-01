@@ -1444,6 +1444,7 @@
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
           if (isSseCt) {
+            ss(M_BUSY, false) // an open stream is not a pending request
             if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats)
             else {
               ss(M_SSE_OPEN, true)
@@ -1465,7 +1466,7 @@
           if (my !== gen) return
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           activeAbort = null
-          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay)
+          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random()))
         } catch (err) {
           if (my !== gen) return
           activeAbort = null
@@ -1475,7 +1476,7 @@
             ss(M_ERR, err && err.message ? err.message : '' + err)
             ss(M_CODE, Number.isFinite(err && err.status) ? err.status : null)
             logErr('dmAct fail:', err)
-            if (retryDelay > 0) retryTm = setTimeout(doRequest, retryDelay)
+            if (retryDelay > 0 && err.status !== 401) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random())) // jitter spreads a fleet's reconnects; 401 is final
           }
         }
       }

@@ -298,7 +298,7 @@ SSE events:
 - `dm-elements` -- JSON patch (`html` required, `selector` and `mode` optional)
 - `dm-signals` -- JSON signal patch
 
-SSE lifecycle: `^stat.<signal>` for `open`/`close`, `^retry.N` for reconnect delay.
+SSE lifecycle: `^stat.<signal>` for `open`/`close` (`busy` turns false once the stream is open), `^retry.N` for the reconnect delay: a random 0.5N to 1.5N ms after the stream ends or fails, never after a 401.
 
 Uses `fetch` + `ReadableStream`: custom headers, request bodies, non-GET, explicit reconnect.
 
