@@ -1501,6 +1501,8 @@
     // ---- dmAct async tests ----
     // Tests run sequentially to avoid concurrent __reset() interference with shared _subs/_dm state.
     let _asyncChain = Promise.resolve()
+    // headless_tests awaits this so demo actions never race an async test's window.fetch stub
+    globalThis.__dmAsyncAssertsDone = () => _asyncChain
     function __asyncAssert(label, promiseFn) {
       _asyncChain = _asyncChain.then(() =>
         promiseFn().then(({ actual, expected }) => {
