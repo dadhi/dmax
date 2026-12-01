@@ -267,7 +267,6 @@ Headers:
 - `^hs.<signal>` -- spread a signal object as headers (kebab-cased)
 - `^hs-no-kebab` -- like `^hs`, preserves exact names
 - `^auth.<signal>` -- set `Authorization` from signal
-- `^brotli` / `^br` / `^gzip` / `^deflate` / `^compress` -- add to `Accept-Encoding`
 
 URL / body routing:
 - `^url.<path>` -- send named signal as query string

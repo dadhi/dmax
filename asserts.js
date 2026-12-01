@@ -303,12 +303,11 @@
       return calls
     }
     __assert(__testWireItCloneNoScan, [], [['data-m-ex:.', 'keep']], 'data-m-no^scan skips wiring subtree')
-    __assert(() => ({ ...buildActBaseHs(false, false, false, false, true, false, 'gzip') }), [], {
+    __assert(() => ({ ...buildActBaseHs(false, false, false, false, true, false) }), [], {
       accept: 'text/event-stream',
       'cache-control': 'no-cache',
-      pragma: 'no-cache',
-      'accept-encoding': 'gzip'
-    }, 'SSE base hs imply no-cache and accept-encoding')
+      pragma: 'no-cache'
+    }, 'SSE base hs imply no-cache')
     __assert(() => ({ ...buildActBaseHs(false, false, true, false, false, false, '') }), [], {
       accept: 'text/html'
     }, 'HTML base hs set accept to text/html')
@@ -1501,6 +1500,8 @@
     // ---- dmAct async tests ----
     // Tests run sequentially to avoid concurrent __reset() interference with shared _subs/_dm state.
     let _asyncChain = Promise.resolve()
+    // headless_tests awaits this so demo actions never race an async test's window.fetch stub
+    globalThis.__dmAsyncAssertsDone = () => _asyncChain
     function __asyncAssert(label, promiseFn) {
       _asyncChain = _asyncChain.then(() =>
         promiseFn().then(({ actual, expected }) => {
@@ -1771,29 +1772,6 @@
             cacheControl: 'no-cache',
             auth: 'Bearer 123'
           }
-        }
-      } finally { delete window.fetch }
-    })
-    __asyncAssert('compression mods set accept-encoding header consistently', async () => {
-      __reset()
-      let sentHs = null
-      window.fetch = (_url, init) => {
-        sentHs = init.headers
-        return Promise.resolve({
-          ok: true,
-          headers: { get: () => 'application/json' },
-          json: async () => ({ ok: true })
-        })
-      }
-      try {
-        const btn = document.createElement('button')
-        _dm.set('res', null)
-        dmAct(btn, 'data-m-get^br^gzip^deflate^compress:res@.click', '"https://api.test/enc"')
-        __fireEventSub(btn, 'click')
-        await new Promise(r => setTimeout(r, 0))
-        return {
-          actual: sentHs?.['accept-encoding'],
-          expected: 'br, gzip, deflate, compress'
         }
       } finally { delete window.fetch }
     })
