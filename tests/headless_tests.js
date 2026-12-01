@@ -290,6 +290,13 @@ const FETCH_FAILURE_RE = /dmAct fail/;
     await sleep(500);
     if (timeoutSpan.textContent.length) pass('Section6 timeout update'); else fail('Section6 timeout did not update');
 
+    // Section 6.a: mx-step "Step +1" accumulates (each click emits the next step)
+    const wcStep = doc.getElementById('wcStep'), stepBtn = wcStep && wcStep.shadowRoot && wcStep.shadowRoot.querySelector('button');
+    if (!stepBtn) fail('Section6a mx-step button missing'); else {
+      stepBtn.click(); stepBtn.click();
+      await sleep(30);
+      if (readState().wcPicked === 2) pass('Section6a mx-step Step +1 accumulates'); else fail('Section6a mx-step Step +1 stuck at: ' + readState().wcPicked);
+    }
     // Section 6.a: _viewed trigger
     const viewedSpan = doc.getElementById('viewedOut');
     if (!viewedSpan) { fail('Section6a viewedOut element missing'); } else {
