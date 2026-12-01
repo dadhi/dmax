@@ -84,6 +84,7 @@ const FETCH_FAILURE_RE = /dmAct fail/;
 
   try {
     await waitFor(() => /Tests \d+: Passed \d+, Failed 0/.test(doc.getElementById('summary')?.textContent || ''));
+    if (typeof window.__dmAsyncAssertsDone === 'function') await window.__dmAsyncAssertsDone();
     await sleep(100);
 
     const exampleLabels = Array.from(doc.querySelectorAll('#ported-examples .page'));
