@@ -160,7 +160,9 @@ event: dm-element
 data: <aside id="toast">saved</aside>
 
 event: dm-elements
-data: {"selector":"head title","mode":"outer","html":"<title>Orders · saved</title>"}
+data: selector head title
+data: mode outer
+data: html <title>Orders · saved</title>
 
 ```
 
@@ -183,7 +185,7 @@ event: dm-signals
 data: {"req":{"busy":true}}
 
 event: dm-elements
-data: {"selector":"#spinner","html":"<div id=\"spinner\">Loading…</div>","mode":"outer"}
+data: html <div id="spinner">Loading…</div>
 
 event: dm-signals
 data: {"items":[{"id":1,"title":"A"}],"req":{"busy":false,"complete":true}}

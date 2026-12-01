@@ -1826,17 +1826,17 @@
       }
     }
 
-    const flushSse = (applied, st, dKey) => {
+    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count]
       const args = st[1], ev = st[0]
       if (st[2] && args) {
-        if (ev === SSE_EVT_EL || ev === SSE_EVT_ELS) applyPatchEls(args), applied.push({ event: ev, args })
-        else if (ev === SSE_EVT_SIS) applyPatchSigs(dKey, args), applied.push({ event: ev, args })
+        if (ev === SSE_EVT_EL || ev === SSE_EVT_ELS) applyPatchEls(args), st[4]++
+        else if (ev === SSE_EVT_SIS) applyPatchSigs(dKey, args), st[4]++
       }
       st[0] = 'message', st[1] = null, st[2] = false, st[3] = ''
     }
-    const consumeSseLine = (raw, st, applied, dKey) => {
+    const consumeSseLine = (raw, st, dKey) => {
       const line = raw[raw.length - 1] === '\r' ? raw.slice(0, -1) : raw
-      if (!line) return flushSse(applied, st, dKey)
+      if (!line) return flushSse(st, dKey)
       if (line[0] === SSE_COMMENT) return
       const ci = line.indexOf(':'), field = ci < 0 ? line : line.slice(0, ci)
       let val = ci < 0 ? '' : line.slice(ci + 1)
@@ -1844,10 +1844,10 @@
       if (field === 'event') st[0] = val || 'message'
       else if (field === 'data') {
         st[2] = true
-        if (st[0] === SSE_EVT_EL) {
+        const ev = st[0] // dm-element is raw HTML; dm-signals is raw JSON or legacy `dmSignals {...}` / `onlyIfMissing true` fields
+        if (ev === SSE_EVT_EL || ev === SSE_EVT_SIS && (st[3] || val[0] === '{')) {
           const args = st[1] || (st[1] = noProto())
-          args[SSE_EL] = st[3] ? st[3] + '\n' + val : val
-          st[3] = args[SSE_EL]
+          args[ev === SSE_EVT_EL ? SSE_EL : SSE_SIS] = st[3] = st[3] ? st[3] + '\n' + val : val
           return
         }
         const si = val.indexOf(' ')
@@ -1858,28 +1858,23 @@
       }
     }
     const applySse = (raw, dKey = 'dmax-sse') => {
-      if (!raw) return NIL
-      const applied = [], text = '' + raw, st = ['message', null, false, '']
+      if (!raw) return 0
+      const text = '' + raw, st = ['message', null, false, '', 0]
       let start = 0, nl
       while ((nl = text.indexOf('\n', start)) >= 0) {
-        consumeSseLine(text.slice(start, nl), st, applied, dKey)
+        consumeSseLine(text.slice(start, nl), st, dKey)
         start = nl + 1
       }
-      if (start < text.length) consumeSseLine(text.slice(start), st, applied, dKey)
-      flushSse(applied, st, dKey)
-      return applied
+      if (start < text.length) consumeSseLine(text.slice(start), st, dKey)
+      flushSse(st, dKey)
+      return st[4]
     }
 
-    // Consume a text/event-stream response body incrementally using the Streams API.
-    // Applies dm-elements and dm-signals events as each SSE ev
-    // arrives rather than after the full response is buffered, lowering first-update
-    // latency and peak memory for large or long-lived streams.
-    // Falls back gracefully when the browser/environment does not expose a ReadableStream body.
-    // onOpen() is called once when the first chunk arrives; onClose(err) when the stream ends.
+    // Apply a text/event-stream body event by event as chunks arrive; returns the applied event count.
     const consumeSseStream = async (body, dKey, actStats) => {
-      if (!body || typeof body.getReader !== 'function') return NIL
+      if (!body || typeof body.getReader !== 'function') return 0
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
-      const applied = [], reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '']
+      const reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '', 0]
       let buf = '', opened = false
       try {
         for (;;) {
@@ -1888,21 +1883,21 @@
           if (!opened) opened = true, ss(M_SSE_OPEN, true), ss(M_SSE_CLOSE, false)
           buf += decoder.decode(value, { stream: true })
           let nl
-          while ((nl = buf.indexOf('\n')) >= 0) consumeSseLine(buf.slice(0, nl), st, applied, dKey), buf = buf.slice(nl + 1)
+          while ((nl = buf.indexOf('\n')) >= 0) consumeSseLine(buf.slice(0, nl), st, dKey), buf = buf.slice(nl + 1)
         }
         const trailing = decoder.decode()
         if (trailing) buf += trailing
-        if (buf) consumeSseLine(buf, st, applied, dKey)
-        flushSse(applied, st, dKey)
+        if (buf) consumeSseLine(buf, st, dKey)
+        flushSse(st, dKey)
       } catch (e) {
         ss(M_SSE_OPEN, false)
         ss(M_ERR, e.message || '' + e)
         logErr('SSE stream error:', e)
-        return applied
+        return st[4]
       }
       ss(M_SSE_OPEN, false)
       ss(M_SSE_CLOSE, true)
-      return applied
+      return st[4]
     }
 
     var applyDmaxPatchElements = applyPatchEls
