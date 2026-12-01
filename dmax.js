@@ -215,14 +215,15 @@
       }
       return el
     }
-    // Collect _wc subscriptions of bindings that resolve to this host now: its own
-    // registry plus descendants registered before the host got its _wc. Copy, never mutate.
+    // Collect the host's _wc subscriptions: its own registry plus descendants registered before the host
+    // got its _wc, except those inside a nested scope set up by data-m-si:_wc (WC_SCOPES). Copy, never mutate.
     // todo: @optimize walks the host subtree on every _wc write
+    const WC_SCOPES = new WeakSet()
     const getWcSubsFor = (host) => {
       const out = (_wcSubs.get(host) || NIL).slice(), stack = [host]
       while (stack.length) {
         const el = stack.pop()
-        if (el !== host) for (const sub of _wcSubs.get(el) || NIL) if (resolveWcHost(sub.el) === host) out.push(sub)
+        if (el !== host) for (const sub of _wcSubs.get(el) || NIL) { const h = resolveWcHost(sub.el); if (h === host || !WC_SCOPES.has(h)) out.push(sub) }
         if (el.shadowRoot) stack.push(el.shadowRoot)
         for (let ch = el.firstElementChild; ch; ch = ch.nextElementSibling) stack.push(ch)
       }
@@ -242,6 +243,7 @@
     // - data-m-si:foo:baz='`js expr ${42}`' // eval expr as Function body and set to all signals
     // - data-m-si:foo='el.Value * dm.bar' // you may use other signals and element props
     const initWcStore = (host, path, val) => {
+      WC_SCOPES.add(host)
       if (!path || !path.length) { host._wc = val && typeof val === 'object' ? val : noProto(); return }
       if (!host._wc || typeof host._wc !== 'object') host._wc = noProto()
       let parent = host._wc
