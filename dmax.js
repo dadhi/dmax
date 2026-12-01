@@ -1704,15 +1704,15 @@
       if (isFocused && (tag === 'INPUT' || tag === 'TEXTAREA')) {
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
+      const ctl = tag === 'INPUT' || tag === 'TEXTAREA', syncVal = ctl && !isFocused && from.defaultValue !== to.defaultValue, syncChk = ctl && from.defaultChecked !== to.defaultChecked
       const scrollTop = from.scrollTop, scrollLeft = from.scrollLeft, keepScroll = scrollTop || scrollLeft
       updateAttrs(from, to)
       if (textOnly) {
         if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
       } else if (fromFirst || toFirst) morphChildren(from, to)
-      if (keepScroll) {
-        if (from.scrollTop !== scrollTop) from.scrollTop = scrollTop
-        if (from.scrollLeft !== scrollLeft) from.scrollLeft = scrollLeft
-      }
+      if (syncVal) from.value = to.defaultValue // an edited control ignores its attributes; a changed server value wins unless focused
+      if (syncChk) from.checked = to.defaultChecked
+      if (keepScroll) { if (from.scrollTop !== scrollTop) from.scrollTop = scrollTop; if (from.scrollLeft !== scrollLeft) from.scrollLeft = scrollLeft }
       if (isFocused && selStart >= 0) {
         try { from.setSelectionRange(selStart, selEnd, selDir) } catch (_) {}
       } else if (isFocused && tag === 'SELECT') {
