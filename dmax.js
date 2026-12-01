@@ -1694,24 +1694,24 @@
         return doneMorph(root)
       }
       const fromFirst = from.firstChild, toFirst = to.firstChild, textOnly = fromFirst && toFirst && !fromFirst.nextSibling && !toFirst.nextSibling && fromFirst.nodeType === TEXT_NODE && toFirst.nodeType === TEXT_NODE
-      if (sameAttrs(from, to) && (!fromFirst && !toFirst || textOnly && fromFirst.nodeValue === toFirst.nodeValue)) return doneMorph(root)
-      const tag = from.tagName, isFocused = from === _morphActiveEl
+      const same = sameAttrs(from, to), isFocused = from === _morphActiveEl
+      if (same && !fromFirst && !toFirst) return doneMorph(root)
+      if (same && textOnly && (!isFocused || fromFirst.nodeValue === toFirst.nodeValue)) { // text leaf: no selection or attribute work
+        if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
+        return doneMorph(root)
+      }
+      const tag = from.tagName // no scroll capture: a scrollTop read per node forces layout
       let selStart = -1, selEnd = -1, selDir = 'none', selVal = null, selIdx = -1
       if (isFocused && (tag === 'INPUT' || tag === 'TEXTAREA')) {
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
-      const scrollTop = from.scrollTop, scrollLeft = from.scrollLeft, keepScroll = scrollTop || scrollLeft
-      const ch = updateAttrs(from, to)
+      const ch = same ? 0 : updateAttrs(from, to)
       if (ch & 2) rewire(from)
       // the server markup lacks what bindings wrote (a bound class, title, style): replay the element's view bindings now, in this task
       if (ch) for (const sub of _cleanupBoundSubs.get(from) || NIL) if (sub.view) invokeBoundSub(sub)
       if (textOnly) {
         if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
       } else if (fromFirst || toFirst) morphChildren(from, to)
-      if (keepScroll) {
-        if (from.scrollTop !== scrollTop) from.scrollTop = scrollTop
-        if (from.scrollLeft !== scrollLeft) from.scrollLeft = scrollLeft
-      }
       if (isFocused && selStart >= 0) {
         try { from.setSelectionRange(selStart, selEnd, selDir) } catch (_) {}
       } else if (isFocused && tag === 'SELECT') {
