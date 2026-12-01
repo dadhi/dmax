@@ -183,6 +183,16 @@
 
     const FN_ARGS = ['dm', 'el', 'trig', 'val', 'detail']
 
+    // <html data-nonce="..">: compile through a nonce'd <script>, so a CSP without 'unsafe-eval' still runs expressions
+    const NONCE = document.documentElement.dataset.nonce
+    const mkFn = (args, body) => {
+      if (!NONCE) return Function(...args, body)
+      const s = document.createElement('script')
+      s.setAttribute('nonce', NONCE), s.text = `document.currentScript.f=function(${args}){${body}}`
+      document.head.appendChild(s).remove()
+      if (!s.f) throw new SyntaxError('not compiled (syntax error or CSP nonce mismatch)')
+      return s.f
+    }
     const _compiledFnCache = new Map()
     const compileFn = (dVal, dKey, args = FN_ARGS) => {
       const cacheKey = args === FN_ARGS ? dVal + '\x00' + dKey : null
@@ -192,7 +202,7 @@
       let body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
       body = `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
       let fn
-      try { fn = Function(...args, body) }
+      try { fn = mkFn(args, body) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
       // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
       if (cacheKey !== null && _compiledFnCache.set(cacheKey, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value)
