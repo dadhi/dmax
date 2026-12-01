@@ -346,7 +346,6 @@
       } catch (e) { logErr('Error: Failed to set property:', e.message, '>>>', tar, 'on', el) }
       return obj[prop]
     }
-    const getComputedDisplay = (el) => (typeof window !== 'undefined' && window.getComputedStyle) ? window.getComputedStyle(el).display : ''
 
     const applyClVal = (adds, taEl, val) => {
       for (const add of adds) {
@@ -356,12 +355,13 @@
       }
     }
 
-    const applyDisplayValue = (taEl, inline, origDisp, val) => {
+    // Show restores the element's own inline display (or none at all); no getComputedStyle, which forced a style pass per bound element.
+    // shortcut: an element hidden only by a stylesheet is not forced visible; use data-m-cl for that
+    const applyDisplayValue = (taEl, inline, val) => {
       const d = taEl.style.display
-      if (!val){if (d !== 'none') taEl.style.display='none';return}
-      if (inline) taEl.style.display=origDisp
-      else if (d === 'none' || getComputedDisplay(taEl) === 'none') taEl.style.display=origDisp
-      else taEl.style.removeProperty('display')
+      if (!val) { if (d !== 'none') taEl.style.display = 'none' }
+      else if (inline) { if (d !== inline) taEl.style.display = inline }
+      else if (d) taEl.style.removeProperty('display')
     }
 
     const diffShapeShallow = (before, after) => {
@@ -1139,22 +1139,20 @@
       if (!trigs.length) return logErr('Error: dmSh requires at least one trigger in:', dKey)
       const taEl = getTaFromTars(el, dKey, tars)
       if (!taEl) return logErr('Error: dmSh target element not found in:', dKey)
-      const inline = (taEl.style && taEl.style.display) || ''
-      const computed = getComputedDisplay(taEl)
-      const origDisp = inline ? inline : (computed === 'none' || !computed ? 'block' : computed)
+      const inline = taEl.style.display !== 'none' && taEl.style.display || '' // an inline 'none' is the hidden state, not the one to restore
       const fn = dVal ? compileFn(dVal, dKey) : null
       if (dVal && !fn) return
       const elSubs = upsert(_cleanupBoundSubs, el)
       for (const tr of trigs) {
         const mod = compileTrMods(tr, globMods)
         if (tr.isSi) {
-          const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyDisplayValue(taEl, inline, origDisp, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
+          const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyDisplayValue(taEl, inline, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
           sub.view = true
           if (tr.isImmediate != false) invokeBoundSub(sub)
         } else {
           const prTa = tr.isEv ? getTrPrTa(el, dKey, tr, mod, E_TRIG_EL, E_TRIG_EV, false) : null
           if (tr.isEv && !prTa) return
-          if (addNonSiTrSub(el, tr, mod, (dm, _el, _trig, trigVal, detail) => applyDisplayValue(taEl, inline, origDisp, fn ? fn(dm, el, tr, trigVal, detail) : true), elSubs, false, prTa) == null) return
+          if (addNonSiTrSub(el, tr, mod, (dm, _el, _trig, trigVal, detail) => applyDisplayValue(taEl, inline, fn ? fn(dm, el, tr, trigVal, detail) : true), elSubs, false, prTa) == null) return
         }
       }
     }
