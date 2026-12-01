@@ -31,3 +31,11 @@ test('the reconnect delay is jittered between half and one and a half times ^ret
   await tick(45) // a fixed 60 ms delay has not reconnected yet; 0.5 x 60 = 30 ms has
   assert.ok(window.calls >= 2, 'calls ' + window.calls)
 })
+
+test('a stream that fails mid-way keeps its error in ^stat', async (t) => {
+  const { window } = await withFetch(t, `() => ${sse(`(() => { let n = 0; return () => n++ ? Promise.reject(new TypeError('network lost')) : Promise.resolve({ done: false, value: new TextEncoder().encode(': hi' + String.fromCharCode(10)) }) })()`)}`,
+    '<div data-m-get^sse^stat.feed@_init="\'/s\'"></div>')
+  await tick(20)
+  assert.strictEqual(window.dm.feed.err, 'network lost')
+  assert.strictEqual(window.dm.feed.open, false)
+})

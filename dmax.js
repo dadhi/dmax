@@ -1914,9 +1914,7 @@
         flushSse(st, dKey)
       } catch (e) {
         ss(M_SSE_OPEN, false)
-        ss(M_ERR, e.message || '' + e)
-        logErr('SSE stream error:', e)
-        return st[4]
+        throw e // the caller's error path keeps err/code and retries; an abort stays silent there
       }
       ss(M_SSE_OPEN, false)
       ss(M_SSE_CLOSE, true)
