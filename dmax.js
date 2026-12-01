@@ -709,11 +709,7 @@
     const _subs = new Map()
     const _debugEls = new Set()
     let _debugQueued = false
-    const upsert = (map, key) => {
-      let list = map.get(key)
-      if (!list) map.set(key, list = [])
-      return list
-    }
+    const upsert = (map, key) => { let list = map.get(key); if (!list) map.set(key, list = []); return list }
     const removeSiSub = (sub) => {
       const subs = isWcRoot(sub.trig.root) ? (sub.wcHost && _wcSubs.get(sub.wcHost)) : _subs.get(sub.trig.root)
       if (subs) for (let i = 0; i < subs.length; ++i) if (subs[i] === sub) { subs.splice(i, 1); return }
@@ -731,8 +727,7 @@
         if (ev) ev.taEl.removeEventListener(ev.evName, sub.fn, ev.opts)
         else if (sub.clearId != null) clearSubId(sub)
         else removeSiSub(sub)
-      } catch (_) {
-      }
+      } catch (_) { }
     }
     const PASSIVE_LISTENER_OPTS = Object.freeze({ passive: true })
     const ELEMENT_NODE = 1
@@ -1171,17 +1166,28 @@
       }
     }
     const dataM = {}
+    const _wired = new WeakMap() // el -> { attrName: [value, unbind] }
     const wireNode = (n, an, v) => {
       if (an.indexOf(DM_KEY) !== 0 || noScan(n)) return
       const rest = an.slice(DM_KEY.length), feEnd = indexFirst(rest, ALL, 0), fe = feEnd >= 0 ? rest.slice(0, feEnd) : rest
       const fn = dataM[fe]
-      if (fn) fn(n, an, v)
+      if (!fn) return
+      let w = _wired.get(n), old
+      if (!w) _wired.set(n, w = noProto())
+      else if (old = w[an]) { if (old[0] === v) return; old[1]() }
+      w[an] = [v, bindAddedSubs(n, () => fn(n, an, v))]
+    }
+    // after morph changed data-m attrs: unbind removed/changed, bind new
+    const rewire = (el) => {
+      const w = _wired.get(el)
+      if (w) for (const an in w) if (el.getAttribute(an) !== w[an][0]) w[an][1](), delete w[an]
+      for (const a of el.attributes) wireNode(el, a.name, a.value)
     }
     const noOp = () => {}
     let observeCleanupRoot = noOp
-    const dmScan = (root = document.body) => {
+    const dmScan = (root = document.body) => (observeCleanupRoot(root), scanTree(root))
+    const scanTree = (root) => {
       const nodes = [root], deferred = []
-      observeCleanupRoot(root)
       for (let i = 0; i < nodes.length; ++i) {
         const n = nodes[i]
         if (n.nodeType === 1 && noScan(n)) continue
@@ -1596,10 +1602,10 @@
       return true
     }
 
-    // Sync attributes from to onto from.
+    // true when a data-m attr changed; setAttribute would reject names like data-m-ex:x@.click
     const updateAttrs = (from, to) => {
       const toAttrs = to.attributes, fromAttrs = from.attributes, tl = toAttrs.length, fl = fromAttrs.length
-      if (!fl && !tl) return
+      if (!fl && !tl) return false
       if (fl === tl) {
         let same = true, re = false
         for (let i = 0; i < tl; i++) {
@@ -1607,26 +1613,25 @@
           if (fa.name !== ta.name) { same = false; re = true; break }
           if (fa.value !== ta.value) { same = false; break }
         }
-        if (same) return
+        if (same) return false
         if (re) {
           let same = true
           for (let i = 0; i < tl; i++) {
             const ta = toAttrs[i], fa = fromAttrs.getNamedItem(ta.name)
             if (!fa || fa.value !== ta.value) { same = false; break }
           }
-          if (same) return
+          if (same) return false
         }
       }
-      if (!tl) {
-        for (let i = fl - 1; i >= 0; i--) from.removeAttribute(fromAttrs[i].name)
-        return
-      }
+      let dm = false
       for (let i = 0; i < tl; i++) {
         const ta = toAttrs[i], fa = fromAttrs.getNamedItem(ta.name)
-        if (!fa || fa.value !== ta.value) from.setAttribute(ta.name, ta.value)
+        if (!fa || fa.value !== ta.value) from.setAttributeNode(ta.cloneNode()), dm ||= ta.name.indexOf(DM_KEY) === 0
       }
-      for (let i = fl - 1; i >= 0; i--) if (!to.hasAttribute(fromAttrs[i].name)) from.removeAttribute(fromAttrs[i].name)
+      for (let i = fl - 1; i >= 0; i--) { const n = fromAttrs[i].name; if (!to.hasAttribute(n)) from.removeAttribute(n), dm ||= n.indexOf(DM_KEY) === 0 }
+      return dm
     }
+    const insertScanned = (parent, node, before) => (parent.insertBefore(node, before), node.nodeType === ELEMENT_NODE && scanTree(node))
 
     // Reconcile from children to match to children with one forward pass.
     const morphChildren = (from, to) => {
@@ -1640,7 +1645,7 @@
       }
 
       if (!cur) {
-        for (; toChild; toChild = toChild.nextSibling) from.appendChild(toChild.cloneNode(true))
+        for (; toChild; toChild = toChild.nextSibling) insertScanned(from, toChild.cloneNode(true), null)
         return
       }
       if (!toChild) {
@@ -1667,7 +1672,7 @@
           if (match !== cur) from.insertBefore(match, cur || null)
           else cur = cur.nextSibling
           morph(match, toChild)
-        } else from.insertBefore(toChild.cloneNode(true), cur || null)
+        } else insertScanned(from, toChild.cloneNode(true), cur || null)
       }
 
       while (cur) {
@@ -1694,7 +1699,7 @@
       }
       if (from.nodeType !== ELEMENT_NODE || to.nodeType !== ELEMENT_NODE || noMorph(from) || noMorph(to)) return doneMorph(root)
       if (from.tagName !== to.tagName) {
-        if (from.parentNode) from.parentNode.replaceChild(to.cloneNode(true), from)
+        if (from.parentNode) insertScanned(from.parentNode, to.cloneNode(true), from), from.remove()
         return doneMorph(root)
       }
       const fromFirst = from.firstChild, toFirst = to.firstChild, textOnly = fromFirst && toFirst && !fromFirst.nextSibling && !toFirst.nextSibling && fromFirst.nodeType === TEXT_NODE && toFirst.nodeType === TEXT_NODE
@@ -1705,7 +1710,7 @@
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
       const scrollTop = from.scrollTop, scrollLeft = from.scrollLeft, keepScroll = scrollTop || scrollLeft
-      updateAttrs(from, to)
+      if (updateAttrs(from, to)) rewire(from)
       if (textOnly) {
         if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
       } else if (fromFirst || toFirst) morphChildren(from, to)
@@ -1749,14 +1754,12 @@
 
     const insertFragRelative = (taEl, srcEls, mode) => {
       if (!taEl || !srcEls || !srcEls.length) return
-      const frag = document.createDocumentFragment(), before = mode === M_PREPEND ? taEl.firstChild || null : mode === M_BEFORE ? taEl : taEl.nextSibling
-      for (const src of srcEls) frag.appendChild(src.cloneNode(true))
-      if (mode === M_APPEND) taEl.appendChild(frag)
-      else (mode === M_PREPEND ? taEl : taEl.parentNode)?.insertBefore(frag, before)
+      const parent = mode === M_APPEND || mode === M_PREPEND ? taEl : taEl.parentNode, before = mode === M_APPEND ? null : mode === M_PREPEND ? taEl.firstChild : mode === M_BEFORE ? taEl : taEl.nextSibling
+      if (parent) for (const src of srcEls) insertScanned(parent, src.cloneNode(true), before)
     }
     const applyPatchPair = (taEl, srcEl, mode, reuse = false) => {
       if (!taEl || !srcEl) return
-      if (mode === M_REPLACE) taEl.replaceWith(reuse ? srcEl : srcEl.cloneNode(true))
+      if (mode === M_REPLACE) taEl.parentNode && (insertScanned(taEl.parentNode, reuse ? srcEl : srcEl.cloneNode(true), taEl), taEl.remove())
       else if (mode === M_INNER) {
         const to = taEl.cloneNode(false)
         for (let ch = srcEl.firstChild; ch; ch = ch.nextSibling) to.appendChild(ch.cloneNode(true))
@@ -1770,10 +1773,6 @@
       const userSel = args.selector ? '' + args.selector : ''
       const m = !userSel && ns === 'html' && rawEls && HTML_ID_RE.exec(rawEls)
       const sel = userSel || (m ? '#' + (m[1] || m[2] || '') : '')
-      if (mode === M_REPLACE && ns === 'html' && rawEls) {
-        const tars = sel && getPatchTars(sel), tar = sel ? tars.length === 1 && tars[0] : null
-        if (tar) return void (tar.outerHTML = '' + rawEls)
-      }
       const srcEls = parseSseEls(rawEls, ns)
       if (mode === M_REMOVE) {
         if (sel) for (const t of document.querySelectorAll(sel)) t.remove()
@@ -1931,6 +1930,7 @@
           for (const sub of boundSubs) removeSubOrClearId(sub)
           _cleanupBoundSubs.delete(node)
         }
+        _wired.delete(node)
         const sr = node.shadowRoot
         if (sr) stack.push(sr)
         const children = node.children || NIL
@@ -1939,8 +1939,8 @@
     }
     const observer = new MutationObserver(records => {
       for (const rec of records)
-        for (const node of rec.removedNodes)
-          cleanupBoundSubsDeep(node)
+        for (const node of rec.removedNodes) // moved (still in the tree) keeps bindings
+          if (node.getRootNode() !== rec.target.getRootNode()) cleanupBoundSubsDeep(node)
     })
     const observedCleanupRoots = new WeakSet()
     observeCleanupRoot = (root) => {
