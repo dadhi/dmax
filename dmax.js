@@ -18,7 +18,6 @@
 
     const MOD = '^', TARG = ':', TRIG = '@', ADD = '+'
     const ALL = [MOD, TARG, TRIG, ADD]
-    const MODS = [MOD]
 
     const DOT = '.', ID = '#', NOT = '!', BRACKET_OPEN = '[', BRACKET_CLOSE = ']'
     const NAME_DELIMS = [DOT, BRACKET_OPEN]
@@ -191,7 +190,7 @@
       let val = '' + dVal
       const returnPos = val.indexOf('return')
       let body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
-      body = `try{ ${body} }catch(e){ console.error('[dmax]','eval ${dKey}:',e.message,${val}); return }`
+      body = `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
       let fn
       try { fn = Function(...args, body) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
@@ -216,17 +215,17 @@
       }
       return el
     }
-    // Collect _wc subscriptions from the host and its descendants.
+    // Collect the host's _wc subscriptions: its own registry plus descendants registered before the host
+    // got its _wc, except those inside a nested scope set up by data-m-si:_wc (WC_SCOPES). Copy, never mutate.
+    // todo: @optimize walks the host subtree on every _wc write
+    const WC_SCOPES = new WeakSet()
     const getWcSubsFor = (host) => {
-      const out = _wcSubs.get(host) || []
-      const stack = [host.firstElementChild]
+      const out = (_wcSubs.get(host) || NIL).slice(), stack = [host]
       while (stack.length) {
         const el = stack.pop()
-        if (!el) continue
-        const s = _wcSubs.get(el)
-        if (s && s.length) for (const sub of s) out.push(sub)
-        if (el.shadowRoot) for (let ch = el.shadowRoot.firstElementChild; ch; ch = ch.nextElementSibling) stack.push(ch)
-        for (let ch = el.lastElementChild; ch; ch = ch.previousElementSibling) stack.push(ch)
+        if (el !== host) for (const sub of _wcSubs.get(el) || NIL) { const h = resolveWcHost(sub.el); if (h === host || !WC_SCOPES.has(h)) out.push(sub) }
+        if (el.shadowRoot) stack.push(el.shadowRoot)
+        for (let ch = el.firstElementChild; ch; ch = ch.nextElementSibling) stack.push(ch)
       }
       return out
     }
@@ -244,6 +243,7 @@
     // - data-m-si:foo:baz='`js expr ${42}`' // eval expr as Function body and set to all signals
     // - data-m-si:foo='el.Value * dm.bar' // you may use other signals and element props
     const initWcStore = (host, path, val) => {
+      WC_SCOPES.add(host)
       if (!path || !path.length) { host._wc = val && typeof val === 'object' ? val : noProto(); return }
       if (!host._wc || typeof host._wc !== 'object') host._wc = noProto()
       let parent = host._wc
@@ -314,12 +314,12 @@
       const b = before, a = after
       if (Array.isArray(b)) { // means b is also an array
         if (!Array.isArray(a) || b.length != a.length) return true
-        for (let i = 0; i < b.length; ++i) if (valChangedDeep(b[i], a[i], ++depth)) return true
+        for (let i = 0; i < b.length; ++i) if (valChangedDeep(b[i], a[i], depth + 1)) return true
       } else if (b && typeof b === 'object') {
         if (!a || typeof a !== 'object') return true
         for (const k in b) {
           if (!(k in a)) return true
-          if (valChangedDeep(b[k], a[k], ++depth)) return true
+          if (valChangedDeep(b[k], a[k], depth + 1)) return true
         }
         for (const k in a) if (!(k in b)) return true
       } else if (a !== b) return true
@@ -958,20 +958,10 @@
 
     let syncDepth=0,MAX_SYNC_DEPTH=32;
     const setSiAndNotifySubsNDeep = (dKey, tar, val, host) => {
-      if (syncDepth++ > MAX_SYNC_DEPTH) return logErr(`Error: Infinite loop detected for signal: ${tar} (depth > ${MAX_SYNC_DEPTH}) in ${dKey}`)
-      try { return setSiAndNotifySubs(dKey, tar, val, host) } finally { syncDepth-- }
+      if (syncDepth > MAX_SYNC_DEPTH) return logErr(`Error: Infinite loop detected for signal: ${tar?.root} (depth > ${MAX_SYNC_DEPTH}) in ${dKey}`)
+      try { ++syncDepth; return setSiAndNotifySubs(dKey, tar, val, host) } finally { syncDepth-- }
     }
 
-    /**
-     * @typedef {(dm?: any, el?: any, trig?: any, trigVal?: any, detail?: any) => void} TriggerHandler
-     */
-
-    /**
-     * @param {TriggerHandler} fn
-     * @param {{ kind: string, root?: string, path?: any, not?: any }} trig
-     * @param {{ el?: any, trig: any, fn?: any, siChangeM?: any, ev?: { taEl: EventTarget, evName: string, opts: any } | null, clearId?: any } | undefined} [removeSub]
-     * @returns {TriggerHandler}
-     */
     const onRaf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(fn, 16)
     const getEvVal = (detail, dd = detail && detail.detail) => dd === undefined ? detail : dd && typeof dd === 'object' ? dd.value ?? dd.ms ?? dd : dd
     const applyTrMs = (fn, tr, mod, removeSub, readEl = null) => {
