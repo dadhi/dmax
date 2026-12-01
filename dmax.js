@@ -215,11 +215,15 @@
     const precompile = (roots) => {
       if (!NONCE) return
       const keys = new Set(), bodies = []
-      for (const r of roots) for (const el of [r, ...r.querySelectorAll('*')]) for (const a of el.attributes || NIL) {
-        const n = a.name, k = a.value + '\x00' + n
-        if (n.indexOf(DM_KEY) || !a.value || /^data-m-(wc|no|it|dbg)/.test(n) || keys.has(k) || _compiledFnCache.has(k)) continue
-        keys.add(k), bodies.push(`function(${FN_ARGS}){${fnBody(a.value, n)}}`)
+      const visit = (el) => {
+        for (const a of el.attributes) {
+          const n = a.name
+          if (n.charCodeAt(0) !== 100 || n.indexOf(DM_KEY) || !a.value || /^data-m-(wc|no|it|dbg)/.test(n)) continue // 100: 'd', most names are not data-m-*
+          const k = a.value + '\x00' + n
+          if (!keys.has(k) && !_compiledFnCache.has(k)) keys.add(k), bodies.push(`function(${FN_ARGS}){${fnBody(a.value, n)}}`)
+        }
       }
+      for (const r of roots) { if (r.attributes) visit(r); for (const el of r.querySelectorAll('*')) visit(el) } // r may be a ShadowRoot
       if (!keys.size) return
       const s = document.createElement('script')
       s.setAttribute('nonce', NONCE), s.text = `document.currentScript.f=[${bodies.join(',')}]`
