@@ -728,7 +728,8 @@
     const removeSubOrClearId = (sub) => {
       try {
         const ev = sub.ev
-        if (ev) ev.taEl.removeEventListener(ev.evName, sub.fn, ev.opts)
+        if (sub.off) sub.off() // owner-bound work such as a dmAct request
+        else if (ev) ev.taEl.removeEventListener(ev.evName, sub.fn, ev.opts)
         else if (sub.clearId != null) clearSubId(sub)
         else removeSiSub(sub)
       } catch (_) {
@@ -1356,7 +1357,7 @@
       const enc = [encBr && 'br', encGzip && 'gzip', encDeflate && 'deflate', encCompress && 'compress'].filter(Boolean).join(', ')
       const baseHs = buildActBaseHs(isJson, isText, isHtml, isForm, isSse, noCache, enc)
       const isGetOrDelete = method === 'GET' || method === 'DELETE'
-      let activeAbort = null
+      let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
       for (const add of adds) {
         const ap = add.path
         add.key = (ap ? ap.at(-1) : add.root) || 'value'
@@ -1375,8 +1376,10 @@
       }
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
       const doRequest = async () => {
+        if (dead) return
         const url = urlFn ? urlFn(DM, el, null, null, null) : ''
         if (!url) return logErr('Error: dmAct: URL is empty in:', dKey)
+        const my = ++gen; clearTimeout(retryTm); activeAbort?.()
         ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null)
         try {
           const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
@@ -1436,6 +1439,8 @@
           if (body != null) init.body = body
           if (ac) init.signal = ac.signal
           const res = await window.fetch(finalUrl, init)
+          if (my !== gen) return
+          if (res.ok === false) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
           if (isSseCt) {
@@ -1453,13 +1458,16 @@
             applyPatchEls({ [SSE_ELS]: payload, selector, mode })
           } else {
             payload = isJsonContentType(ct) ? await res.json() : await res.text()
+            if (my !== gen) return
             applyActPayload(dKey, resultTa, payload, resultMode, el)
             if (patchAll) patchMatchingSis(dKey, payload, resultMode)
           }
+          if (my !== gen) return
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           activeAbort = null
-          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) setTimeout(doRequest, retryDelay)
+          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay)
         } catch (err) {
+          if (my !== gen) return
           activeAbort = null
           const isAbort = err && err.name === 'AbortError'
           ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true)
@@ -1467,12 +1475,13 @@
             ss(M_ERR, err && err.message ? err.message : '' + err)
             ss(M_CODE, Number.isFinite(err && err.status) ? err.status : null)
             logErr('dmAct fail:', err)
-            if (retryDelay > 0) setTimeout(doRequest, retryDelay)
+            if (retryDelay > 0) retryTm = setTimeout(doRequest, retryDelay)
           }
         }
       }
-      if (!trigs.length) { doRequest(); return }
       const elSubs = upsert(_cleanupBoundSubs, el)
+      elSubs.push({ off: () => { dead = true, ++gen, clearTimeout(retryTm), activeAbort?.() } }) // removal ends the request and its retries
+      if (!trigs.length) { doRequest(); return }
       let ran = false
       for (const tr of trigs) {
         if (!tr.isSi && !tr.isEv && !tr.isSp) return logErr('dmAct bad trigger:', tr.kind, dKey)
