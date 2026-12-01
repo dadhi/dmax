@@ -1567,7 +1567,6 @@
     globalThis.dmWc = dmWc
     dataM.si = dmSi; dataM.ex = dmEx; dataM.it = dmIt; dataM.wc = dmWcAttr; dataM.cl = dmCl; dataM.sh = dmSh; dataM.dbg = dmDbg; dataM.no = dmNo
     dataM.get = dataM.post = dataM.put = dataM.patch = dataM.delete = dmAct
-    const sameKind = (a, b) => a.nodeType !== b.nodeType ? false : a.nodeType !== ELEMENT_NODE ? true : a.id && b.id ? a.id === b.id : a.tagName === b.tagName
     const sameSlot = (a, b) => a.nodeType !== b.nodeType ? false : a.nodeType !== ELEMENT_NODE ? true : a.id || b.id ? a.id === b.id : a.tagName === b.tagName
 
     const _HTML_PARSE_TEMPLATE = document.createElement('template')
@@ -1661,7 +1660,7 @@
         if (toId && ids && (match = ids[toId])) delete ids[toId]
         else {
           while (keyed && cur && cur.nodeType === ELEMENT_NODE && cur.id && ids[cur.id]) cur = cur.nextSibling
-          if (cur && sameKind(cur, toChild)) match = cur
+          if (cur && sameSlot(cur, toChild)) match = cur // an id only ever matches the same id
         }
         if (match) {
           if (match !== cur) from.insertBefore(match, cur || null)
