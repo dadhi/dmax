@@ -1501,6 +1501,8 @@
     // ---- dmAct async tests ----
     // Tests run sequentially to avoid concurrent __reset() interference with shared _subs/_dm state.
     let _asyncChain = Promise.resolve()
+    // headless_tests awaits this so demo actions never race an async test's window.fetch stub
+    globalThis.__dmAsyncAssertsDone = () => _asyncChain
     function __asyncAssert(label, promiseFn) {
       _asyncChain = _asyncChain.then(() =>
         promiseFn().then(({ actual, expected }) => {
@@ -2383,7 +2385,7 @@
         ].join('\n')
         const applied = applySse(stream, 't')
         return {
-          events: applied.length,
+          events: applied,
           sseVal: _dm.get('sseVal'),
           txt: root.querySelector('#ds-target')?.textContent || '',
           removed: root.querySelector('.rm') === null
@@ -2393,10 +2395,10 @@
     __assert(__tDmaxSseStreamAppliesBothEvents, [], { events: 3, sseVal: 11, txt: 'new', removed: true }, 'dmax: SSE stream applies patch-signals and patch-elements')
     __assert(() => getPatchTars('') === NIL, [], true, 'getPatchTars uses NIL for empty selector')
     __assert(() => parseSseEls('', 'html') === NIL, [], true, 'parseSseEls uses NIL for empty html')
-    __assert(() => applySse('', 't') === NIL, [], true, 'applySse uses NIL for empty input')
-    __asyncAssert('consumeSseStream uses NIL when stream body is missing', async () => {
+    __assert(() => applySse('', 't') === 0, [], true, 'applySse returns 0 applied events for empty input')
+    __asyncAssert('consumeSseStream returns 0 when stream body is missing', async () => {
       return {
-        actual: await consumeSseStream(null, 't') === NIL,
+        actual: await consumeSseStream(null, 't') === 0,
         expected: true
       }
     })
@@ -2443,7 +2445,7 @@
         ].join('\n')
         const applied = applySse(stream, 't')
         return {
-          events: applied.length,
+          events: applied,
           burstVal: _dm.get('burstVal'),
           a: root.querySelector('#burst-a')?.textContent || '',
           b: root.querySelector('#burst-b')?.textContent || '',
@@ -2469,7 +2471,7 @@
           ''
         ].join('\n')
         const applied = applySse(stream, 't')
-        return { events: applied.length, txt: root.querySelector('#same-id')?.textContent || '' }
+        return { events: applied, txt: root.querySelector('#same-id')?.textContent || '' }
       } finally { root.remove() }
     }
     __assert(__tDmaxSseMultiplePatchesSameId, [], { events: 3, txt: 'three' }, 'dmax: SSE applies multiple same-id patches in order and keeps the last result')

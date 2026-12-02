@@ -18,7 +18,6 @@
 
     const MOD = '^', TARG = ':', TRIG = '@', ADD = '+'
     const ALL = [MOD, TARG, TRIG, ADD]
-    const MODS = [MOD]
 
     const DOT = '.', ID = '#', NOT = '!', BRACKET_OPEN = '[', BRACKET_CLOSE = ']'
     const NAME_DELIMS = [DOT, BRACKET_OPEN]
@@ -191,7 +190,7 @@
       let val = '' + dVal
       const returnPos = val.indexOf('return')
       let body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
-      body = `try{ ${body} }catch(e){ console.error('[dmax]','eval ${dKey}:',e.message,${val}); return }`
+      body = `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
       let fn
       try { fn = Function(...args, body) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
@@ -216,17 +215,17 @@
       }
       return el
     }
-    // Collect _wc subscriptions from the host and its descendants.
+    // Collect the host's _wc subscriptions: its own registry plus descendants registered before the host
+    // got its _wc, except those inside a nested scope set up by data-m-si:_wc (WC_SCOPES). Copy, never mutate.
+    // todo: @optimize walks the host subtree on every _wc write
+    const WC_SCOPES = new WeakSet()
     const getWcSubsFor = (host) => {
-      const out = _wcSubs.get(host) || []
-      const stack = [host.firstElementChild]
+      const out = (_wcSubs.get(host) || NIL).slice(), stack = [host]
       while (stack.length) {
         const el = stack.pop()
-        if (!el) continue
-        const s = _wcSubs.get(el)
-        if (s && s.length) for (const sub of s) out.push(sub)
-        if (el.shadowRoot) for (let ch = el.shadowRoot.firstElementChild; ch; ch = ch.nextElementSibling) stack.push(ch)
-        for (let ch = el.lastElementChild; ch; ch = ch.previousElementSibling) stack.push(ch)
+        if (el !== host) for (const sub of _wcSubs.get(el) || NIL) { const h = resolveWcHost(sub.el); if (h === host || !WC_SCOPES.has(h)) out.push(sub) }
+        if (el.shadowRoot) stack.push(el.shadowRoot)
+        for (let ch = el.firstElementChild; ch; ch = ch.nextElementSibling) stack.push(ch)
       }
       return out
     }
@@ -244,6 +243,7 @@
     // - data-m-si:foo:baz='`js expr ${42}`' // eval expr as Function body and set to all signals
     // - data-m-si:foo='el.Value * dm.bar' // you may use other signals and element props
     const initWcStore = (host, path, val) => {
+      WC_SCOPES.add(host)
       if (!path || !path.length) { host._wc = val && typeof val === 'object' ? val : noProto(); return }
       if (!host._wc || typeof host._wc !== 'object') host._wc = noProto()
       let parent = host._wc
@@ -314,12 +314,12 @@
       const b = before, a = after
       if (Array.isArray(b)) { // means b is also an array
         if (!Array.isArray(a) || b.length != a.length) return true
-        for (let i = 0; i < b.length; ++i) if (valChangedDeep(b[i], a[i], ++depth)) return true
+        for (let i = 0; i < b.length; ++i) if (valChangedDeep(b[i], a[i], depth + 1)) return true
       } else if (b && typeof b === 'object') {
         if (!a || typeof a !== 'object') return true
         for (const k in b) {
           if (!(k in a)) return true
-          if (valChangedDeep(b[k], a[k], ++depth)) return true
+          if (valChangedDeep(b[k], a[k], depth + 1)) return true
         }
         for (const k in a) if (!(k in b)) return true
       } else if (a !== b) return true
@@ -958,20 +958,10 @@
 
     let syncDepth=0,MAX_SYNC_DEPTH=32;
     const setSiAndNotifySubsNDeep = (dKey, tar, val, host) => {
-      if (syncDepth++ > MAX_SYNC_DEPTH) return logErr(`Error: Infinite loop detected for signal: ${tar} (depth > ${MAX_SYNC_DEPTH}) in ${dKey}`)
-      try { return setSiAndNotifySubs(dKey, tar, val, host) } finally { syncDepth-- }
+      if (syncDepth > MAX_SYNC_DEPTH) return logErr(`Error: Infinite loop detected for signal: ${tar?.root} (depth > ${MAX_SYNC_DEPTH}) in ${dKey}`)
+      try { ++syncDepth; return setSiAndNotifySubs(dKey, tar, val, host) } finally { syncDepth-- }
     }
 
-    /**
-     * @typedef {(dm?: any, el?: any, trig?: any, trigVal?: any, detail?: any) => void} TriggerHandler
-     */
-
-    /**
-     * @param {TriggerHandler} fn
-     * @param {{ kind: string, root?: string, path?: any, not?: any }} trig
-     * @param {{ el?: any, trig: any, fn?: any, siChangeM?: any, ev?: { taEl: EventTarget, evName: string, opts: any } | null, clearId?: any } | undefined} [removeSub]
-     * @returns {TriggerHandler}
-     */
     const onRaf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(fn, 16)
     const getEvVal = (detail, dd = detail && detail.detail) => dd === undefined ? detail : dd && typeof dd === 'object' ? dd.value ?? dd.ms ?? dd : dd
     const applyTrMs = (fn, tr, mod, removeSub, readEl = null) => {
@@ -1836,17 +1826,17 @@
       }
     }
 
-    const flushSse = (applied, st, dKey) => {
+    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count]
       const args = st[1], ev = st[0]
       if (st[2] && args) {
-        if (ev === SSE_EVT_EL || ev === SSE_EVT_ELS) applyPatchEls(args), applied.push({ event: ev, args })
-        else if (ev === SSE_EVT_SIS) applyPatchSigs(dKey, args), applied.push({ event: ev, args })
+        if (ev === SSE_EVT_EL || ev === SSE_EVT_ELS) applyPatchEls(args), st[4]++
+        else if (ev === SSE_EVT_SIS) applyPatchSigs(dKey, args), st[4]++
       }
       st[0] = 'message', st[1] = null, st[2] = false, st[3] = ''
     }
-    const consumeSseLine = (raw, st, applied, dKey) => {
+    const consumeSseLine = (raw, st, dKey) => {
       const line = raw[raw.length - 1] === '\r' ? raw.slice(0, -1) : raw
-      if (!line) return flushSse(applied, st, dKey)
+      if (!line) return flushSse(st, dKey)
       if (line[0] === SSE_COMMENT) return
       const ci = line.indexOf(':'), field = ci < 0 ? line : line.slice(0, ci)
       let val = ci < 0 ? '' : line.slice(ci + 1)
@@ -1854,10 +1844,10 @@
       if (field === 'event') st[0] = val || 'message'
       else if (field === 'data') {
         st[2] = true
-        if (st[0] === SSE_EVT_EL) {
+        const ev = st[0] // dm-element is raw HTML; dm-signals is raw JSON or legacy `dmSignals {...}` / `onlyIfMissing true` fields
+        if (ev === SSE_EVT_EL || ev === SSE_EVT_SIS && (st[3] || val[0] === '{')) {
           const args = st[1] || (st[1] = noProto())
-          args[SSE_EL] = st[3] ? st[3] + '\n' + val : val
-          st[3] = args[SSE_EL]
+          args[ev === SSE_EVT_EL ? SSE_EL : SSE_SIS] = st[3] = st[3] ? st[3] + '\n' + val : val
           return
         }
         const si = val.indexOf(' ')
@@ -1868,28 +1858,23 @@
       }
     }
     const applySse = (raw, dKey = 'dmax-sse') => {
-      if (!raw) return NIL
-      const applied = [], text = '' + raw, st = ['message', null, false, '']
+      if (!raw) return 0
+      const text = '' + raw, st = ['message', null, false, '', 0]
       let start = 0, nl
       while ((nl = text.indexOf('\n', start)) >= 0) {
-        consumeSseLine(text.slice(start, nl), st, applied, dKey)
+        consumeSseLine(text.slice(start, nl), st, dKey)
         start = nl + 1
       }
-      if (start < text.length) consumeSseLine(text.slice(start), st, applied, dKey)
-      flushSse(applied, st, dKey)
-      return applied
+      if (start < text.length) consumeSseLine(text.slice(start), st, dKey)
+      flushSse(st, dKey)
+      return st[4]
     }
 
-    // Consume a text/event-stream response body incrementally using the Streams API.
-    // Applies dm-elements and dm-signals events as each SSE ev
-    // arrives rather than after the full response is buffered, lowering first-update
-    // latency and peak memory for large or long-lived streams.
-    // Falls back gracefully when the browser/environment does not expose a ReadableStream body.
-    // onOpen() is called once when the first chunk arrives; onClose(err) when the stream ends.
+    // Apply a text/event-stream body event by event as chunks arrive; returns the applied event count.
     const consumeSseStream = async (body, dKey, actStats) => {
-      if (!body || typeof body.getReader !== 'function') return NIL
+      if (!body || typeof body.getReader !== 'function') return 0
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
-      const applied = [], reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '']
+      const reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '', 0]
       let buf = '', opened = false
       try {
         for (;;) {
@@ -1898,21 +1883,21 @@
           if (!opened) opened = true, ss(M_SSE_OPEN, true), ss(M_SSE_CLOSE, false)
           buf += decoder.decode(value, { stream: true })
           let nl
-          while ((nl = buf.indexOf('\n')) >= 0) consumeSseLine(buf.slice(0, nl), st, applied, dKey), buf = buf.slice(nl + 1)
+          while ((nl = buf.indexOf('\n')) >= 0) consumeSseLine(buf.slice(0, nl), st, dKey), buf = buf.slice(nl + 1)
         }
         const trailing = decoder.decode()
         if (trailing) buf += trailing
-        if (buf) consumeSseLine(buf, st, applied, dKey)
-        flushSse(applied, st, dKey)
+        if (buf) consumeSseLine(buf, st, dKey)
+        flushSse(st, dKey)
       } catch (e) {
         ss(M_SSE_OPEN, false)
         ss(M_ERR, e.message || '' + e)
         logErr('SSE stream error:', e)
-        return applied
+        return st[4]
       }
       ss(M_SSE_OPEN, false)
       ss(M_SSE_CLOSE, true)
-      return applied
+      return st[4]
     }
 
     var applyDmaxPatchElements = applyPatchEls
