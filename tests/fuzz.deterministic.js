@@ -292,6 +292,9 @@ function* generateDataClassCombinations() {
   yield { attr: 'data-m-cl:+active@is-active', valid: true, category: 'single-class' };
   yield { attr: 'data-m-cl+active+!inactive@is-active', valid: true, category: 'inverse-class' };
   yield { attr: 'data-m-cl:+foo:+bar@baz', valid: true, category: 'multi-class' };
+  yield { attr: 'data-m-cl+hot', valid: true, category: 'class-infer', expr: 'dm.foo && dm.bar' };
+  yield { attr: 'data-m-cl+hot^once', valid: true, category: 'class-once', expr: 'dm.foo' };
+  yield { attr: 'data-m-cl+hot', valid: false, category: 'class-missing-trigger', expr: '', expectedLog: 'warnOrError', logPattern: 'dmCl requires at least one trigger' };
   yield { attr: 'data-m-cl:', valid: false, category: 'missing-class-error', expectedLog: 'warnOrError', logPattern: 'dmCl requires class names via + syntax' };
 }
 
@@ -299,7 +302,10 @@ function* generateDataDispCombinations() {
   // Valid
   yield { attr: 'data-m-sh@is-visible', valid: true, category: 'display-signal' };
   yield { attr: 'data-m-sh@flag', valid: true, category: 'display-flag' };
-  yield { attr: 'data-m-sh:', valid: false, category: 'missing-trigger-error', expectedLog: 'warnOrError', logPattern: 'dmSh requires at least one trigger' };
+  yield { attr: 'data-m-sh', valid: true, category: 'display-infer', expr: 'dm.foo && dm.bar' };
+  yield { attr: 'data-m-sh^once', valid: true, category: 'display-once', expr: 'dm.foo' };
+  yield { attr: 'data-m-sh@_media.max-width.640px', valid: true, category: 'display-media', expr: '' };
+  yield { attr: 'data-m-sh:', valid: false, category: 'missing-trigger-error', expr: '', expectedLog: 'warnOrError', logPattern: 'dmSh requires at least one trigger' };
 }
 
 function* generateDataDumpCombinations() {
@@ -337,6 +343,12 @@ function* generateDataActionCombinations() {
     yield { attr: `data-m-${method}^append:items@.click`, valid: true, category: `${method}-append-modifier` };
     yield { attr: `data-m-${method}^prepend:items@.click`, valid: true, category: `${method}-prepend-modifier` };
   }
+  yield { attr: 'data-m-get^sse^open-hidden@.click', valid: true, category: 'sse-open-hidden', expr: '/stream' };
+  yield { attr: 'data-m-get^html^vt@.click', valid: true, category: 'html-vt', expr: '/frag' };
+  yield { attr: 'data-m-si^persist', valid: true, category: 'si-persist', expr: '{"p":1}' };
+  yield { attr: 'data-m-si^persist.custom-k', valid: true, category: 'si-persist-key', expr: '{"p":1}' };
+  yield { attr: 'data-m-si^session', valid: true, category: 'si-session', expr: '{"s":1}' };
+  yield { attr: 'data-m-si^query', valid: true, category: 'si-query', expr: '{"q":1}' };
 }
 
 // ============================================================================
