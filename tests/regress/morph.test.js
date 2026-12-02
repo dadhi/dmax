@@ -34,3 +34,14 @@ test('scanning the same markup twice binds once', async () => {
   document.getElementById('s').click()
   assert.strictEqual(window.dm.hits, 1)
 })
+
+test('prepending a keyed node does not move existing keyed siblings', async () => {
+  const { window, document } = await page('<ul id="l"><li id="b">B</li><li id="a">A</li></ul>')
+  const ul = document.getElementById('l')
+  let inserts = 0
+  const orig = ul.insertBefore.bind(ul)
+  ul.insertBefore = (n, ref) => (inserts++, orig(n, ref))
+  patch(window, '<ul id="l"><li id="c">C</li><li id="b">B</li><li id="a">A</li></ul>')
+  assert.strictEqual(inserts, 1)
+  assert.deepStrictEqual(Array.from(ul.children, (e) => e.id), ['c', 'b', 'a'])
+})
