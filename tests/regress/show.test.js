@@ -10,3 +10,12 @@ test('data-m-sh binds and toggles without reading computed style', async () => {
   assert.deepStrictEqual([d('a'), d('b'), d('c')], ['', 'flex', ''])
   assert.strictEqual(window.cs, 0)
 })
+
+test('data-m-sh clears the hidden attribute when showing', async () => {
+  const { window, document } = await page(`<div data-m-si='{"on":false}'></div><p id="h" hidden data-m-sh@on="dm.on">hi</p>`)
+  const h = document.getElementById('h')
+  assert.strictEqual(h.style.display, 'none')
+  window.dmSet('on', true)
+  assert.strictEqual(h.hidden, false)
+  assert.strictEqual(h.style.display, '')
+})

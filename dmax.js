@@ -34,7 +34,7 @@
     const M_NO_CACHE = 'noCache', M_HS = 'hs', M_HS_RAW = 'hsRaw', M_AUTH = 'auth'
     const M_REPLACE='replace', M_MERGE='merge', M_APPEND='append', M_PREPEND='prepend', M_INC='inc', M_DEC='dec'
     const M_BEFORE = 'before', M_AFTER = 'after', M_INNER = 'inner', M_REMOVE = 'remove', M_OUTER = 'outer'
-    const M_SSE_OPEN = 'open', M_SSE_CLOSE = 'close', M_RETRY = 'retry', M_ABORT = 'abort'
+    const M_SSE_OPEN = 'open', M_SSE_CLOSE = 'close', M_RETRY = 'retry', M_ABORT = 'abort', M_VIS = 'vis'
     const M_URL = 'url', M_BODY = 'body', M_HDR = 'h'
     const M_SPREAD = 'spread', M_SEND_ALL = 'sendAll', M_PATCH_ALL = 'patchAll', M_SYNC_ALL = 'syncAll'
     const M_DEBOUNCE_MS = 500, M_THROTTLE_MS = 500, M_RETRY_MS = 1000
@@ -210,6 +210,7 @@
       if (cacheKey !== null) cacheFn(cacheKey, fn)
       return fn;
     }
+    const isLitUrl = (s) => /^(?:\/|https?:\/\/)\S*$/.test(s) && !/['"`]/.test(s)
     // With a nonce every compile is a <script> insertion: compile the not yet seen expressions of these trees in one script.
     // A syntax error fails the whole script; each expression then takes the one-by-one path, which names the bad one.
     const precompile = (roots) => {
@@ -221,6 +222,7 @@
           if (n.charCodeAt(0) !== 100 || n.indexOf(DM_KEY) || !a.value) continue
           const c = n.charCodeAt(7)
           if (c === 119 || c === 110 || c === 105 || c === 100 && n.charCodeAt(8) === 98) continue // wc, no, it, dbg
+          if ((c === 103 || c === 112 || c === 100) && /^data-m-(?:get|post|put|patch|delete)\b/.test(n) && isLitUrl(a.value)) continue
           const k = a.value + '\x00' + n
           if (!keys.has(k) && !_compiledFnCache.has(k)) keys.add(k), bodies.push(`function(${FN_ARGS}){${fnBody(a.value, n)}}`)
         }
@@ -378,8 +380,11 @@
     const applyDisplayValue = (taEl, inline, val) => {
       const d = taEl.style.display
       if (!val) { if (d !== 'none') taEl.style.display = 'none' }
-      else if (inline) { if (d !== inline) taEl.style.display = inline }
-      else if (d) taEl.style.removeProperty('display')
+      else {
+        if (taEl.hidden) taEl.hidden = false
+        if (inline) { if (d !== inline) taEl.style.display = inline }
+        else if (d) taEl.style.removeProperty('display')
+      }
     }
 
     const diffShapeShallow = (before, after) => {
@@ -1231,11 +1236,11 @@
       const method = ACT_METHODS[methodEnd >= 0 ? afterData.slice(0, methodEnd) : afterData]
       if (!method) return logErr('Error: dmAct: unrecognised method prefix in:', dKey)
       const it = parseCached(dKey), tars = it[TARG], trigs = it[TRIG], adds = it[ADD], globMods = it[MOD]
-      const urlFn = dVal ? compileFn(dVal, dKey) : null
+      const urlFn = !dVal ? null : isLitUrl(dVal) ? () => dVal : compileFn(dVal, dKey)
       if (dVal && !urlFn) return
       const resultTa = findFirstKind(tars, SI)
       let statMod = null
-      let isJson = false, isText = false, isHtml = false, isForm = false, isSse = false, noCache = false
+      let isJson = false, isText = false, isHtml = false, isForm = false, isSse = false, isVis = false, noCache = false
       let hdrsMod = null, authMod = null
       let hsNoKebab = false
       let sendAll = false, patchAll = false
@@ -1249,6 +1254,7 @@
         else if (mr === M_HTML) isHtml = true
         else if (mr === M_FORM) isForm = true
         else if (mr === M_SSE) noCache = isSse = true
+        else if (mr === M_VIS) isVis = true
         else if (mr === M_NO_CACHE) noCache = true
         else if (mr === M_HS && !hdrsMod) hdrsMod = m
         else if (mr === M_HS_RAW) hsNoKebab = true
@@ -1268,7 +1274,8 @@
       if (resultTa && resultTa.mods) resultMode = getWriteMode(resultTa.mods)
       const actStats = mkActStats(statMod)
       const hdrsPath = hdrsMod?.path, authPath = authMod?.path
-      const retryDelay = retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0
+      let retryDelay = retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0
+      const onRetry = isSse || retryMod ? (ms) => { retryDelay = ms } : null
       const baseHs = buildActBaseHs(isJson, isText, isHtml, isForm, isSse, noCache)
       const isGetOrDelete = method === 'GET' || method === 'DELETE'
       let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
@@ -1290,16 +1297,19 @@
       }
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
       const doRequest = async () => {
-        if (dead) return
+        if (dead || (isSse && isVis && typeof document !== 'undefined' && document.hidden)) return
         const url = urlFn ? urlFn(DM, el, null, null, null) : ''
         if (!url) return logErr('Error: dmAct: URL is empty in:', dKey)
         const my = ++gen; clearTimeout(retryTm); activeAbort?.()
         const ac = typeof AbortController !== 'undefined' ? new AbortController() : null
+        const prevAbort = actStats && getSiVal(actStats[M_ABORT])
+        if (prevAbort && prevAbort !== activeAbort) prevAbort()
         activeAbort = ac ? () => ac.abort() : null
+        const stale = () => my !== gen || (actStats && activeAbort && getSiVal(actStats[M_ABORT]) !== activeAbort)
         ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null), ss(M_ABORT, activeAbort)
         try {
           const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
-          if (sendAll) for (const [siName, siVal] of _dm.entries()) addDst[siName] = siVal
+          if (sendAll) for (const [siName, siVal] of _dm.entries()) if (siName[0] !== SP) addDst[siName] = siVal
           for (const add of adds) {
             const val = add.isEv ? getElPrVal(add.taEl || el, add.path) : getSiValOrIt(add, el)
             if (add.spread) {
@@ -1347,42 +1357,49 @@
               body = params.toString()
             } else if (isJson || isPlainObj(raw) || Array.isArray(raw)) body = JSON.stringify(raw)
             else body = '' + raw
+          } else if (isForm && !isGetOrDelete && typeof FormData !== 'undefined') {
+            const form = el.tagName === 'FORM' ? el : el.closest?.('form')
+            if (form) {
+              const params = new URLSearchParams()
+              for (const [k, v] of new FormData(form)) if (typeof v === 'string') params.append(k, v)
+              body = params.toString()
+            }
           }
           const init = { method, headers: hs }
           if (body != null) init.body = body
           if (ac) init.signal = ac.signal
           const res = await window.fetch(finalUrl, init)
-          if (my !== gen) return
+          if (stale()) return
           if (res.ok === false) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
           if (isSseCt) {
             if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
-            if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats)
+            if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats, onRetry)
             else {
               ss(M_SSE_OPEN, true)
-              payload = applySse(await res.text(), dKey)
+              payload = applySse(await res.text(), dKey, onRetry)
               ss(M_SSE_OPEN, false), ss(M_SSE_CLOSE, true)
             }
-          } else if (isHtml && ct.includes('text/html')) {
+          } else if ((isHtml || (isSse && !resultTa)) && ct.includes('text/html')) {
             payload = await res.text()
-            if (my !== gen) return
+            if (stale()) return
             const mode = htmlDomMod?.root || M_OUTER
             const hp = htmlDomMod && htmlDomMod.path, elTaRoot = hp ? '' : (findFirstKind(tars, EP)?.root ?? '')
             const selector = hp ? resolveHtmlSelector(hp) : (mode === M_BEFORE || mode === M_AFTER) ? (el.id ? '#' + el.id : '') : (mode === M_APPEND || mode === M_PREPEND) ? (elTaRoot ? '#' + elTaRoot : '') : ''
             applyPatchEls({ [SSE_ELS]: payload, selector, mode })
           } else {
             payload = isJsonContentType(ct) ? await res.json() : await res.text()
-            if (my !== gen) return
+            if (stale()) return
             applyActPayload(dKey, resultTa, payload, resultMode, el)
             if (patchAll) patchMatchingSis(dKey, payload, resultMode)
           }
-          if (my !== gen) return
+          if (stale()) return
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           activeAbort = null
           if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random()))
         } catch (err) {
-          if (my !== gen) return
+          if (stale()) return
           activeAbort = null
           const isAbort = err && err.name === 'AbortError'
           ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true)
@@ -1390,13 +1407,23 @@
             ss(M_ERR, err && err.message ? err.message : '' + err)
             ss(M_CODE, Number.isFinite(err && err.status) ? err.status : null)
             logErr('dmAct fail:', err)
-            if (retryDelay > 0 && err?.status !== 401) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random())) // jitter spreads reconnects; 401 is final
+            const st = err && err.status
+            if (retryDelay > 0 && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random())) // jitter spreads reconnects; final 4xx stops
           }
         }
       }
       const elSubs = upsert(_cleanupBoundSubs, el)
       // removal ends retries and a ^sse stream; a one-shot request finishes: a command's answer often re-renders its own button
       elSubs.push({ off: () => { dead = true, clearTimeout(retryTm), isSse && (++gen, activeAbort?.()) } })
+      if (isSse && isVis && typeof document !== 'undefined') {
+        const onVis = () => {
+          if (dead) return
+          if (document.hidden) clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null
+          else if (!activeAbort) doRequest()
+        }
+        document.addEventListener('visibilitychange', onVis)
+        elSubs.push({ off: () => document.removeEventListener('visibilitychange', onVis) })
+      }
       if (!trigs.length) { doRequest(); return }
       let ran = false
       for (const tr of trigs) {
@@ -1739,7 +1766,7 @@
       }
     }
 
-    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count]
+    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count, onRetry]
       const args = st[1], ev = st[0]
       if (st[2] && args) {
         if (ev === SSE_EVT_EL || ev === SSE_EVT_ELS) applyPatchEls(args), st[4]++
@@ -1755,6 +1782,7 @@
       let val = ci < 0 ? '' : line.slice(ci + 1)
       if (val[0] === ' ') val = val.slice(1)
       if (field === 'event') st[0] = val || 'message'
+      else if (field === 'retry') { if (/^\d+$/.test(val)) st[5]?.(+val) }
       else if (field === 'data') {
         st[2] = true
         const ev = st[0] // dm-element is raw HTML; dm-signals is raw JSON or legacy `dmSignals {...}` / `onlyIfMissing true` fields
@@ -1770,9 +1798,9 @@
         else args[key] += '\n' + value
       }
     }
-    const applySse = (raw, dKey = 'dmax-sse') => {
+    const applySse = (raw, dKey = 'dmax-sse', onRetry) => {
       if (!raw) return 0
-      const text = '' + raw, st = ['message', null, false, '', 0]
+      const text = '' + raw, st = ['message', null, false, '', 0, onRetry]
       let start = 0, nl
       while ((nl = text.indexOf('\n', start)) >= 0) {
         consumeSseLine(text.slice(start, nl), st, dKey)
@@ -1784,10 +1812,10 @@
     }
 
     // Apply a text/event-stream body event by event as chunks arrive; returns the applied event count.
-    const consumeSseStream = async (body, dKey, actStats) => {
+    const consumeSseStream = async (body, dKey, actStats, onRetry) => {
       if (!body || typeof body.getReader !== 'function') return 0
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
-      const reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '', 0]
+      const reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '', 0, onRetry]
       let buf = '', opened = false
       try {
         for (;;) {
