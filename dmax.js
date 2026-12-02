@@ -194,7 +194,8 @@
       let fn
       try { fn = Function(...args, body) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
-      if (cacheKey !== null) _compiledFnCache.set(cacheKey, fn)
+      // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
+      if (cacheKey !== null && _compiledFnCache.set(cacheKey, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value)
       return fn;
     }
 
@@ -345,7 +346,6 @@
       } catch (e) { logErr('Error: Failed to set property:', e.message, '>>>', tar, 'on', el) }
       return obj[prop]
     }
-    const getComputedDisplay = (el) => (typeof window !== 'undefined' && window.getComputedStyle) ? window.getComputedStyle(el).display : ''
 
     const applyClVal = (adds, taEl, val) => {
       for (const add of adds) {
@@ -355,12 +355,13 @@
       }
     }
 
-    const applyDisplayValue = (taEl, inline, origDisp, val) => {
+    // Show restores the element's own inline display (or none at all); no getComputedStyle, which forced a style pass per bound element.
+    // shortcut: an element hidden only by a stylesheet is not forced visible; use data-m-cl for that
+    const applyDisplayValue = (taEl, inline, val) => {
       const d = taEl.style.display
-      if (!val){if (d !== 'none') taEl.style.display='none';return}
-      if (inline) taEl.style.display=origDisp
-      else if (d === 'none' || getComputedDisplay(taEl) === 'none') taEl.style.display=origDisp
-      else taEl.style.removeProperty('display')
+      if (!val) { if (d !== 'none') taEl.style.display = 'none' }
+      else if (inline) { if (d !== inline) taEl.style.display = inline }
+      else if (d) taEl.style.removeProperty('display')
     }
 
     const diffShapeShallow = (before, after) => {
@@ -709,11 +710,7 @@
     const _subs = new Map()
     const _debugEls = new Set()
     let _debugQueued = false
-    const upsert = (map, key) => {
-      let list = map.get(key)
-      if (!list) map.set(key, list = [])
-      return list
-    }
+    const upsert = (map, key) => { let list = map.get(key); if (!list) map.set(key, list = []); return list }
     const removeSiSub = (sub) => {
       const subs = isWcRoot(sub.trig.root) ? (sub.wcHost && _wcSubs.get(sub.wcHost)) : _subs.get(sub.trig.root)
       if (subs) for (let i = 0; i < subs.length; ++i) if (subs[i] === sub) { subs.splice(i, 1); return }
@@ -731,8 +728,7 @@
         if (ev) ev.taEl.removeEventListener(ev.evName, sub.fn, ev.opts)
         else if (sub.clearId != null) clearSubId(sub)
         else removeSiSub(sub)
-      } catch (_) {
-      }
+      } catch (_) { }
     }
     const PASSIVE_LISTENER_OPTS = Object.freeze({ passive: true })
     const ELEMENT_NODE = 1
@@ -1101,8 +1097,8 @@
         const mod = compileTrMods(tr, globMods)
         if (!mod) continue
         if (tr.isSi) {
-
           const sub = addTrSub(el, tr, mod, fn, elSubs)
+          sub.view = tars.length && tars.every((t) => t.isEv) // element props only: never replay history/window/document calls
           if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
           continue
         }
@@ -1127,6 +1123,7 @@
         const mod = compileTrMods(tr, globMods)
         if (tr.isSi) {
           const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyClVal(adds, taEl, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
+          sub.view = true
           if (tr.isImmediate != false) invokeBoundSub(sub)
         } else {
           const prTa = tr.isEv ? getTrPrTa(el, dKey, tr, mod, E_TRIG_EL, E_TRIG_EV, false) : null
@@ -1142,36 +1139,46 @@
       if (!trigs.length) return logErr('Error: dmSh requires at least one trigger in:', dKey)
       const taEl = getTaFromTars(el, dKey, tars)
       if (!taEl) return logErr('Error: dmSh target element not found in:', dKey)
-      const inline = (taEl.style && taEl.style.display) || ''
-      const computed = getComputedDisplay(taEl)
-      const origDisp = inline ? inline : (computed === 'none' || !computed ? 'block' : computed)
+      const inline = taEl.style.display !== 'none' && taEl.style.display || '' // an inline 'none' is the hidden state, not the one to restore
       const fn = dVal ? compileFn(dVal, dKey) : null
       if (dVal && !fn) return
       const elSubs = upsert(_cleanupBoundSubs, el)
       for (const tr of trigs) {
         const mod = compileTrMods(tr, globMods)
         if (tr.isSi) {
-          const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyDisplayValue(taEl, inline, origDisp, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
+          const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail) => applyDisplayValue(taEl, inline, fn ? fn(dm, siEl, siTr, trigVal, detail) : trigVal), elSubs)
+          sub.view = true
           if (tr.isImmediate != false) invokeBoundSub(sub)
         } else {
           const prTa = tr.isEv ? getTrPrTa(el, dKey, tr, mod, E_TRIG_EL, E_TRIG_EV, false) : null
           if (tr.isEv && !prTa) return
-          if (addNonSiTrSub(el, tr, mod, (dm, _el, _trig, trigVal, detail) => applyDisplayValue(taEl, inline, origDisp, fn ? fn(dm, el, tr, trigVal, detail) : true), elSubs, false, prTa) == null) return
+          if (addNonSiTrSub(el, tr, mod, (dm, _el, _trig, trigVal, detail) => applyDisplayValue(taEl, inline, fn ? fn(dm, el, tr, trigVal, detail) : true), elSubs, false, prTa) == null) return
         }
       }
     }
     const dataM = {}
+    const _wired = new WeakMap() // el -> { attrName: [value, unbind] }
     const wireNode = (n, an, v) => {
       if (an.indexOf(DM_KEY) !== 0 || noScan(n)) return
       const rest = an.slice(DM_KEY.length), feEnd = indexFirst(rest, ALL, 0), fe = feEnd >= 0 ? rest.slice(0, feEnd) : rest
       const fn = dataM[fe]
-      if (fn) fn(n, an, v)
+      if (!fn) return
+      let w = _wired.get(n), old
+      if (!w) _wired.set(n, w = noProto())
+      else if (old = w[an]) { if (old[0] === v) return; old[1]() }
+      w[an] = [v, bindAddedSubs(n, () => fn(n, an, v))]
+    }
+    // after morph changed data-m attrs: unbind removed/changed, bind new
+    const rewire = (el) => {
+      const w = _wired.get(el)
+      if (w) for (const an in w) if (el.getAttribute(an) !== w[an][0]) w[an][1](), delete w[an]
+      for (const a of el.attributes) wireNode(el, a.name, a.value)
     }
     const noOp = () => {}
     let observeCleanupRoot = noOp
-    const dmScan = (root = document.body) => {
+    const dmScan = (root = document.body) => (observeCleanupRoot(root), scanTree(root))
+    const scanTree = (root) => {
       const nodes = [root], deferred = []
-      observeCleanupRoot(root)
       for (let i = 0; i < nodes.length; ++i) {
         const n = nodes[i]
         if (n.nodeType === 1 && noScan(n)) continue
@@ -1557,7 +1564,6 @@
     globalThis.dmWc = dmWc
     dataM.si = dmSi; dataM.ex = dmEx; dataM.it = dmIt; dataM.wc = dmWcAttr; dataM.cl = dmCl; dataM.sh = dmSh; dataM.dbg = dmDbg; dataM.no = dmNo
     dataM.get = dataM.post = dataM.put = dataM.patch = dataM.delete = dmAct
-    const sameKind = (a, b) => a.nodeType !== b.nodeType ? false : a.nodeType !== ELEMENT_NODE ? true : a.id && b.id ? a.id === b.id : a.tagName === b.tagName
     const sameSlot = (a, b) => a.nodeType !== b.nodeType ? false : a.nodeType !== ELEMENT_NODE ? true : a.id || b.id ? a.id === b.id : a.tagName === b.tagName
 
     const _HTML_PARSE_TEMPLATE = document.createElement('template')
@@ -1586,10 +1592,10 @@
       return true
     }
 
-    // Sync attributes from to onto from.
+    // 0/false: same; 1: changed; 3: a data-m attr changed. setAttribute would reject names like data-m-ex:x@.click
     const updateAttrs = (from, to) => {
       const toAttrs = to.attributes, fromAttrs = from.attributes, tl = toAttrs.length, fl = fromAttrs.length
-      if (!fl && !tl) return
+      if (!fl && !tl) return false
       if (fl === tl) {
         let same = true, re = false
         for (let i = 0; i < tl; i++) {
@@ -1597,26 +1603,25 @@
           if (fa.name !== ta.name) { same = false; re = true; break }
           if (fa.value !== ta.value) { same = false; break }
         }
-        if (same) return
+        if (same) return false
         if (re) {
           let same = true
           for (let i = 0; i < tl; i++) {
             const ta = toAttrs[i], fa = fromAttrs.getNamedItem(ta.name)
             if (!fa || fa.value !== ta.value) { same = false; break }
           }
-          if (same) return
+          if (same) return false
         }
       }
-      if (!tl) {
-        for (let i = fl - 1; i >= 0; i--) from.removeAttribute(fromAttrs[i].name)
-        return
-      }
+      let ch = 1
       for (let i = 0; i < tl; i++) {
         const ta = toAttrs[i], fa = fromAttrs.getNamedItem(ta.name)
-        if (!fa || fa.value !== ta.value) from.setAttribute(ta.name, ta.value)
+        if (!fa || fa.value !== ta.value) from.setAttributeNode(ta.cloneNode()), ta.name.indexOf(DM_KEY) === 0 && (ch = 3)
       }
-      for (let i = fl - 1; i >= 0; i--) if (!to.hasAttribute(fromAttrs[i].name)) from.removeAttribute(fromAttrs[i].name)
+      for (let i = fl - 1; i >= 0; i--) { const n = fromAttrs[i].name; if (!to.hasAttribute(n)) from.removeAttribute(n), n.indexOf(DM_KEY) === 0 && (ch = 3) }
+      return ch
     }
+    const insertScanned = (parent, node, before) => (parent.insertBefore(node, before), node.nodeType === ELEMENT_NODE && !parent.closest?.('[data-m-no],[data-m-no\\^scan]') && scanTree(node))
 
     // Reconcile from children to match to children with one forward pass.
     const morphChildren = (from, to) => {
@@ -1630,7 +1635,7 @@
       }
 
       if (!cur) {
-        for (; toChild; toChild = toChild.nextSibling) from.appendChild(toChild.cloneNode(true))
+        for (; toChild; toChild = toChild.nextSibling) insertScanned(from, toChild.cloneNode(true), null)
         return
       }
       if (!toChild) {
@@ -1651,13 +1656,13 @@
         if (toId && ids && (match = ids[toId])) delete ids[toId]
         else {
           while (keyed && cur && cur.nodeType === ELEMENT_NODE && cur.id && ids[cur.id]) cur = cur.nextSibling
-          if (cur && sameKind(cur, toChild)) match = cur
+          if (cur && sameSlot(cur, toChild)) match = cur // an id only ever matches the same id
         }
         if (match) {
           if (match !== cur) from.insertBefore(match, cur || null)
           else cur = cur.nextSibling
           morph(match, toChild)
-        } else from.insertBefore(toChild.cloneNode(true), cur || null)
+        } else insertScanned(from, toChild.cloneNode(true), cur || null)
       }
 
       while (cur) {
@@ -1684,25 +1689,28 @@
       }
       if (from.nodeType !== ELEMENT_NODE || to.nodeType !== ELEMENT_NODE || noMorph(from) || noMorph(to)) return doneMorph(root)
       if (from.tagName !== to.tagName) {
-        if (from.parentNode) from.parentNode.replaceChild(to.cloneNode(true), from)
+        if (from.parentNode) insertScanned(from.parentNode, to.cloneNode(true), from), from.remove()
         return doneMorph(root)
       }
       const fromFirst = from.firstChild, toFirst = to.firstChild, textOnly = fromFirst && toFirst && !fromFirst.nextSibling && !toFirst.nextSibling && fromFirst.nodeType === TEXT_NODE && toFirst.nodeType === TEXT_NODE
-      if (sameAttrs(from, to) && (!fromFirst && !toFirst || textOnly && fromFirst.nodeValue === toFirst.nodeValue)) return doneMorph(root)
-      const tag = from.tagName, isFocused = from === _morphActiveEl
+      const same = sameAttrs(from, to), isFocused = from === _morphActiveEl
+      if (same && !fromFirst && !toFirst) return doneMorph(root)
+      if (same && textOnly && (!isFocused || fromFirst.nodeValue === toFirst.nodeValue)) { // text leaf: no selection or attribute work
+        if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
+        return doneMorph(root)
+      }
+      const tag = from.tagName // no scroll capture: a scrollTop read per node forces layout
       let selStart = -1, selEnd = -1, selDir = 'none', selVal = null, selIdx = -1
       if (isFocused && (tag === 'INPUT' || tag === 'TEXTAREA')) {
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
-      const scrollTop = from.scrollTop, scrollLeft = from.scrollLeft, keepScroll = scrollTop || scrollLeft
-      updateAttrs(from, to)
+      const ch = same ? 0 : updateAttrs(from, to)
+      if (ch & 2) rewire(from)
+      // the server markup lacks what bindings wrote (a bound class, title, style): replay the element's view bindings now, in this task
+      if (ch) for (const sub of _cleanupBoundSubs.get(from) || NIL) if (sub.view) invokeBoundSub(sub)
       if (textOnly) {
         if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
       } else if (fromFirst || toFirst) morphChildren(from, to)
-      if (keepScroll) {
-        if (from.scrollTop !== scrollTop) from.scrollTop = scrollTop
-        if (from.scrollLeft !== scrollLeft) from.scrollLeft = scrollLeft
-      }
       if (isFocused && selStart >= 0) {
         try { from.setSelectionRange(selStart, selEnd, selDir) } catch (_) {}
       } else if (isFocused && tag === 'SELECT') {
@@ -1739,14 +1747,12 @@
 
     const insertFragRelative = (taEl, srcEls, mode) => {
       if (!taEl || !srcEls || !srcEls.length) return
-      const frag = document.createDocumentFragment(), before = mode === M_PREPEND ? taEl.firstChild || null : mode === M_BEFORE ? taEl : taEl.nextSibling
-      for (const src of srcEls) frag.appendChild(src.cloneNode(true))
-      if (mode === M_APPEND) taEl.appendChild(frag)
-      else (mode === M_PREPEND ? taEl : taEl.parentNode)?.insertBefore(frag, before)
+      const parent = mode === M_APPEND || mode === M_PREPEND ? taEl : taEl.parentNode, before = mode === M_APPEND ? null : mode === M_PREPEND ? taEl.firstChild : mode === M_BEFORE ? taEl : taEl.nextSibling
+      if (parent) for (const src of srcEls) insertScanned(parent, src.cloneNode(true), before)
     }
     const applyPatchPair = (taEl, srcEl, mode, reuse = false) => {
       if (!taEl || !srcEl) return
-      if (mode === M_REPLACE) taEl.replaceWith(reuse ? srcEl : srcEl.cloneNode(true))
+      if (mode === M_REPLACE) taEl.parentNode && (insertScanned(taEl.parentNode, reuse ? srcEl : srcEl.cloneNode(true), taEl), taEl.remove())
       else if (mode === M_INNER) {
         const to = taEl.cloneNode(false)
         for (let ch = srcEl.firstChild; ch; ch = ch.nextSibling) to.appendChild(ch.cloneNode(true))
@@ -1760,10 +1766,6 @@
       const userSel = args.selector ? '' + args.selector : ''
       const m = !userSel && ns === 'html' && rawEls && HTML_ID_RE.exec(rawEls)
       const sel = userSel || (m ? '#' + (m[1] || m[2] || '') : '')
-      if (mode === M_REPLACE && ns === 'html' && rawEls) {
-        const tars = sel && getPatchTars(sel), tar = sel ? tars.length === 1 && tars[0] : null
-        if (tar) return void (tar.outerHTML = '' + rawEls)
-      }
       const srcEls = parseSseEls(rawEls, ns)
       if (mode === M_REMOVE) {
         if (sel) for (const t of document.querySelectorAll(sel)) t.remove()
@@ -1916,6 +1918,7 @@
           for (const sub of boundSubs) removeSubOrClearId(sub)
           _cleanupBoundSubs.delete(node)
         }
+        _wired.delete(node)
         const sr = node.shadowRoot
         if (sr) stack.push(sr)
         const children = node.children || NIL
@@ -1924,8 +1927,8 @@
     }
     const observer = new MutationObserver(records => {
       for (const rec of records)
-        for (const node of rec.removedNodes)
-          cleanupBoundSubsDeep(node)
+        for (const node of rec.removedNodes) // moved (still in the tree) keeps bindings
+          if (node.getRootNode() !== rec.target.getRootNode()) cleanupBoundSubsDeep(node)
     })
     const observedCleanupRoots = new WeakSet()
     observeCleanupRoot = (root) => {

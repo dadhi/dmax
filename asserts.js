@@ -346,13 +346,13 @@
     __assert((val) => {
       const el = document.createElement('div')
       el.style.display = 'flex'
-      applyDisplayValue(el, true, 'flex', val)
+      applyDisplayValue(el, 'flex', val)
       return el.style.display
     }, [false], 'none', 'display helper hides on false')
     __assert(() => {
       const el = document.createElement('div')
       el.style.display = 'none'
-      applyDisplayValue(el, true, 'flex', true)
+      applyDisplayValue(el, 'flex', true)
       return el.style.display
     }, [], 'flex', 'display helper restores inline display on true')
     __assert(setPr, [{ value: 'Answer42' }, 'data-eval:.', __ev(), 'Seaman!'],
