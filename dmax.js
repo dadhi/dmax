@@ -183,6 +183,16 @@
 
     const FN_ARGS = ['dm', 'el', 'trig', 'val', 'detail']
 
+    // <html data-nonce="..">: compile through a nonce'd <script>, so a CSP without 'unsafe-eval' still runs expressions
+    const NONCE = document.documentElement.dataset.nonce
+    const mkFn = (args, body) => {
+      if (!NONCE) return Function(...args, body)
+      const s = document.createElement('script')
+      s.setAttribute('nonce', NONCE), s.text = `document.currentScript.f=function(${args}){${body}}`
+      document.head.appendChild(s).remove()
+      if (!s.f) throw new SyntaxError('not compiled (syntax error or CSP nonce mismatch)')
+      return s.f
+    }
     const _compiledFnCache = new Map()
     const compileFn = (dVal, dKey, args = FN_ARGS) => {
       const cacheKey = args === FN_ARGS ? dVal + '\x00' + dKey : null
@@ -192,7 +202,7 @@
       let body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
       body = `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
       let fn
-      try { fn = Function(...args, body) }
+      try { fn = mkFn(args, body) }
       catch (e) { logErr(`compile ${dKey}:`, e.message, val); return }
       // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
       if (cacheKey !== null && _compiledFnCache.set(cacheKey, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value)
@@ -725,7 +735,8 @@
     const removeSubOrClearId = (sub) => {
       try {
         const ev = sub.ev
-        if (ev) ev.taEl.removeEventListener(ev.evName, sub.fn, ev.opts)
+        if (sub.off) sub.off() // owner-bound work such as a dmAct request
+        else if (ev) ev.taEl.removeEventListener(ev.evName, sub.fn, ev.opts)
         else if (sub.clearId != null) clearSubId(sub)
         else removeSiSub(sub)
       } catch (_) { }
@@ -1353,7 +1364,7 @@
       const enc = [encBr && 'br', encGzip && 'gzip', encDeflate && 'deflate', encCompress && 'compress'].filter(Boolean).join(', ')
       const baseHs = buildActBaseHs(isJson, isText, isHtml, isForm, isSse, noCache, enc)
       const isGetOrDelete = method === 'GET' || method === 'DELETE'
-      let activeAbort = null
+      let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
       for (const add of adds) {
         const ap = add.path
         add.key = (ap ? ap.at(-1) : add.root) || 'value'
@@ -1372,12 +1383,14 @@
       }
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
       const doRequest = async () => {
+        if (dead) return // a removed element starts nothing, a pending retry included
         const url = urlFn ? urlFn(DM, el, null, null, null) : ''
         if (!url) return logErr('Error: dmAct: URL is empty in:', dKey)
+        const my = ++gen; clearTimeout(retryTm); activeAbort?.()
         ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null)
         try {
           const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
-          if (sendAll) for (const [siName, siVal] of _dm.entries()) bodyFields[siName] = siVal
+          if (sendAll) for (const [siName, siVal] of _dm.entries()) addDst[siName] = siVal
           for (const add of adds) {
             const val = add.isEv ? getElPrVal(add.taEl || el, add.path) : getSiValOrIt(add, el)
             if (add.spread) {
@@ -1387,7 +1400,7 @@
           }
           for (const [isBody, key, path, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = ref ? getSiValOrIt(ref, el) : _dm.get(path)
           let finalUrl = url, hasQ = finalUrl.includes('?')
-          for (const k in queryParams) finalUrl += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent('' + (queryParams[k] ?? '')), hasQ = true
+          for (const k in queryParams) finalUrl += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(typeof queryParams[k] === 'object' && queryParams[k] ? JSON.stringify(queryParams[k]) : '' + (queryParams[k] ?? '')), hasQ = true
           let hs = ACT_HS_EMPTY, sharedHs = 1
           if (hdrsPath) {
             const hdrObj = resolveMPathVal(hdrsPath)
@@ -1433,9 +1446,12 @@
           if (body != null) init.body = body
           if (ac) init.signal = ac.signal
           const res = await window.fetch(finalUrl, init)
+          if (my !== gen) return
+          if (res.ok === false) throw Object.assign(new Error('HTTP ' + res.status), { status: res.status })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
           if (isSseCt) {
+            if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
             if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats)
             else {
               ss(M_SSE_OPEN, true)
@@ -1450,13 +1466,16 @@
             applyPatchEls({ [SSE_ELS]: payload, selector, mode })
           } else {
             payload = isJsonContentType(ct) ? await res.json() : await res.text()
+            if (my !== gen) return
             applyActPayload(dKey, resultTa, payload, resultMode, el)
             if (patchAll) patchMatchingSis(dKey, payload, resultMode)
           }
+          if (my !== gen) return
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           activeAbort = null
-          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) setTimeout(doRequest, retryDelay)
+          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random()))
         } catch (err) {
+          if (my !== gen) return
           activeAbort = null
           const isAbort = err && err.name === 'AbortError'
           ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true)
@@ -1464,12 +1483,14 @@
             ss(M_ERR, err && err.message ? err.message : '' + err)
             ss(M_CODE, Number.isFinite(err && err.status) ? err.status : null)
             logErr('dmAct fail:', err)
-            if (retryDelay > 0) setTimeout(doRequest, retryDelay)
+            if (retryDelay > 0 && err.status !== 401) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random())) // jitter spreads a fleet's reconnects; 401 is final
           }
         }
       }
-      if (!trigs.length) { doRequest(); return }
       const elSubs = upsert(_cleanupBoundSubs, el)
+      // removal ends retries and a ^sse stream; a one-shot request finishes: a command's answer often re-renders its own button
+      elSubs.push({ off: () => { dead = true, clearTimeout(retryTm), isSse && (++gen, activeAbort?.()) } })
+      if (!trigs.length) { doRequest(); return }
       let ran = false
       for (const tr of trigs) {
         if (!tr.isSi && !tr.isEv && !tr.isSp) return logErr('dmAct bad trigger:', tr.kind, dKey)
@@ -1893,9 +1914,7 @@
         flushSse(st, dKey)
       } catch (e) {
         ss(M_SSE_OPEN, false)
-        ss(M_ERR, e.message || '' + e)
-        logErr('SSE stream error:', e)
-        return st[4]
+        throw e // the caller's error path keeps err/code and retries; an abort stays silent there
       }
       ss(M_SSE_OPEN, false)
       ss(M_SSE_CLOSE, true)
