@@ -32,6 +32,9 @@ dmax consumes these public SSE event names:
 - `dm-signals`
 - `dm-element`
 - `dm-elements`
+- `dm-close`
+
+Standard SSE `id:` and `retry:` fields are honored on `^sse` actions: `id:` is sent back as `Last-Event-ID` on reconnect (an empty `id:` clears it), and `retry:` overrides the reconnect delay in ms.
 
 You may emit one, the other, or both in the same stream.
 
@@ -147,6 +150,22 @@ data: <main id="app-shell">...full new page body...</main>
 ```
 
 Use this when the server already knows the next full page shape and you want one coarse morph instead of many small patches.
+
+### Skipping unchanged subtrees (`data-m-v`)
+
+Stamp a non-empty `data-m-v` token on any element whose subtree only changes with that token (for example `data-m-v="16-high"`). When `morph` sees the same tag and the same `data-m-v` value on both live and incoming elements, it skips diffing that subtree — so the server may even send an empty stub (`<section id="board-slots" data-m-v="16-high"></section>`) until the token changes.
+
+## `dm-close`
+
+End a `^sse` stream permanently without triggering `^retry` or `^vis` reconnects:
+
+```text
+event: dm-close
+data: session expired
+
+```
+
+`data:` is optional; when present it is stored in `^stat`'s `err` field.
 
 ### OOB-style side patches
 

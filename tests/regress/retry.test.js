@@ -84,3 +84,32 @@ test('^vis pauses an SSE stream while hidden and reopens when visible', async (t
   await tick(15)
   assert.strictEqual(window.calls, 2)
 })
+
+test('^sse sends Last-Event-ID on reconnect and clears it on empty id:', async (t) => {
+  const { window } = await withFetch(t, `(url, init, n) => {
+    window.seenIds.push(init.headers['Last-Event-ID'] || '')
+    const text = n === 1 ? 'id: 42\\nevent: dm-signals\\ndata: {"v":1}\\n\\n' : n === 2 ? 'id:\\nevent: dm-signals\\ndata: {"v":2}\\n\\n' : ''
+    let sent = false
+    return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/event-stream' },
+      body: { getReader: () => ({ read: () => sent || !text ? Promise.resolve({ done: true }) : (sent = true, Promise.resolve({ done: false, value: new TextEncoder().encode(text) })) }) } })
+  }`, '<div data-m-get^sse^retry.10@_init="/s"></div>', 'window.seenIds = []; Math.random = () => 0')
+  await tick(55)
+  assert.ok(window.seenIds.length >= 3, 'seen ' + JSON.stringify(window.seenIds))
+  assert.deepStrictEqual(Array.from(window.seenIds.slice(0, 3)), ['', '42', ''])
+})
+
+test('dm-close ends an SSE stream without retrying or reopening on visibilitychange', async (t) => {
+  const chunk = 'new TextEncoder().encode(`event: dm-signals\\ndata: {"ok":1}\\n\\nevent: dm-close\\ndata: session ended\\n\\n`)'
+  const { window, document } = await withFetch(t, `() => ${sse(`(() => { let n = 0; return () => n++ ? new Promise(() => {}) : Promise.resolve({ done: false, value: ${chunk} }) })()`)}`,
+    '<div data-m-get^sse^vis^retry.10^stat.feed@_init="/s"></div>', 'Math.random = () => 0')
+  await tick(45)
+  assert.strictEqual(window.calls, 1)
+  assert.deepStrictEqual([window.dm.ok, window.dm.feed.open, window.dm.feed.close, window.dm.feed.err], [1, false, true, 'session ended'])
+  let hidden = true
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  document.dispatchEvent(new window.Event('visibilitychange'))
+  hidden = false
+  document.dispatchEvent(new window.Event('visibilitychange'))
+  await tick(25)
+  assert.strictEqual(window.calls, 1)
+})

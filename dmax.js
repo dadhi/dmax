@@ -1275,7 +1275,8 @@
       const actStats = mkActStats(statMod)
       const hdrsPath = hdrsMod?.path, authPath = authMod?.path
       let retryDelay = retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0
-      const onRetry = isSse || retryMod ? (ms) => { retryDelay = ms } : null
+      let lastEvId = '', closedByServer = false, closeReason = ''
+      const sseHooks = isSse || retryMod ? { onRetry: (ms) => { retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' } } : null
       const baseHs = buildActBaseHs(isJson, isText, isHtml, isForm, isSse, noCache)
       const isGetOrDelete = method === 'GET' || method === 'DELETE'
       let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
@@ -1298,6 +1299,7 @@
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
       const doRequest = async () => {
         if (dead || (isSse && isVis && typeof document !== 'undefined' && document.hidden)) return
+        closedByServer = false, closeReason = ''
         const url = urlFn ? urlFn(DM, el, null, null, null) : ''
         if (!url) return logErr('Error: dmAct: URL is empty in:', dKey)
         const my = ++gen; clearTimeout(retryTm); activeAbort?.()
@@ -1345,6 +1347,10 @@
             const v = ref ? getSiValOrIt(ref, el) : _dm.get(path)
             hs[kebabKey] = v != null ? '' + v : ''
           }
+          if (isSse && lastEvId) {
+            if (sharedHs) hs = cloneOwnProps(hs), sharedHs = 0
+            hs['Last-Event-ID'] = lastEvId
+          }
           let bodyCount = 0, firstBodyKey = null
           for (const bk in bodyFields) { if (!bodyCount) firstBodyKey = bk; bodyCount++ }
           let body = null
@@ -1375,10 +1381,10 @@
           let payload
           if (isSseCt) {
             if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
-            if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats, onRetry)
+            if (res.body && typeof res.body.getReader === 'function') payload = await consumeSseStream(res.body, dKey, actStats, sseHooks)
             else {
               ss(M_SSE_OPEN, true)
-              payload = applySse(await res.text(), dKey, onRetry)
+              payload = applySse(await res.text(), dKey, sseHooks)
               ss(M_SSE_OPEN, false), ss(M_SSE_CLOSE, true)
             }
           } else if ((isHtml || (isSse && !resultTa)) && ct.includes('text/html')) {
@@ -1395,9 +1401,9 @@
             if (patchAll) patchMatchingSis(dKey, payload, resultMode)
           }
           if (stale()) return
-          ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
+          ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, closedByServer ? (closeReason || null) : null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           activeAbort = null
-          if (retryDelay > 0 && isSseCt && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random()))
+          if (retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random()))
         } catch (err) {
           if (stale()) return
           activeAbort = null
@@ -1417,7 +1423,7 @@
       elSubs.push({ off: () => { dead = true, clearTimeout(retryTm), isSse && (++gen, activeAbort?.()) } })
       if (isSse && isVis && typeof document !== 'undefined') {
         const onVis = () => {
-          if (dead) return
+          if (dead || closedByServer) return
           if (document.hidden) clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null
           else if (!activeAbort) doRequest()
         }
@@ -1636,6 +1642,8 @@
         if (from.parentNode) insertScanned(from.parentNode, reuse ? to : to.cloneNode(true), from, skipScan), from.remove()
         return doneMorph(root)
       }
+      const fv = from.getAttribute('data-m-v')
+      if (fv && fv === to.getAttribute('data-m-v')) return doneMorph(root)
       const fromFirst = from.firstChild, toFirst = to.firstChild, textOnly = fromFirst && toFirst && !fromFirst.nextSibling && !toFirst.nextSibling && fromFirst.nodeType === TEXT_NODE && toFirst.nodeType === TEXT_NODE
       const isFocused = from === _morphActiveEl, tag = from.tagName // no scroll capture: a scrollTop read per node forces layout
       let selStart = -1, selEnd = -1, selDir = 'none', selVal = null, selIdx = -1
@@ -1664,7 +1672,7 @@
     }
 
     const JSON_MERGE_DELETE = Symbol('json_merge_delete')
-    const SSE_EVT_EL = 'dm-element', SSE_EVT_ELS = 'dm-elements', SSE_EVT_SIS = 'dm-signals'
+    const SSE_EVT_EL = 'dm-element', SSE_EVT_ELS = 'dm-elements', SSE_EVT_SIS = 'dm-signals', SSE_EVT_CLOSE = 'dm-close'
     const SSE_EL = 'dmElement', SSE_ELS = 'dmElements', SSE_SIS = 'dmSignals'
     const HTML_ID_RE = /^\s*<[^>]*\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/i
 
@@ -1766,9 +1774,10 @@
       }
     }
 
-    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count, onRetry]
+    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count, sseHooks, closed]
       const args = st[1], ev = st[0]
-      if (st[2] && args) {
+      if (ev === SSE_EVT_CLOSE) st[4]++, st[6] = 1, st[5]?.onClose?.(st[3])
+      else if (st[2] && args) {
         if (ev === SSE_EVT_EL || ev === SSE_EVT_ELS) applyPatchEls(args), st[4]++
         else if (ev === SSE_EVT_SIS) applyPatchSigs(dKey, args), st[4]++
       }
@@ -1782,10 +1791,12 @@
       let val = ci < 0 ? '' : line.slice(ci + 1)
       if (val[0] === ' ') val = val.slice(1)
       if (field === 'event') st[0] = val || 'message'
-      else if (field === 'retry') { if (/^\d+$/.test(val)) st[5]?.(+val) }
+      else if (field === 'retry') { if (/^\d+$/.test(val)) st[5]?.onRetry?.(+val) }
+      else if (field === 'id') { if (!val.includes('\0')) st[5]?.onId?.(val) }
       else if (field === 'data') {
         st[2] = true
         const ev = st[0] // dm-element is raw HTML; dm-signals is raw JSON or legacy `dmSignals {...}` / `onlyIfMissing true` fields
+        if (ev === SSE_EVT_CLOSE) { st[3] = st[3] ? st[3] + '\n' + val : val; return }
         if (ev === SSE_EVT_EL || ev === SSE_EVT_SIS && (st[3] || val[0] === '{')) {
           const args = st[1] || (st[1] = noProto())
           args[ev === SSE_EVT_EL ? SSE_EL : SSE_SIS] = st[3] = st[3] ? st[3] + '\n' + val : val
@@ -1798,24 +1809,25 @@
         else args[key] += '\n' + value
       }
     }
-    const applySse = (raw, dKey = 'dmax-sse', onRetry) => {
+    const applySse = (raw, dKey = 'dmax-sse', sseHooks) => {
       if (!raw) return 0
-      const text = '' + raw, st = ['message', null, false, '', 0, onRetry]
+      const text = '' + raw, st = ['message', null, false, '', 0, sseHooks, 0]
       let start = 0, nl
       while ((nl = text.indexOf('\n', start)) >= 0) {
         consumeSseLine(text.slice(start, nl), st, dKey)
         start = nl + 1
+        if (st[6]) return st[4]
       }
       if (start < text.length) consumeSseLine(text.slice(start), st, dKey)
-      flushSse(st, dKey)
+      if (!st[6]) flushSse(st, dKey)
       return st[4]
     }
 
     // Apply a text/event-stream body event by event as chunks arrive; returns the applied event count.
-    const consumeSseStream = async (body, dKey, actStats, onRetry) => {
+    const consumeSseStream = async (body, dKey, actStats, sseHooks) => {
       if (!body || typeof body.getReader !== 'function') return 0
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v)
-      const reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '', 0, onRetry]
+      const reader = body.getReader(), decoder = new TextDecoder(), st = ['message', null, false, '', 0, sseHooks, 0]
       let buf = '', opened = false
       try {
         for (;;) {
@@ -1824,13 +1836,19 @@
           if (!opened) opened = true, ss(M_SSE_OPEN, true), ss(M_SSE_CLOSE, false)
           buf += decoder.decode(value, { stream: true })
           let start = 0, nl
-          while ((nl = buf.indexOf('\n', start)) >= 0) consumeSseLine(buf.slice(start, nl), st, dKey), start = nl + 1
+          while ((nl = buf.indexOf('\n', start)) >= 0) {
+            consumeSseLine(buf.slice(start, nl), st, dKey), start = nl + 1
+            if (st[6]) break
+          }
+          if (st[6]) { reader.cancel?.().catch?.(noOp); break }
           if (start) buf = buf.slice(start)
         }
-        const trailing = decoder.decode()
-        if (trailing) buf += trailing
-        if (buf) consumeSseLine(buf, st, dKey)
-        flushSse(st, dKey)
+        if (!st[6]) {
+          const trailing = decoder.decode()
+          if (trailing) buf += trailing
+          if (buf) consumeSseLine(buf, st, dKey)
+          flushSse(st, dKey)
+        }
       } catch (e) {
         ss(M_SSE_OPEN, false)
         throw e // the caller's error path keeps err/code and retries; an abort stays silent there
