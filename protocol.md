@@ -10,6 +10,10 @@ The backend contract is intentionally small:
 
 If you know how normal `data-m-ex` / `data-m-get` / `data-m-post` wiring works, the backend side should feel like the same thing: small, explicit, and regular.
 
+## Request header
+
+Same-origin `dmAct` requests automatically send `Dm-Request: 1` (unless overridden by `^hs` / `^h`). Cross-origin requests omit it so simple `GET`s do not trigger a CORS preflight. A backend can check this header to distinguish declarative fetch/SSE requests from plain navigation or cross-site form posts.
+
 ## Content types
 
 Typical response modes:
@@ -95,7 +99,8 @@ data: mode inner
 
 Fields:
 - `selector`: optional CSS selector string
-- `html`: optional HTML string
+- `html` (or `dmElements` / `elements`): optional HTML string
+- `useViewTransition`: optional (`true` wraps the DOM patch in `document.startViewTransition` unless `prefers-reduced-motion: reduce`)
 - `mode`: optional; one of:
   - `outer`
   - `inner`
@@ -157,7 +162,7 @@ Stamp a non-empty `data-m-v` token on any element whose subtree only changes wit
 
 ## `dm-close`
 
-End a `^sse` stream permanently without triggering `^retry` or `^vis` reconnects:
+End a `^sse` stream permanently without triggering `^retry` or hidden-tab visibility reconnects:
 
 ```text
 event: dm-close
@@ -166,6 +171,16 @@ data: session expired
 ```
 
 `data:` is optional; when present it is stored in `^stat`'s `err` field.
+
+### Multi-root mixed patches (`data-m-mode` / `data-m-target`)
+
+Without a top-level `selector`, a single `dm-element` (or `dm-elements`) event may contain multiple roots with per-element `data-m-mode` and `data-m-target` attributes (stripped before insertion/morph):
+
+```text
+event: dm-element
+data: <main id="app-shell">...</main><li id="row-9" data-m-mode="prepend" data-m-target="#rows">New</li><li id="row-1" data-m-mode="remove"></li>
+
+```
 
 ### OOB-style side patches
 

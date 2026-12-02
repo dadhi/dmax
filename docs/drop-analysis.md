@@ -31,8 +31,8 @@ These were never used in the app's markup. That is weak evidence, not harm. Keep
 - `@_viewed`, `@_interval` (Datastar's `data-on-intersect`/`data-on-interval` were never used).
 - Request `Cache-Control`/`Pragma` headers added by `^sse` and `^no-cache`: the server's response headers decide caching. These headers only make a cross-origin request non-simple (a CORS preflight). `fetch(…, { cache: 'no-store' })` is the platform switch.
 
-## Not a drop: missing pieces
+## Not a drop: resolved pieces
 
-- A request marker header. Datastar sends `Datastar-Request: true`; a server can use it to refuse commands that are not fetches (a cross-site form cannot add a custom header) and to pick stream compression. dmax can do this per action with `^hs`. A default would need a same-origin rule, so cross-origin GETs to third-party APIs stay simple requests.
-- The SSE `retry:` field is ignored. A server may send a random `retry:` per stream to spread reconnects.
-- Strict CSP: a policy without `'unsafe-eval'`. the CSP nonce change compiles through a nonce'd script when `<html data-nonce>` is set.
+- Request marker header: same-origin `dmAct` requests now send `Dm-Request: 1` by default, while cross-origin requests omit it so simple `GET`s stay preflight-free.
+- SSE `retry:` directive: now honored on `^sse` actions to override the reconnect delay per stream.
+- Strict CSP without `'unsafe-eval'`: `<html data-nonce="...">` compiles expressions through nonce'd `<script>` elements, and unquoted literal action URLs compile zero script.

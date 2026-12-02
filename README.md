@@ -47,7 +47,7 @@ Links:
 
 | Directive | Purpose |
 | --- | --- |
-| `data-m-si` | initial signal state (JSON on root) |
+| `data-m-si` | initial signal state (`^persist` / `^persist.<key>` for `localStorage`, `^session` for `sessionStorage`, `^query` for URL query sync) |
 | `data-m-ex` | read/write signals and DOM props through expressions |
 | `data-m-cl` | toggle classes from signals |
 | `data-m-sh` | show/hide elements |
@@ -73,6 +73,8 @@ Tokens:
 
 `data-m-ex:.@count` is shorthand for `data-m-ex:.@count="val"`.
 
+On `data-m-ex`, `data-m-sh`, and `data-m-cl`, omitting `@...` auto-subscribes to every `dm.*` signal path referenced in the expression (e.g. `data-m-ex:.="dm.a + dm.b"` or `data-m-sh="dm.open && !dm.err"`). Add `^once` to evaluate once without subscribing, or write explicit `@...` triggers for exact control.
+
 ## CSP
 
 Expressions are compiled with `Function`, which a Content-Security-Policy without `'unsafe-eval'` blocks. Put the page's script nonce on the root element (`<html data-nonce="...">`, the same value as `script-src 'nonce-...'`) and dmax compiles each expression once through a nonce'd `<script>` instead.
@@ -96,10 +98,11 @@ Imperative helpers for dynamic code paths: `dmSet(...)`, `dmSub(...)`, `dmScan(.
 <input data-m-ex@.^rw@user.name>
 
 <!-- class toggling -->
-<div data-m-cl+active+!inactive@is-active="dm.isActive"></div>
+<div data-m-cl+active+!inactive@is-active></div>
 
 <!-- show/hide -->
-<p data-m-sh:.@is-visible></p>
+<p data-m-sh@is-visible></p>
+<p data-m-sh="dm.open && !dm.err"></p>
 
 <!-- list rendering -->
 <ul data-m-it@posts>
@@ -159,7 +162,7 @@ Default value source per trigger:
 <span data-m-ex:.@.click^ev.detail.msg>
 
 <!-- constants -->
-<span data-m-ex:out@^const.42>
+<span data-m-ex:out@_init^const.42>
 <span data-m-ex:out@_init^true>
 <span data-m-ex:out@_init^const.null^bool>
 
@@ -223,7 +226,7 @@ the page-level store. Each host gets its own `_wc`; siblings do not
 share it.
 
 ```html
-<my-counter data-m-ex:.text-content@:_wc.count>
+<my-counter data-m-ex:.text-content@_wc.count>
   <button data-m-ex:_wc.count^dec@.click>-1</button>
   <button data-m-ex:_wc.count^inc@.click>+1</button>
 </my-counter>
@@ -233,31 +236,21 @@ The helpers `dmGetHost(host, path)` and `dmSetHost(host, path, val)`
 read and write per-host state. `dmSet` refuses `:_wc` targets to
 keep page-level and per-host signals distinct.
 
-CSS custom property dKeys support an explicit `--` prefix:
-
-```html
-<div data-m-ex:.style.--accent-color@accent></div>
-<div data-m-ex:.style.--gap-2@theme.gap="val * 2"></div>
-```
-
-The leading `--` is preserved verbatim and not mangled by
-camel/kebab conversion.
-
 ## Actions and SSE
 
 ### Actions
 
 ```html
-<button data-m-post^json:result@.click+title="'/api/posts'">Save</button>
+<button data-m-post^json:result@.click+title="/api/posts">Save</button>
 ```
 
-All five verbs (`get`, `post`, `put`, `patch`, `delete`) share the grammar above.
+All five verbs (`get`, `post`, `put`, `patch`, `delete`) share the grammar above. Literal URL paths (`/api/...`, `https://...`) work unquoted (and compile zero script under a CSP nonce); dynamic URLs use a JS expression (`'/api/items/' + dm.id`). Same-origin requests automatically include `Dm-Request: 1` (override with `^hs` / `^h`; cross-origin requests omit it to stay CORS simple requests).
 
 Request body / content-type:
 - `^json` -- `Content-Type: application/json`
 - `^text` -- `Content-Type: text/plain`
-- `^html` -- `Content-Type: text/html`
-- `^form` -- `Content-Type: application/x-www-form-urlencoded`
+- `^html` -- `Accept: text/html` (patches DOM by root `id` or mode modifier; add `^vt` to wrap in `document.startViewTransition`)
+- `^form` -- `Content-Type: application/x-www-form-urlencoded` (serializes the enclosing `<form>` via `FormData` when no explicit `+fields` are given)
 - default -- body-less GET/DELETE, or raw body for POST/PUT/PATCH
 
 Response handling:
@@ -269,7 +262,7 @@ Response handling:
 Headers:
 - `^h.<name>` -- set header from named signal (kebab to header-canonical)
 - `^hs.<signal>` -- spread a signal object as headers (kebab-cased)
-- `^hs-no-kebab` -- like `^hs`, preserves exact names
+- `^hs-raw` -- paired with `^hs`, preserves exact header key names
 - `^auth.<signal>` -- set `Authorization` from signal
 
 URL / body routing:
@@ -277,13 +270,13 @@ URL / body routing:
 - `^body.<path>` -- send named signal as body
 
 Payload:
-- `^send-all` -- include all root signals in body
+- `^send-all` -- include all public root signals (`_` prefixed client-local signals are skipped) in body (or query string on GET/DELETE)
 - `^patch-all` -- apply matching root signals from response
 - `^sync-all` -- combine both
 - `+path` + `^spread` -- spread a signal object into payload
 
 Status:
-- `^stat.<signal>` -- group lifecycle into `{busy, complete, err, code, open, close, abort}`
+- `^stat.<signal>` -- group lifecycle into `{busy, complete, err, code, open, close, abort}`; actions sharing a `^stat` name cancel each other
 
 Trigger mods: `^once`, `^always`, `^debounce`, `^throttle`, `^raf`, `^prevent`.
 
@@ -292,16 +285,21 @@ Trigger mods: `^once`, `^always`, `^debounce`, `^throttle`, `^raf`, `^prevent`.
 Add `^sse` to switch an action into SSE mode. See `protocol.md` for wire shapes.
 
 ```html
-<div data-m-get^sse^stat.feed@_init="'/stream'"></div>
+<div data-m-get^sse^stat.feed@_init="/stream"></div>
 <pre data-m-ex:.@feed^jsos.2></pre>
 ```
 
 SSE events:
-- `dm-element` -- raw HTML, default mode `outer`, target from root `id`
-- `dm-elements` -- JSON patch (`html` required, `selector` and `mode` optional)
-- `dm-signals` -- JSON signal patch
+- `dm-element` -- raw HTML, default mode `outer`, target from root `id` (multi-root patches may carry per-element `data-m-mode` / `data-m-target`)
+- `dm-elements` -- named `data:` fields (`html` / `dmElements` / `elements`, `selector`, `mode`, `useViewTransition`)
+- `dm-signals` -- raw JSON signal patch (JSON Merge Patch; `null` deletes)
+- `dm-close` -- closes the stream cleanly without triggering reconnects
 
-SSE lifecycle: `^stat.<signal>` for `open`/`close` (on a `^sse` binding `busy` turns false once the stream is open; a command whose answer is SSE stays busy until it ends), `^retry.N` for the reconnect delay: a random 0.5N to 1.5N ms after the stream ends or fails, never after a 401.
+SSE lifecycle:
+- `^stat.<signal>` tracks `open`/`close` (on a `^sse` binding `busy` turns false once the stream is open; a command whose answer is SSE stays busy until it ends).
+- `^sse` pauses while `document.hidden` and reopens on `visibilitychange` by default; add `^open-hidden` when background updates must stay live.
+- `^retry.N` sets the reconnect delay (jittered 0.5N to 1.5N ms, overridable by SSE `retry:`). Final `4xx` responses (except `408` and `429`) and `dm-close` stop retrying. Standard SSE `id:` is sent back as `Last-Event-ID` on reconnect.
+- `data-m-v` on a server-rendered element skips subtree diffing when live and incoming tokens match.
 
 Uses `fetch` + `ReadableStream`: custom headers, request bodies, non-GET, explicit reconnect.
 
@@ -311,14 +309,14 @@ A clean CQRS split where the read model arrives over SSE and writes are POSTed a
 
 ```html
 <!-- read: full state stream on page load, morphs via dm-element -->
-<div data-m-get^sse@_init="'/api/state'"></div>
+<div data-m-get^sse@_init="/api/state"></div>
 
 <!-- write: forms and buttons POST commands -->
-<form data-m-post:cmd@.submit+payload="'/api/cmd'">
+<form data-m-post^form@.submit^prevent="/api/cmd">
   <input name="title">
   <button>Save</button>
 </form>
-<button data-m-post:cmd@.click+payload="'/api/cmd'">Delete</button>
+<button data-m-post@.click+id="/api/cmd/delete">Delete</button>
 ```
 
 Works for dashboards refreshed via SSE, collaborative editors (server is source of truth), and hypermedia apps where the server renders. Local-only state (form drafts, UI toggles) can still live in `data-m-si` and never touch the server.
@@ -334,6 +332,7 @@ Works for dashboards refreshed via SSE, collaborative editors (server is source 
 | `@_interval.<ms>` | repeated timer |
 | `@_timeout.<ms>` | one-shot timer |
 | `@_viewed` | fire when element enters viewport |
+| `@_media.<feature>[.<value>]` | `matchMedia` trigger (e.g. `@_media.max-width.640px`, `@_media.prefers-reduced-motion`) |
 
 | Target | Meaning |
 | --- | --- |

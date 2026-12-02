@@ -286,15 +286,15 @@
         <button data-m-ex:mx@.click="(dm.mx.feed && dm.mx.feed.abort && dm.mx.feed.abort(), { ...dm.mx, status: 'stopping…' })" data-m-ex:.disabled@!mx.feed.open>Stop</button>
         <button data-m-ex:mx@.click="window.mExCelInit()">Reset</button>
         <label class="field">Speed (ms)
-          <input type="range" min="250" max="1600" step="50" data-m-ex:.value@mx.speed-ms data-m-ex:mx.speed-ms@.input^num>
+          <input type="range" min="250" max="1600" step="50" data-m-ex@.input^num^rw@mx.speed-ms>
         </label>
         <label class="field">Cell size (rem)
-          <input type="range" min="3" max="7" step=".125" data-m-ex:.value@mx.style.size-cell data-m-ex:mx.style.size-cell@.input^num>
+          <input type="range" min="3" max="7" step=".125" data-m-ex@.input^num^rw@mx.style.size-cell>
         </label>
         <label class="field field-accent"><span>Accent</span>
           <div>
             <input type="color" aria-label="Accent color" data-m-ex:.value@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:mx.style.tone-accent@.input="dmStyle.hexToOklch(val)" data-m-ex:.style.background-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:.style.border-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#94a3b8'">
-            <input type="text" aria-label="Accent OKLCH" data-m-ex:.value@mx.style.tone-accent data-m-ex:mx.style.tone-accent@.input>
+            <input type="text" aria-label="Accent OKLCH" data-m-ex@.input^rw@mx.style.tone-accent>
           </div>
           <small><code data-m-ex:.@mx.style.tone-accent></code></small>
         </label>
@@ -308,8 +308,8 @@
         <div><dt>Last delta</dt><dd data-m-ex:.@mx.selected-delta="window.mExCelDelta(val)"></dd></div>
         <div><dt>Mode</dt><dd data-m-ex:.@mx.mode></dd></div>
       </dl>
-      <p data-m-sh:.@mx.feed.close="dm.mx.feed.close && !dm.mx.feed.open">The stream closed cleanly.</p>
-      <p data-m-sh:.@mx.feed.err>Stream error: <span data-m-ex:.@mx.feed.err></span></p>
+      <p data-m-sh="dm.mx.feed.close && !dm.mx.feed.open">The stream closed cleanly.</p>
+      <p data-m-sh@mx.feed.err>Stream error: <span data-m-ex:.@mx.feed.err></span></p>
     </section>
 
       <section id="mx-grid" class="panel" aria-labelledby="grid-title">
@@ -427,7 +427,7 @@
         return patch
       }
       const encoder = new TextEncoder()
-      const sseChunk = (patch) => `event: dm-signals\ndata: dmSignals ${JSON.stringify({ mx: patch })}\n\n`
+      const sseChunk = (patch) => `event: dm-signals\ndata: ${JSON.stringify({ mx: patch })}\n\n`
       const mockSseResponse = (ms, signal) => {
         let timer = null, ctrl = null
         const close = () => {
