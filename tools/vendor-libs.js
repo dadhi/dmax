@@ -14,10 +14,10 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dmax-vendor-'))
 
 const LIBS = {
   datastar: {
-    pkg: '@starfederation/datastar',
+    gh: 'starfederation/datastar',
+    ghPath: 'bundles/datastar.js',
     out: 'datastar.js',
-    pick: ['dist/datastar.js', 'bundle/datastar.js', 'datastar.js', 'index.js'],
-    stable: true
+    fallbackTag: 'v1.0.5'
   },
   fixi: {
     pkg: 'fixi-js',
@@ -150,6 +150,26 @@ function pickFile(dir, picks) {
 
 async function vendorOne(name) {
   const cfg = LIBS[name]
+  if (cfg.gh) {
+    let tag = cfg.fallbackTag
+    try {
+      const rel = await get(`https://api.github.com/repos/${cfg.gh}/releases/latest`, true)
+      if (rel?.tag_name) tag = rel.tag_name
+    } catch {}
+    const version = String(tag).replace(/^v/, '')
+    const url = `https://cdn.jsdelivr.net/gh/${cfg.gh}@${tag}/${cfg.ghPath}`
+    const out = path.join(VENDOR_DIR, cfg.out)
+    fs.writeFileSync(out, await get(url))
+    return {
+      name,
+      pkg: cfg.gh,
+      version,
+      url,
+      file: path.relative(ROOT, out).replace(/\\/g, '/'),
+      source: cfg.ghPath,
+      extras: []
+    }
+  }
   const meta = await get(`https://registry.npmjs.org/${encodeURIComponent(cfg.pkg)}`, true)
   const version = pickVersion(meta, cfg.stable)
   const info = meta.versions?.[version]

@@ -395,6 +395,43 @@ See `style.md` for the full API and `examples/style-starter.html` for a 5-minute
 | Morphing | built in | `paxi.js` |
 | Imperative escape | plain JS | dedicated helper libs |
 
+## Benchmarks
+
+Measured with `npm run bench:browser` (zero-dependency loopback HTTP + SSE harness driving real headless Chrome over CDP — no JSDOM emulation and no cross-window heap deltas).
+
+### Bundle size
+
+Exact byte counts (deterministic):
+
+| Library | Raw | Gzip (`-9`) | Brotli (`-11`) | Included in bundle |
+| --- | ---: | ---: | ---: | --- |
+| `dmax` (`dist/dmax.min.js`) | 59.4 KB | 21.5 KB | 19.2 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
+| `dmax` (`dmax.js` source) | 106.9 KB | 30.5 KB | 26.4 KB | unminified source |
+| Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph |
+| `fixi` + `paxi` + `ssexi` | 9.0 KB | 3.2 KB | 2.8 KB | actions, SSE, morph (no signal store, lists, or components) |
+
+### Runtime latency (real headless Chrome)
+
+Environment: Chrome `158.0.8127.107`, Node `v24.19.0`, Intel Core i7-1255U (`win32 x64`), CPU `1x`.  
+Method: `5` interleaved rounds (rotating framework order each round to cancel CPU boost drift) × (`8` warmup + `30` measured) = `150` samples per cell in fresh tabs. Every iteration verifies exact DOM sums/row counts and measures event arrival through DOM update + forced Blink style/layout flush (`p50` / `p95` ms, lower is better).
+
+| Scenario | `dmax` p50 (p95) | Datastar `1.0.5` p50 (p95) | `fixi+paxi+ssexi` p50 (p95) | Notes |
+| --- | ---: | ---: | ---: | --- |
+| `full-morph-small` (32×32 grid, ~80 KB, 1 cell changed) | 8.6 (13.1) ms | 7.5 (12.1) ms | 12.1 (17.9) ms | `dmax` keeps 3/4 unfocused form controls (`input`, `textarea`, `checkbox`); Datastar keeps 1/4 (`checkbox`) |
+| `full-morph-small` with `data-m-v` *(dmax opt-in)* | **3.3 (6.5) ms** | — | — | per-row `data-m-v` version token skips unchanged row subtrees |
+| `full-morph-large` (32×32 grid, ~80 KB, 220 cells changed) | **12.5 (21.3) ms** | 17.1 (27.9) ms | 15.3 (23.5) ms | DOM-only p50: `6.8` vs `12.3` vs `9.5` ms |
+| `keyed-prepend-100` (100-row keyed table, prepend 1) | **1.6 (2.7) ms** | 1.9 (3.5) ms | 1.9 (3.5) ms | shifts 99 keyed `<tr>` siblings without recreating rows |
+| `pointed-oob-4` (4 targeted SSE fragments) | **0.9 (1.9) ms** | 1.2 (2.5) ms | 1.1 (2.1) ms | DOM-only p50: `0.3` vs `0.5` vs `0.3` ms |
+| `signals-fanout-200` (1 click → 200 bound spans) | 2.2 (6.9) ms | 2.2 (6.1) ms | — | DOM-only p50: `0.7` vs `0.9` ms |
+
+Reproduce locally:
+
+```sh
+npm run bench:browser                            # default: 3 interleaved rounds x 30 iters
+node tools/bench-browser.js --rounds=5 --cpu=4   # 5 rounds with 4x Chrome CPU throttling
+npm run bench:morph-sse                          # jsdom micro-bench (no browser needed)
+```
+
 ## Files
 
 | File | Purpose |
@@ -415,4 +452,5 @@ See `style.md` for the full API and `examples/style-starter.html` for a 5-minute
 ```sh
 npm run build:min
 npm run test
+npm run bench:browser
 ```

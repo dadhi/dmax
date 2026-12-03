@@ -15,8 +15,8 @@ const MAX_CELL_VALUE = 100
 const CELL_CLEAR_RATIO = 0.12
 const LCG_MULTIPLIER = 1664525
 const LCG_INCREMENT = 1013904223
-const DATASTAR_SSE_EVENT = 'datastar-sse'
-const DATASTAR_MERGE_FRAGMENTS = 'datastar-merge-fragments'
+const DATASTAR_FETCH_EVENT = 'datastar-fetch'
+const DATASTAR_PATCH_ELEMENTS = 'datastar-patch-elements'
 const USER_FORM_STATE = Object.freeze({
   inputValue: 'user typed 42',
   textareaValue: 'draft note',
@@ -341,7 +341,7 @@ async function loadDmaxWindow() {
 }
 
 async function loadDatastarWindow() {
-  return loadWindowFromScripts([loadDatastarScript()])
+  return loadWindowFromScripts(['window.MathMLElement = window.MathMLElement || window.Element;', loadDatastarScript()])
 }
 
 async function loadFixiWindow() {
@@ -392,20 +392,16 @@ const median = (nums) => {
 function aggregateScenarioRuns(runs) {
   const first = runs[0]
   const avgMs = median(runs.map(r => r.avgMs))
-  const memDelta = median(runs.map(r => r.memDelta))
+  const p95Ms = median(runs.map(r => r.p95Ms))
   const ms = avgMs * first.iters
-  const sample = runs.slice().sort((a, b) => (a.memDelta - b.memDelta) || (a.avgMs - b.avgMs))[(runs.length - 1) >> 1]
   return {
     ...first,
     runs: runs.length,
     samples: runs,
     ms,
     avgMs,
-    opsPerSec: 1000 / avgMs,
-    memDelta,
-    dbgBodyElDelta: sample.inspectStart && sample.inspectEnd ? sample.inspectEnd.bodyElements - sample.inspectStart.bodyElements : null,
-    dbgHostElDelta: sample.inspectStart && sample.inspectEnd ? sample.inspectEnd.elements - sample.inspectStart.elements : null,
-    dbgHtmlLenDelta: sample.inspectStart && sample.inspectEnd ? sample.inspectEnd.hostHtmlLen - sample.inspectStart.hostHtmlLen : null
+    p95Ms,
+    opsPerSec: 1000 / avgMs
   }
 }
 
@@ -426,10 +422,7 @@ function inspectBenchState(document, host) {
 }
 
 function logTrace(framework, runIndex, sample) {
-  console.log(`[trace] ${framework}/${sample.name} run=${runIndex + 1}/${BM_SCENARIO_SAMPLES} iters=${sample.iters} avg-ms=${formatNum(sample.avgMs, 3)} mem-delta=${sample.memDelta}`)
-  console.log(`[trace]   heap start=${sample.startMem} end=${sample.endMem}`)
-  if (sample.inspectStart) console.log(`[trace]   inspect-start ${JSON.stringify(sample.inspectStart)}`)
-  if (sample.inspectEnd) console.log(`[trace]   inspect-end   ${JSON.stringify(sample.inspectEnd)}`)
+  console.log(`[trace] ${framework}/${sample.name} run=${runIndex + 1}/${BM_SCENARIO_SAMPLES} iters=${sample.iters} avg-ms=${formatNum(sample.avgMs, 3)} p95-ms=${formatNum(sample.p95Ms, 3)}`)
 }
 
 async function sampleScenario(framework, run, name) {
@@ -443,10 +436,11 @@ async function sampleScenario(framework, run, name) {
   return aggregateScenarioRuns(runs)
 }
 
-async function runScenario(name, iters, setup, applyA, applyB, check, validateA = null, validateB = null, inspect = null) {
+async function runScenario(name, iters, setup, applyA, applyB, check, validateA = null, validateB = null) {
   setup()
+  // Even warmup ending on applyB (base) so every run starts from identical DOM state.
   for (let i = 0; i < 10; i++) {
-    if (i % 2) {
+    if (i % 2 === 0) {
       await applyA()
       if (validateA) validateA()
     } else {
@@ -455,39 +449,41 @@ async function runScenario(name, iters, setup, applyA, applyB, check, validateA 
     }
   }
   await settleBench()
-  const inspectStart = inspect ? inspect() : null
-  const startMem = stableHeapUsed()
-  const t0 = process.hrtime.bigint()
-  for (let i = 0; i < iters; i++) await (i % 2 ? applyA : applyB)()
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6
+  const times = new Array(iters)
+  let totalNs = 0n
+  for (let i = 0; i < iters; i++) {
+    const s0 = process.hrtime.bigint()
+    await (i % 2 === 0 ? applyA : applyB)()
+    const dt = process.hrtime.bigint() - s0
+    totalNs += dt
+    times[i] = Number(dt) / 1e6
+  }
+  const ms = Number(totalNs) / 1e6
+  times.sort((a, b) => a - b)
+  const p95Ms = times[Math.min(times.length - 1, Math.ceil(times.length * 0.95) - 1)]
   if (validateA) { await applyA(); validateA() }
   if (validateB) { await applyB(); validateB() }
-  await settleBench()
-  const endMem = stableHeapUsed()
-  const inspectEnd = inspect ? inspect() : null
   const result = check()
   return {
     name,
     iters,
     ms,
     avgMs: ms / iters,
+    p95Ms,
     opsPerSec: iters / ms * 1000,
-    memDelta: endMem - startMem,
-    startMem,
-    endMem,
-    inspectStart,
-    inspectEnd,
     result
   }
 }
 
-function applyDatastarFragments(window, fragments, mergeMode, selector = '') {
-  window.document.dispatchEvent(new window.CustomEvent(DATASTAR_SSE_EVENT, {
+function applyDatastarFragments(window, elements, mergeMode, selector = '') {
+  // Datastar 1.0 mode names: 'outer' morphs the target, 'replace' replaces outerHTML.
+  const mode = mergeMode === 'morph' ? 'outer' : mergeMode === 'outer' ? 'replace' : mergeMode
+  window.document.dispatchEvent(new window.CustomEvent(DATASTAR_FETCH_EVENT, {
     detail: {
-      type: DATASTAR_MERGE_FRAGMENTS,
+      type: DATASTAR_PATCH_ELEMENTS,
       argsRaw: {
-        fragments,
-        mergeMode,
+        elements,
+        mode,
         selector,
         useViewTransition: 'false'
       }
@@ -828,11 +824,9 @@ const addXF = (rows) => {
   const dmaxBase = Object.create(null), nativeBase = Object.create(null)
   for (const r of rows) {
     if (r.framework === 'dmax' && dmaxBase[r.case] == null) dmaxBase[r.case] = r.avgMs
-    if (r.framework === 'native' && nativeBase[r.case] == null) nativeBase[r.case] = r.memDelta
   }
   for (const r of rows) {
     r.x = dmaxBase[r.case] ? r.avgMs / dmaxBase[r.case] : 1
-    r.memNet = nativeBase[r.case] == null ? null : r.memDelta - nativeBase[r.case]
   }
   return rows.sort((a, b) => (CASE_ORDER.indexOf(a.case) - CASE_ORDER.indexOf(b.case)) || (FW_ORDER[a.framework] - FW_ORDER[b.framework]))
 }
@@ -972,24 +966,18 @@ function formatParityProbe(probe) {
     await withWindow(loadFixiWindow, async (window) => probeMorphParity(window, payloads, 'fixi', () => { const el = window.document.querySelector('#bench-app'); if (el) window.morph ? window.morph(el, payloads.smallHtml) : el.outerHTML = payloads.smallHtml }, () => { const el = window.document.querySelector('#bench-app'); if (el) window.morph ? window.morph(el, payloads.baseHtml) : el.outerHTML = payloads.baseHtml }, () => { const el = window.document.querySelector('#bench-app'); if (el) window.morph ? window.morph(el, payloads.largeHtml) : el.outerHTML = payloads.largeHtml }))
   ]
 
-  console.log('dmax vs Datastar vs fixi SSE/morph benchmark')
+  console.log('dmax vs Datastar vs fixi SSE/morph benchmark (jsdom micro-bench; use `npm run bench:browser` for real Chrome numbers)')
   console.log('grid: 32x32, ~66% populated, reactive row/column/total cells plus input/textarea/checkbox/select controls')
   console.log('setup: all frameworks run in minimal blank jsdom windows; each scenario gets a fresh window')
-  console.log('datastar: vendored tools/vendor/datastar.js, merge-fragments CustomEvent path')
+  console.log('datastar: vendored tools/vendor/datastar.js (Datastar 1.0 datastar-fetch/datastar-patch-elements path)')
   console.log(`fixi:     vendored fixi stack (${fixiInfo?.hasParityStack ? 'fixi+paxi+rexi+ssexi present; pointed/oob use targeted SSE swaps, full-page morph uses paxi' : fixiInfo?.hasPaxi ? 'fixi+paxi present; morph rows enabled, SSE rows skipped without ssexi' : 'fixi.js core only; replace rows only'})`)
   console.log('validation: sums are asserted for pointed/OOB/full-page paths; morph form-state parity is reported separately')
   for (const probe of parityProbes) console.log(`parity:${probe.framework.padEnd(9)} ${formatParityProbe(probe)}`)
-  console.log(`sampling: each scenario reports median(avg-ms, mem-delta) across ${BM_SCENARIO_SAMPLES} fresh-window run(s); heap floor uses ${BM_MEM_SAMPLES} GC sample(s) when available`)
-  console.log(global.gc
-    ? 'memory: mem-delta is median(heapUsed(after forced GC) - heapUsed(before forced GC)) inside fresh scenario windows'
-    : 'memory: mem-delta is median(heapUsed(after) - heapUsed(before)) without explicit GC (run with `node --expose-gc` for cleaner numbers)')
-  console.log('final-cell: textContent of the probed grid cell after the final validated apply in the scenario')
+  console.log(`sampling: median(avg-ms, p95-ms) across ${BM_SCENARIO_SAMPLES} fresh-window run(s); cross-window jsdom heap deltas are omitted as unreliable`)
   console.log('x-vs-dmax: avg-ms relative to dmax for the same normalized case (1.00x means equal, 2.00x means 2x slower)')
-  console.log('mem-net: mem-delta minus native jsdom baseline for the same case (replace uses outerHTML; morph uses parse+replaceWith)')
-  console.log('dbg-d: compact debug deltas for the median-memory sample as bodyEls/hostEls/hostHtmlLen')
   console.log('')
-  console.log('resp       shape        work          mode     diff         fw     iters   total-ms   avg-ms   x-vs-dmax   ops/s     mem-delta   mem-net   dbg-d       final-cell')
-  console.log('----------------------------------------------------------------------------------------------------------------------------------------------------------------')
+  console.log('resp       shape        work          mode     diff         fw     iters   total-ms   avg-ms   p95-ms   x-vs-dmax   ops/s     final-cell')
+  console.log('----------------------------------------------------------------------------------------------------------------------------------------')
   for (const r of results) {
     const p = r.caseParts
     const line = [
@@ -1002,21 +990,12 @@ function formatParityProbe(probe) {
       String(r.iters).padStart(5),
       formatNum(r.ms).padStart(10),
       formatNum(r.avgMs, 3).padStart(8),
+      formatNum(r.p95Ms, 3).padStart(8),
       formatNum(r.x, 2).padStart(10) + 'x',
       formatNum(r.opsPerSec, 1).padStart(8),
-      String(r.memDelta).padStart(11),
-      String(r.memNet == null ? '' : r.memNet).padStart(9),
-      `${r.dbgBodyElDelta ?? ''}/${r.dbgHostElDelta ?? ''}/${r.dbgHtmlLenDelta ?? ''}`.padStart(10),
       String(r.result).padStart(11)
     ].join('   ')
     console.log(line)
-  }
-  const worstReplaceNet = results.filter(r => r.framework === 'dmax' && r.memNet != null && r.caseParts.work === 'dom-replace').sort((a, b) => b.memNet - a.memNet)[0]
-  const worstMorphNet = results.filter(r => r.framework === 'dmax' && r.memNet != null && r.caseParts.work === 'dom-morph').sort((a, b) => b.memNet - a.memNet)[0]
-  if (worstReplaceNet || worstMorphNet) {
-    console.log('')
-    if (worstReplaceNet) console.log(`worst-dmax-replace-mem-net: case=${worstReplaceNet.case} mem-net=${worstReplaceNet.memNet} dbg-d=${worstReplaceNet.dbgBodyElDelta}/${worstReplaceNet.dbgHostElDelta}/${worstReplaceNet.dbgHtmlLenDelta}`)
-    if (worstMorphNet) console.log(`worst-dmax-morph-mem-net: case=${worstMorphNet.case} mem-net=${worstMorphNet.memNet} dbg-d=${worstMorphNet.dbgBodyElDelta}/${worstMorphNet.dbgHostElDelta}/${worstMorphNet.dbgHtmlLenDelta}`)
   }
 })().catch(err => {
   console.error(err && err.stack ? err.stack : err)
