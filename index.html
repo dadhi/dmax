@@ -178,7 +178,7 @@
         <div>
           <label>Title <input id="uplot-title-input" value="Revenue vs Cost" data-m-ex:.value@uplot="dm.uplot.title" data-m-ex:uplot@#uplot-title-input.input="window.setUplotTitle(dm.uplot, val)"></label>
           <label>Width <input id="uplot-width-input" type="range" min="280" max="640" step="20" data-m-ex:.value@uplot="String(dm.uplot.w)" data-m-ex:uplot@#uplot-width-input.input="window.setUplotWidth(dm.uplot, +val)"></label>
-          <button id="uplot-step" data-m-ex:uplot@#uplot-step.click="window.stepUplot(dm.uplot)">Step data</button>
+          <button id="uplot-step" data-m-ex:uplot@.="window.stepUplot(dm.uplot)">Step data</button>
           <button id="uplot-push" data-m-ex:uplot@#uplot-push.click="window.pushUplot(dm.uplot)">Add point</button>
           <button id="uplot-pts" data-m-ex:uplot@#uplot-pts.click="window.toggleUplot(dm.uplot)">Toggle points</button>
           <button id="uplot-dup" data-m-ex:uplot2@#uplot-dup.click="window.cloneUplot(dm.uplot)">Duplicate chart</button>
@@ -284,11 +284,11 @@
         <div>Expression on picked child: <strong id="valSignalPlusOne" data-m-ex:.@val-source^si.bar="val + 1"></strong></div>
       </div>
       <h4>8. Classes &amp; Display</h4>
-      <div class="page"><code>&lt;input type="checkbox" data-m-ex@.^rw@user.ui.is-active&gt;</code> · <code>&lt;div data-m-cl+active+!inactive@user.ui.is-active&gt;</code> · <code>&lt;p data-m-sh:.@user.ui.is-active&gt;</code> · <code>&lt;p data-m-sh:.@!user.ui.is-active&gt;</code> Toggle the checkbox and look for classes plus positive/negative visibility changes.</div>
+      <div class="page"><code>&lt;input type="checkbox" data-m-ex@.^rw@user.ui.is-active&gt;</code> · <code>&lt;div data-m-cl+active+!inactive@user.ui.is-active&gt;</code> · <code>&lt;p data-m-sh@user.ui.is-active&gt;</code> · <code>&lt;p data-m-sh@!user.ui.is-active&gt;</code> Toggle the checkbox and look for classes plus positive/negative visibility changes.</div>
       <label><input id="classToggle" type="checkbox" data-m-ex@.^rw@user.ui.is-active> Toggle Active</label>
       <div id="classBox" data-m-cl+active+!inactive@user.ui.is-active style="padding:8px;border:1px solid #ccc;margin:6px 0">Status Box</div>
-      <p id="displayBox" data-m-sh:.@user.ui.is-active>Visible only when active</p>
-      <p id="displayNeg" data-m-sh:.@!user.ui.is-active>Visible only when NOT active</p>
+      <p id="displayBox" data-m-sh@user.ui.is-active>Visible only when active</p>
+      <p id="displayNeg" data-m-sh@!user.ui.is-active>Visible only when NOT active</p>
       <h4>9. List Rendering (data-m-it)</h4>
       <div class="page"><code>data-m-it+#tpl-post@posts</code> · <code>data-m-cl+zebra-even+!zebra-odd@posts=&quot;$ix % 2 === 0&quot;</code> · <code>data-m-it@posts</code> · <code>data-m-it+#tpl-thread@threads</code><br><code>data-m-ex:posts@.</code> · <code>data-m-ex:posts@.</code> · <code>data-m-ex:posts@.</code> · <code>data-m-ex:posts@.</code> · <code>data-m-ex:threads@.</code> Use the list buttons and look for append/update/remove behavior plus stable zebra striping and nested thread refresh.</div>
         <template id="tpl-post">
@@ -376,7 +376,7 @@
       <div style="margin-top:8px;border:1px solid #dbeafe;padding:8px;border-radius:6px">
         <div class="page"><code>data-m-get^stat.post-state:post-result-custom@.=&quot;'https://dummyjson.com/posts/1'&quot;</code> Same request, but read grouped custom status fields instead of the default ones.</div>
         <button id="loadPostCustomBusy" data-m-get^stat.post-state:post-result-custom@.="'https://dummyjson.com/posts/1'">Load DummyJSON post #1 (custom grouped status)</button>
-        <strong style="margin-left:8px" data-m-sh:.@post-state.busy>Loading…</strong>
+        <strong style="margin-left:8px" data-m-sh@post-state.busy>Loading…</strong>
         <div>Error: <span data-m-ex:.@post-state.err></span> | Code: <span data-m-ex:.@post-state.code></span></div>
         <pre style="background:#eff6ff;padding:8px;border-radius:6px;margin-top:8px" data-m-ex:.@post-result-custom^jsos.2></pre>
       </div>

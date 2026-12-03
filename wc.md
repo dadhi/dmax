@@ -73,7 +73,7 @@ the page-level signal store. `:_wc` extends the existing `_` family
 the write-mode mods (`^inc`, `^dec`, `^merge`, `^append`, `^rw`, …).
 
 ```html
-<my-counter data-m-ex:.text-content@:_wc.count>
+<my-counter data-m-ex:.text-content@_wc.count>
   <button data-m-ex:_wc.count^dec@.click>-1</button>
   <button data-m-ex:_wc.count^inc@.click>+1</button>
 </my-counter>

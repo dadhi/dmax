@@ -37,9 +37,9 @@ That keeps the rule consistent with the rest of dmax:
 
 Defaults are designed for the common case:
 - `signal: 'style'`
-- `open: 'stylePanel.open'`
-- `help: 'oklchHelp'`
-- `panel: 'dm-style-panel'`
+- `open: 'style-panel.open'`
+- `help: 'oklch-help'`
+- `panelName: 'dm-style-panel'` (`panel` is accepted as an alias)
 - `defs: dmStyle.defs`
 
 If your signal lives under a nested path, pass it:
@@ -47,9 +47,9 @@ If your signal lives under a nested path, pass it:
 ```html
 <script>dmStyle.pin(document.getElementById('app'), {
   signal: 'mx.style',
-  open: 'mx.stylePanel.open',
+  open: 'mx.style-panel.open',
   help: 'mx.oklch-help',
-  panel: 'mx-style-panel',
+  panelName: 'mx-style-panel',
 })</script>
 ```
 
