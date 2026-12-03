@@ -25,3 +25,24 @@ test('a long stream keeps a count, not a history of applied payloads', async () 
   assert.strictEqual(n, 2)
   assert.strictEqual(window.dm.x, 2)
 })
+
+test('multi-root dm-element supports per-element data-m-mode and data-m-target', async () => {
+  const { window, document } = await page('<div id="hdr">old</div><ul id="list"><li id="a">A</li><li id="drop">Drop</li></ul>')
+  window.applyDmaxSse(
+    'event: dm-element\n' +
+    'data: <div id="hdr">new</div><li id="b" data-m-mode="prepend" data-m-target="#list">B</li><li id="drop" data-m-mode="remove"></li>\n\n'
+  )
+  assert.strictEqual(document.getElementById('hdr').textContent, 'new')
+  assert.deepStrictEqual(Array.from(document.querySelectorAll('#list li')).map((li) => li.id), ['b', 'a'])
+  assert.strictEqual(document.getElementById('b').hasAttribute('data-m-mode'), false)
+  assert.strictEqual(document.getElementById('b').hasAttribute('data-m-target'), false)
+})
+
+test('dm-elements useViewTransition wraps DOM patch in startViewTransition', async () => {
+  const { window, document } = await page('<div id="box">a</div>')
+  let calls = 0
+  document.startViewTransition = (cb) => { calls++; cb(); return { finished: Promise.resolve() } }
+  window.applyDmaxSse('event: dm-elements\ndata: useViewTransition true\ndata: elements <div id="box">b</div>\n\n')
+  assert.strictEqual(calls, 1)
+  assert.strictEqual(document.getElementById('box').textContent, 'b')
+})

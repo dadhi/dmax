@@ -68,10 +68,10 @@ test('^sse receiving 200 text/html patches elements and does not retry', async (
   assert.strictEqual(window.calls, 1)
 })
 
-test('^vis pauses an SSE stream while hidden and reopens when visible', async (t) => {
+test('^sse pauses while hidden by default and reopens when visible', async (t) => {
   const { window, document } = await withFetch(t, `(url, init) => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/event-stream' },
     body: { getReader: () => ({ read: () => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })))) }) } })`,
-    '<div data-m-get^sse^vis@_init="/s"></div>')
+    '<div data-m-get^sse@_init="/s"></div>')
   await tick(15)
   assert.strictEqual(window.calls, 1)
   let hidden = true
@@ -83,6 +83,22 @@ test('^vis pauses an SSE stream while hidden and reopens when visible', async (t
   document.dispatchEvent(new window.Event('visibilitychange'))
   await tick(15)
   assert.strictEqual(window.calls, 2)
+})
+
+test('^sse^open-hidden stays open when the tab is hidden', async (t) => {
+  const { window, document } = await withFetch(t, `(url, init) => {
+    window.aborted = false
+    init.signal.addEventListener('abort', () => { window.aborted = true })
+    return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/event-stream' },
+      body: { getReader: () => ({ read: () => new Promise(() => {}) }) } })
+  }`, '<div data-m-get^sse^open-hidden@_init="/s"></div>')
+  await tick(15)
+  let hidden = true
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  document.dispatchEvent(new window.Event('visibilitychange'))
+  await tick(15)
+  assert.strictEqual(window.aborted, false)
+  assert.strictEqual(window.calls, 1)
 })
 
 test('^sse sends Last-Event-ID on reconnect and clears it on empty id:', async (t) => {
@@ -101,7 +117,7 @@ test('^sse sends Last-Event-ID on reconnect and clears it on empty id:', async (
 test('dm-close ends an SSE stream without retrying or reopening on visibilitychange', async (t) => {
   const chunk = 'new TextEncoder().encode(`event: dm-signals\\ndata: {"ok":1}\\n\\nevent: dm-close\\ndata: session ended\\n\\n`)'
   const { window, document } = await withFetch(t, `() => ${sse(`(() => { let n = 0; return () => n++ ? new Promise(() => {}) : Promise.resolve({ done: false, value: ${chunk} }) })()`)}`,
-    '<div data-m-get^sse^vis^retry.10^stat.feed@_init="/s"></div>', 'Math.random = () => 0')
+    '<div data-m-get^sse^retry.10^stat.feed@_init="/s"></div>', 'Math.random = () => 0')
   await tick(45)
   assert.strictEqual(window.calls, 1)
   assert.deepStrictEqual([window.dm.ok, window.dm.feed.open, window.dm.feed.close, window.dm.feed.err], [1, false, true, 'session ended'])
@@ -112,4 +128,25 @@ test('dm-close ends an SSE stream without retrying or reopening on visibilitycha
   document.dispatchEvent(new window.Event('visibilitychange'))
   await tick(25)
   assert.strictEqual(window.calls, 1)
+})
+
+test('same-origin actions send dm-request: 1 while cross-origin actions omit it', async (t) => {
+  const { window } = await withFetch(t, `(url, init) => {
+    window.seen.push({ url, h: init.headers })
+    return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({}) })
+  }`, '<div data-m-get@_init="/local"></div><div data-m-get@_init="https://other.example/api"></div>', 'window.seen = []')
+  await tick(20)
+  const local = window.seen.find((r) => r.url === '/local')
+  const remote = window.seen.find((r) => r.url === 'https://other.example/api')
+  assert.strictEqual(local.h['dm-request'], '1')
+  assert.strictEqual(remote.h['dm-request'], undefined)
+})
+
+test('^vt wraps HTML patches in document.startViewTransition unless reduced motion', async (t) => {
+  const { window, document } = await withFetch(t, `() => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/html' }, text: async () => '<p id="box">vt-ok</p>' })`,
+    '<p id="box">before</p><div data-m-get^html^vt@_init="/frag"></div>',
+    'window.vtCalls = 0; document.startViewTransition = (cb) => { window.vtCalls++; cb(); return { finished: Promise.resolve() } }')
+  await tick(20)
+  assert.strictEqual(window.vtCalls, 1)
+  assert.strictEqual(document.getElementById('box').textContent, 'vt-ok')
 })
