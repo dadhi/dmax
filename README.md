@@ -10,6 +10,8 @@ Links:
 - Notebook: <https://dadhi.github.io/dmax/>
 - `m-ex-cel` example: <https://dadhi.github.io/dmax/examples/m-ex-cel.html>
 - `style-starter` example: <https://dadhi.github.io/dmax/examples/style-starter.html>
+- `wc-standalone` example: <https://dadhi.github.io/dmax/examples/wc-standalone.html>
+- `wc-synergy` example: <https://dadhi.github.io/dmax/examples/wc-synergy.html>
 
 ## Design
 
@@ -73,7 +75,7 @@ Tokens:
 
 `data-m-ex:.@count` is shorthand for `data-m-ex:.@count="val"`.
 
-On `data-m-ex`, `data-m-sh`, and `data-m-cl`, omitting `@...` auto-subscribes to every `dm.*` signal path referenced in the expression (e.g. `data-m-ex:.="dm.a + dm.b"` or `data-m-sh="dm.open && !dm.err"`). Add `^once` to evaluate once without subscribing, or write explicit `@...` triggers for exact control.
+On `data-m-ex`, `data-m-sh`, and `data-m-cl`, omitting `@...` auto-subscribes to every `dm.*` and `wc.*` signal path referenced in the expression (e.g. `data-m-ex:.="dm.a + dm.b"`, `data-m-ex:.="wc.price * wc.qty"`, or `data-m-sh="dm.open && !dm.err"`). Add `^once` to evaluate once without subscribing, or write explicit `@...` triggers for exact control.
 
 ## CSP
 
@@ -205,21 +207,22 @@ Drive host props with normal `data-m-ex`:
 <mx-uplot data-m-ex:chart-last^merge@.point="{ from: 'chart-1', ...val }"></mx-uplot>
 ```
 
-### Shadow DOM and per-host state
+### Shadow DOM, typed attributes, `wc.*` scope & morph islands
 
-Opt a custom element into a shadow root with a `^dom` mod on
-`dmWc`. `^dom` attaches an open shadow root, `^dom.closed` attaches
-a closed one. In both cases the host's `data-m-*` attrs are still
-wired normally.
+Declare shadow DOM (`^dom` / `^dom.open` / `^dom.closed`), morph-protected children (`^no-children`), and typed reactive attributes (`data-m-wc-props="count:num open:bool cfg:json label"`) directly on `<template>` or via `dmWc(name, html, opts)`:
 
-```js
-dmWc('my-card', '<style>:host{display:block}</style><article><slot></slot></article>',
-     undefined, [{ root: 'dom', path: ['open'] }])
+```html
+<template data-m-wc^dom.open="dm-copy-btn" data-m-wc-props="text reset-ms:num">
+  <style>:host { display: inline-block; }</style>
+  <button data-m-cl+copied="wc.copied" data-m-ex:_wc.copied@.click="true"><slot>Copy</slot></button>
+</template>
 ```
 
-Slots project automatically: in light DOM, child elements fall into
-matching `<slot>` elements; in shadow mode, light-DOM children of
-the host are projected into the shadow slots by the browser.
+- Shadow `<style>` blocks are compiled once into a shared `CSSStyleSheet` (`adoptedStyleSheets`) across all instances; pre-rendered Declarative Shadow DOM (`<template shadowrootmode="open">`) hydrates without duplicating content.
+- `wc` is passed into expressions alongside `dm` (`(dm, el, trig, val, detail, wc)`), and triggerless `data-m-ex`/`data-m-sh`/`data-m-cl` auto-subscribe to `wc.*` paths on both custom elements and plain `<div data-m-si:_wc='...'>` scopes.
+- Per-instance async actions (`^stat._wc.req:_wc.hits`) and lists (`data-m-it@_wc.hits`) stay isolated per host.
+- `data-m-no^children` (or `^no-children` / `ignoreChildren: true`) lets server morphs update host attributes without wiping client-owned children (canvas/SVG/chart islands).
+- Optional JS config on `dmWc`: `{ props, mode, delegatesFocus, formAssociated, ignoreChildren, setup(host, ctx), onFormReset, onFormDisabled }`. See [`wc.md`](wc.md), [`examples/wc-standalone.html`](examples/wc-standalone.html), and [`examples/wc-synergy.html`](examples/wc-synergy.html) for details and why Tier 3 features (JS `render()` VDOM, Shadow-first defaults, reflection DSLs) are intentionally left out.
 
 Use `:_wc` as a signal root to keep state on the host instead of
 the page-level store. Each host gets its own `_wc`; siblings do not

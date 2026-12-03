@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — Standalone Web Components (Tier 1 &amp; 2)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root {
+      --bg: oklch(98% .008 250);
+      --panel: oklch(100% 0 0);
+      --ink: oklch(25% .03 255);
+      --muted: oklch(48% .03 255);
+      --line: oklch(88% .015 255);
+      --accent: oklch(58% .19 257);
+      --good: oklch(55% .16 150);
+      --warn: oklch(60% .17 55);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 68rem; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1.25rem; }
+    h1, h2, h3 { margin: 0 0 .4rem; line-height: 1.25; }
+    p { margin: .25rem 0 .75rem; color: var(--muted); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; padding: 1.15rem 1.25rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .85rem; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+    button { font: inherit; padding: .35rem .75rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: oklch(95% .01 255); padding: .1rem .32rem; border-radius: .3rem; }
+    pre { margin: .5rem 0 0; padding: .75rem; border-radius: .55rem; background: oklch(96% .008 255); overflow: auto; font: 12.5px/1.45 ui-monospace, Menlo, monospace; }
+    .counter-box { display: grid; gap: .5rem; padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: oklch(99% .004 250); }
+    .counter-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: 12px; background: oklch(93% .04 257); color: oklch(38% .12 257); }
+    .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
+    .good-note { border-left: 3px solid var(--good); padding-left: .85rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"formOut":"Submit the form to inspect FormData"}'>
+    <header>
+      <p><a href="../index.html">← back to index.html</a> · <a href="./wc-synergy.html">Next: WC + Server Morph Synergy →</a></p>
+      <h1>Standalone Web Components in dmax</h1>
+      <p>Zero-JS HTML templates, reactive typed attributes (<code>:num</code>, <code>:bool</code>, <code>:json</code>), automatic <code>wc.*</code> signal inference, shared <code>adoptedStyleSheets</code>, Declarative Shadow DOM hydration, and form-associated Shadow inputs — plus why Tier 3 features are intentionally skipped.</p>
+    </header>
+
+    <!-- 1. Pure HTML Light-DOM WC with attr-backed _wc props & wc.* auto-inference -->
+    <template data-m-wc="dm-counter" data-m-wc-props="count:num step:num label">
+      <div class="counter-box">
+        <div class="row" style="justify-content:space-between">
+          <strong data-m-ex:.="wc.label || 'Counter'"></strong>
+          <span class="pill" data-m-ex:.="'step ' + wc.step"></span>
+        </div>
+        <div class="row">
+          <button type="button" data-m-ex:_wc.count@.click="wc.count - wc.step">−</button>
+          <span class="counter-val" data-m-ex:.="wc.count"></span>
+          <button type="button" data-m-ex:_wc.count@.click="wc.count + wc.step">+</button>
+          <span style="color:var(--muted)" data-m-ex:.="'(×10 = ' + (wc.count * 10) + ')'"></span>
+        </div>
+        <div style="font-size:13px;color:var(--muted)"><slot>Default slot fallback</slot></div>
+      </div>
+    </template>
+
+    <section class="card">
+      <h2>1. Zero-JS Light-DOM Component + <code>wc.*</code> Auto-Inference</h2>
+      <p>Defined solely with <code>&lt;template data-m-wc="dm-counter" data-m-wc-props="count:num step:num label"&gt;</code>. Expressions referencing <code>wc.count</code> and <code>wc.step</code> auto-subscribe to <code>@_wc.*</code> with zero manual triggers. Sibling hosts stay isolated, and mutating attributes via DOM updates <code>_wc</code> live.</p>
+      <div class="grid">
+        <dm-counter id="c1" count="3" step="1" label="Apples"><span>Projected light-DOM caption A</span></dm-counter>
+        <dm-counter id="c2" count="20" step="5" label="Credits"></dm-counter>
+      </div>
+      <div class="row" style="margin-top:.75rem">
+        <button type="button" data-m-ex@.click="dmEl('c1').setAttribute('count', '100')">Set #c1 attr count="100"</button>
+        <button type="button" data-m-ex@.click="dmEl('c2').step = dmEl('c2').step === 5 ? 10 : 5">Toggle #c2 prop .step (5 ↔ 10)</button>
+      </div>
+    </section>
+
+    <!-- 2. Shadow DOM Copy Button with shared adoptedStyleSheets -->
+    <template data-m-wc^dom.open="dm-copy-btn" data-m-wc-props="text reset-ms:num">
+      <style>
+        :host { display: inline-block; }
+        button {
+          font: 600 13.5px/1.2 system-ui, sans-serif;
+          padding: .45rem .85rem;
+          border-radius: .55rem;
+          border: 1px solid var(--btn-border, oklch(80% .03 255));
+          background: var(--btn-bg, oklch(97% .01 255));
+          color: var(--btn-fg, oklch(25% .03 255));
+          cursor: pointer;
+          transition: background .15s, color .15s;
+        }
+        button.copied {
+          background: var(--accent, oklch(55% .16 150));
+          border-color: var(--accent, oklch(55% .16 150));
+          color: #fff;
+        }
+      </style>
+      <button type="button"
+        data-m-cl+copied="wc.copied"
+        data-m-ex:.="wc.copied ? '✓ Copied!' : ''"
+        data-m-ex:_wc.copied@.click="(navigator.clipboard?.writeText?.(wc.text || '').catch(()=>{}), setTimeout(() => dmSetHost(el.getRootNode().host, 'copied', false), wc.resetMs || 1200), true)">
+        <slot>Copy</slot>
+      </button>
+    </template>
+
+    <section class="card">
+      <h2>2. Shadow DOM Copy Button (Shared <code>adoptedStyleSheets</code>)</h2>
+      <p>Declared via <code>&lt;template data-m-wc^dom.open="dm-copy-btn"&gt;</code>. The <code>&lt;style&gt;</code> block is compiled once into one shared <code>CSSStyleSheet</code> adopted by every instance (zero per-instance style parsing), while CSS custom properties pass themes through the shadow boundary.</p>
+      <div class="row">
+        <dm-copy-btn text="npm install dmax" reset-ms="1400">Copy install cmd</dm-copy-btn>
+        <dm-copy-btn text="data-m-wc^dom.open" style="--accent:oklch(55% .18 290)">Copy directive (violet theme)</dm-copy-btn>
+        <dm-copy-btn text="wc.count * wc.step" style="--accent:oklch(55% .17 150)">Copy expression (green theme)</dm-copy-btn>
+      </div>
+    </section>
+
+    <!-- 3. Declarative Shadow DOM (DSD) SSR Hydration -->
+    <template data-m-wc^dom.open="dm-dsd-card" data-m-wc-props="votes:num">
+      <style>:host{display:block}.box{padding:.8rem;border:1px dashed #94a3b8;border-radius:.65rem}</style>
+      <div class="box">Client fallback template (not cloned when DSD already exists)</div>
+    </template>
+
+    <section class="card">
+      <h2>3. Declarative Shadow DOM (DSD) Hydration</h2>
+      <p>The card below ships with an SSR <code>&lt;template shadowrootmode="open"&gt;</code> already attached before JS runs. When <code>dm-dsd-card</code> upgrades, dmax detects the existing <code>shadowRoot</code>, skips cloning the client template (zero duplication / zero FOUC), and wires the server-rendered directives in place.</p>
+      <dm-dsd-card id="dsd-demo" votes="7">
+        <template shadowrootmode="open">
+          <style>
+            :host { display: block; }
+            .dsd { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: .7rem; border: 1px solid oklch(82% .06 150); background: oklch(97% .02 150); }
+            button { font: inherit; padding: .3rem .7rem; border-radius: .45rem; border: 1px solid oklch(70% .09 150); background: #fff; cursor: pointer; }
+          </style>
+          <div class="dsd">
+            <span>Server-rendered DSD shadow tree · votes: <strong data-m-ex:.="wc.votes">7</strong></span>
+            <button type="button" data-m-ex:_wc.votes^inc@.click>+1 Vote</button>
+          </div>
+        </template>
+      </dm-dsd-card>
+    </section>
+
+    <!-- 4. Form-Associated Shadow Input vs Native Light-DOM Input -->
+    <section class="card">
+      <h2>4. Form-Associated Shadow Input (<code>formAssociated</code> + <code>delegatesFocus</code>)</h2>
+      <p>Light-DOM components work in native <code>&lt;form&gt;</code> for free. When a component genuinely needs Shadow DOM encapsulation <em>and</em> form submission, opt in with <code>{ mode: 'open', delegatesFocus: true, formAssociated: true }</code>.</p>
+      <form id="demo-form" class="row" style="align-items:flex-end"
+        data-m-ex:form-out@.submit^prevent="JSON.stringify(Object.fromEntries(new FormData(el).entries()))">
+        <label style="display:grid;gap:.2rem;font-size:13px">
+          Native Light-DOM input
+          <input name="owner" value="alice" style="padding:.4rem .55rem;border:1px solid var(--line);border-radius:.45rem">
+        </label>
+        <label style="display:grid;gap:.2rem;font-size:13px">
+          Form-associated Shadow WC
+          <dm-tag-input name="tag" value="hypermedia"></dm-tag-input>
+        </label>
+        <button type="submit" class="primary">Inspect FormData</button>
+        <button type="reset">Reset form</button>
+      </form>
+      <pre data-m-ex:.="dm.formOut"></pre>
+    </section>
+
+    <!-- 5. Why we intentionally skip Tier 3 -->
+    <section class="card">
+      <h2>5. Why We Intentionally Skip Tier 3 (Design Boundaries)</h2>
+      <p>Every feature below was evaluated against Lit, Datastar Rocket, and Enhance and deliberately kept out of <code>dmax</code> core. Keeping them out keeps <code>dmax</code> small (~18 KB gz), zero-build, and hypermedia-first:</p>
+      <table>
+        <thead>
+          <tr><th>Skipped Tier 3 idea</th><th>Why we do not build it</th><th>Optimal dmax pattern instead</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>JS <code>render()</code> / VDOM / tagged templates</strong> (Lit)</td>
+            <td>Duplicates HTML parsing and drags in a JS-first templating engine that fights server-rendered HTML and CSP nonces.</td>
+            <td>Server renders HTML (or <code>&lt;template data-m-wc&gt;</code> + <code>data-m-it</code> for local client lists) and <code>dmax</code> morphs in place.</td>
+          </tr>
+          <tr>
+            <td><strong>11-type attribute schema / reflection DSL</strong></td>
+            <td>Reflecting every internal signal back to DOM attributes causes attribute thrashing and doubles morph diff cost.</td>
+            <td>4 coercers (<code>string</code>, <code>:num</code>, <code>:bool</code>, <code>:json</code>) cover 99% of HTML attrs; pass rich objects via JS props (<code>data-m-ex:.cfg@chart</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>Shadow DOM by default</strong> (Rocket / Lit)</td>
+            <td>Breaks page stylesheets, native <code>&lt;form&gt;</code> participation, global a11y <code>aria-controls</code>/<code>for</code> IDs, and adds overhead when encapsulation isn't needed.</td>
+            <td>Light DOM by default; opt into <code>^dom.open</code> / <code>^dom.closed</code> only for self-contained widgets (<code>dm-copy-btn</code>, <code>dm-style-panel</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>Wrapping server-rendered lists / rows in WCs</strong></td>
+            <td>Custom element upgrade + lifecycle hooks per row hurt large-list morph latency and memory.</td>
+            <td>Plain HTML elements + scoped <code>&lt;li data-m-si:_wc='{open:false}'&gt;</code> give per-row <code>wc.*</code> reactivity with zero custom-element overhead.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="good-note" style="margin-top:.85rem">
+        <strong>Zero-WC scoped row demo (plain HTML + <code>data-m-si:_wc</code> + <code>wc.*</code>):</strong>
+        <div class="row" style="margin-top:.45rem">
+          <div data-m-si:_wc='{"open":false}' class="row">
+            <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
+            <span data-m-sh="wc.open" class="pill">Row A details (no custom element!)</span>
+          </div>
+          <div data-m-si:_wc='{"open":false}' class="row">
+            <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
+            <span data-m-sh="wc.open" class="pill">Row B details (independent!)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../dmax.js"></script>
+  <script>
+    // Form-associated Shadow DOM custom element via dmWc options object
+    dmWc('dm-tag-input', `
+      <style>
+        :host { display: inline-flex; }
+        .wrap { display: inline-flex; align-items: center; gap: .3rem; padding: .32rem .5rem; border: 1px solid oklch(80% .02 255); border-radius: .45rem; background: #fff; }
+        .wrap:focus-within { outline: 2px solid oklch(58% .19 257); outline-offset: 1px; }
+        .hash { color: oklch(58% .19 257); font-weight: 700; }
+        input { border: 0; outline: 0; font: inherit; width: 9rem; background: transparent; }
+      </style>
+      <span class="wrap">
+        <span class="hash">#</span>
+        <input data-m-ex:.value="wc.value || ''" data-m-ex:_wc.value@.input="el.value">
+      </span>
+    `, {
+      props: 'value',
+      mode: 'open',
+      delegatesFocus: true,
+      formAssociated: true,
+      onFormReset(host) { host.value = host.getAttribute('value') || '' },
+      onFormDisabled(host, disabled) {
+        const inp = host.shadowRoot && host.shadowRoot.querySelector('input')
+        if (inp) inp.disabled = disabled
+      }
+    })
+  </script>
+</body>
+</html>

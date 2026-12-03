@@ -1,166 +1,124 @@
 # `data-m-wc`
 
-Keep this narrow.
+Keep this narrow, HTML-first, and aligned with the core `dmax` dataflow model.
 
 ## Scope
 
-`data-m-wc` is only for declaring a custom element from a `<template>`.
-
-Use `data-m-ex` for host props and events.
+`data-m-wc` declares a custom element from a `<template>` (or via `dmWc(...)`).
+`data-m-ex` drives host props, attributes, and events.
 
 This keeps the split clear:
-- `data-m-wc` defines
-- `data-m-ex` drives
+- `data-m-wc` defines the element boundary (shadow mode, typed attributes, optional `setup` lifecycle)
+- `data-m-ex` / `data-m-sh` / `data-m-cl` / `data-m-it` / `data-m-get` drive everything inside and around it
 
-## Template declaration
+Examples:
+- [Standalone Web Components](examples/wc-standalone.html) — zero-JS counter, Shadow DOM copy button (`adoptedStyleSheets`), Declarative Shadow DOM hydration, form-associated Shadow input, and Tier 3 design boundaries.
+- [WC + Hypermedia Synergy](examples/wc-synergy.html) — live server morph + `ignoreChildren` SVG graph island, server-patched HTML binding into host `wc.*`, isolated per-instance async search (`^stat._wc.req` + `data-m-it@_wc.hits`), and `setup()` drag/cleanup lifecycle.
+
+## Template declaration & typed attributes
 
 ```html
-<template data-m-wc="my-card">
-  <article>
-    <slot></slot>
-  </article>
+<template data-m-wc="dm-counter" data-m-wc-props="count:num step:num label">
+  <strong data-m-ex:.="wc.label || 'Counter'"></strong>
+  <button data-m-ex:_wc.count@.click="wc.count - wc.step">-</button>
+  <span data-m-ex:.="wc.count"></span>
+  <button data-m-ex:_wc.count@.click="wc.count + wc.step">+</button>
+  <slot></slot>
+</template>
+
+<dm-counter count="3" step="1" label="Apples"><span>Caption</span></dm-counter>
+```
+
+Behavior:
+- registers the custom element if not already defined
+- parses `data-m-wc-props` (`name[:type]`, kebab-case attributes map to camelCase JS props and `_wc` keys):
+  - default: string
+  - `:num`: numeric (`''`/`null` -> `0`)
+  - `:bool`: HTML boolean (`null`/`'false'`/`'0'` -> `false`, present/`''`/`'true'` -> `true`)
+  - `:json`: `JSON.parse` (null-safe)
+- observes listed attributes via `observedAttributes` + `attributeChangedCallback`; mutating the HTML attribute (including via server morph!) or setting the JS prop updates `_wc.<prop>` reactively and dispatches a `CustomEvent`
+- clones template content into each instance once on connect (unless Declarative Shadow DOM already populated `shadowRoot`)
+- scans and wires the content with dmax
+
+Default stance:
+- light DOM first (native `<form>`, global styles, accessible ID references work for free)
+- shadow DOM only when style or widget isolation is genuinely needed
+
+## Shadow modes, shared CSS & DSD hydration
+
+Opt a WC into shadow DOM declaratively or via `dmWc(...)`:
+
+```html
+<template data-m-wc^dom.open="dm-copy-btn" data-m-wc-props="text reset-ms:num">
+  <style>:host { display: inline-block; } button.copied { background: var(--accent, green); }</style>
+  <button data-m-cl+copied="wc.copied" data-m-ex:_wc.copied@.click="true"><slot>Copy</slot></button>
 </template>
 ```
 
-Current behavior:
-- registers `my-card` if not already defined
-- clones template content into each instance once on connect
-- scans and wires the cloned content with dmax
+- `^dom` or `^dom.open` attaches an open shadow root; `^dom.closed` attaches a closed shadow root.
+- **Constructable Stylesheets (`adoptedStyleSheets`)**: in shadow mode, `<style>` tags inside the `<template>` are compiled once at definition time into a single shared `CSSStyleSheet` adopted by every instance (zero per-instance CSS parsing; falls back cleanly to `<style>` in environments without `adoptedStyleSheets`).
+- **Declarative Shadow DOM (DSD)**: if an instance already has an SSR `<template shadowrootmode="open">` shadow root on connect, `dmax` skips cloning the client template (no duplication, no FOUC) and wires the server-rendered shadow tree in place.
+- **Closed shadow cleanup**: `disconnectedCallback` tears down signal subscriptions and listeners inside both open and closed shadow roots.
 
-If the declaration lives in a separate file, use public `dmWc(...)`:
+## Per-host state (`:_wc`) and `wc.*` expression scope
+
+Use `:_wc` as a signal root to keep state on the nearest host (custom element or any element initialized with `data-m-si:_wc='...'`) instead of the page-level signal store.
+
+Inside expressions (`data-m-ex`, `data-m-sh`, `data-m-cl`, `data-m-si`, action URLs), `wc` is passed as the 6th argument (`(dm, el, trig, val, detail, wc)`), and triggerless `data-m-ex`/`data-m-sh`/`data-m-cl` automatically infer `@_wc.*` subscriptions from `wc.*` references — just like `dm.*`:
+
+```html
+<span data-m-ex:.="wc.price * wc.qty"></span>
+<span data-m-sh="wc.open"></span>
+```
+
+Per-host state works across the entire directive set:
+- `data-m-ex:_wc.count^inc@.click`
+- `data-m-get^debounce.200^stat._wc.req:_wc.hits@.input="'/search?q=' + encodeURIComponent(wc.q)"`
+- `<ul data-m-it@_wc.hits><template><li data-m-ex:.="$it.name"></li></template></ul>`
+- plain HTML rows without any custom element: `<li data-m-si:_wc='{"open":false}'><button data-m-ex:_wc.open@.click="!wc.open">Toggle</button><div data-m-sh="wc.open">...</div></li>`
+- public helpers `dmGetHost(host, path)` and `dmSetHost(host, path, val)` (while `dmSet` intentionally refuses `:_wc` targets).
+
+Because `_wc` resolves lexically up the DOM at runtime (including across open/closed shadow boundaries), HTML fragments patched later by SSE/morph into a WC host can immediately bind `wc.*` with zero compile-time variable rewriting.
+
+## Morph cooperation (`data-m-no^children` / `ignoreChildren`)
+
+When a server morph updates a region containing an interactive client island (canvas, SVG graph, chart, editor), you usually want server-driven **attributes** on the host to update while preserving the **client-owned children** inside it:
+
+- On any element: `<div id="map" data-m-no^children data-focus="auth"><canvas></canvas></div>`
+- On a declarative WC: `<template data-m-wc^no-children="dm-map" data-m-wc-props="focus">...</template>`
+- On an imperative WC: `dmWc('dm-map', html, { props: 'focus', ignoreChildren: true, setup(...) { ... } })`
+
+During `morph`, host attributes are still diffed (triggering `attributeChangedCallback` -> reactive `_wc` updates), while the element's child tree is left completely untouched.
+
+## JS options, `setup()` lifecycle & form-associated Shadow inputs
+
+When a component needs imperative hooks (canvas/SVG/pointer/ResizeObserver/third-party widget or form-associated Shadow input), pass an options object to `dmWc`:
 
 ```js
-dmWc('my-card', '<article>...</article>')
+dmWc('dm-tag-input', '<input data-m-ex:.value="wc.value || \'\'" data-m-ex:_wc.value@.input="el.value">', {
+  props: 'value',
+  mode: 'open',           // 'open' | 'closed' (or omit for Light DOM)
+  delegatesFocus: true,
+  formAssociated: true,   // attaches ElementInternals, auto-syncs `value` via setFormValue
+  ignoreChildren: false,  // true => morph updates host attrs only, preserves children
+  setup(host, { root, wc, internals, get, set, emit }) {
+    // runs on connect; return a cleanup fn called on real disconnect
+    return () => { /* dispose listeners/observers */ }
+  },
+  onFormReset(host) { host.value = host.getAttribute('value') || '' },
+  onFormDisabled(host, disabled) { /* toggle inner input */ }
+})
 ```
 
-Also supported:
+Lifecycle semantics:
+- `disconnectedCallback` defers cleanup via `queueMicrotask` and checks `this.isConnected`: synchronous DOM moves (`parent.appendChild(el)` / morph reorders) keep live state and do **not** run teardown.
+- Real removal invokes the `setup` cleanup function and unbinds all listeners and signal subscriptions (including inside closed shadow roots).
+- Re-attaching a removed instance re-wires bindings and re-runs `setup` without duplicating the cloned template DOM.
 
-```js
-const tpl = document.createElement('template')
-tpl.innerHTML = '<article>...</article>'
-dmWc(tpl, 'my-card')
-```
+## Intentionally out of scope (Tier 3)
 
-Default stance:
-- light DOM first
-- shadow DOM only when style or library isolation is really needed
-
-## Shadow modes
-
-Opt a WC into shadow DOM by passing a `^dom` mod to `dmWc`:
-
-```js
-dmWc('my-card', '<style>:host{display:block}</style><article><slot></slot></article>',
-     undefined, [{ root: 'dom', path: ['open'] }])
-```
-
-`^dom` alone attaches an open shadow root. `^dom.closed` attaches a
-closed shadow root. In both cases the host's `data-m-*` attrs are
-still wired normally — shadow mode only changes where the template
-content is mounted.
-
-Slots work automatically:
-- in light DOM, the browser projects child elements into matching
-  `<slot>` elements
-- in shadow mode, light-DOM children of the host are projected into
-  shadow slots by the browser as usual
-
-## Per-host state with `:_wc`
-
-Use `:_wc` as a signal root to keep state on the host instead of
-the page-level signal store. `:_wc` extends the existing `_` family
-(no grammar change), so all the normal dKey rules apply — including
-the write-mode mods (`^inc`, `^dec`, `^merge`, `^append`, `^rw`, …).
-
-```html
-<my-counter data-m-ex:.text-content@_wc.count>
-  <button data-m-ex:_wc.count^dec@.click>-1</button>
-  <button data-m-ex:_wc.count^inc@.click>+1</button>
-</my-counter>
-```
-
-Each `<my-counter>` instance gets its own `_wc` store, looked up by
-walking up the DOM to the nearest ancestor with an initialized
-`_wc`. Two sibling counters do not share state.
-
-The public helpers `dmGetHost(host, path)` and `dmSetHost(host, path, val)`
-read and write per-host state. `dmSet` refuses `:_wc` targets so the
-distinction between page-level and per-host signals stays clear —
-use `dmSetHost` for any write that crosses into host scope.
-
-## Host prop input
-
-Drive public host props with `data-m-ex`.
-
-```html
-<my-style-panel
-  data-m-ex:.open@panel.open
-  data-m-ex:.root-selector@panel.root-selector>
-</my-style-panel>
-```
-
-Compact object-style input also works well when the component has a stable config prop:
-
-```html
-<mx-uplot data-m-ex:.cfg@chart></mx-uplot>
-```
-
-Preferred rule:
-- use direct scalar props when the host API is small
-- use one config prop when the host API is larger and already object-shaped
-
-## Host event output
-
-Feed component events back into signals with `data-m-ex`.
-
-```html
-<mx-uplot data-m-ex:chart-last^merge@.point="{ from: 'chart-1', ...val }"></mx-uplot>
-<my-style-panel data-m-ex:panel@.toggle="detail"></my-style-panel>
-```
-
-That keeps the event path the same as normal dmax event wiring.
-
-## Why keep it this small
-
-Reasons:
-- less overlap
-- less confusion about when `data-m-ex` should be used
-- fewer battery-specific rules
-- better pressure-testing of the generic dataflow model
-
-If `data-m-ex` can drive the host cleanly, do not add new WC syntax.
-
-## Foreign widget boundary
-
-At the chart/map/editor boundary, imperative JS is acceptable for:
-- create
-- update
-- destroy
-- translating library callbacks into DOM events
-
-That wrapper layer should stay thin. It is the place to measure real pressure before adding runtime surface.
-
-## Related style binding
-
-For visual customization, prefer CSS vars through normal dmax prop writes.
-
-```html
-<div id="app"
-  data-m-ex:.style.size-cell@theme.cell-size="val + 'rem'"
-  data-m-ex:.style.tone-accent@theme.tone-accent>
-</div>
-```
-
-This maps to:
-- `style.size-cell` -> `style.setProperty('--size-cell', ... )`
-- `style.tone-accent` -> `style.setProperty('--tone-accent', ... )`
-
-## Current dogfood targets
-
-Current practical targets:
-- generic `dmStyle.panel(...)` in `m-ex-cel`
-- vendored `uPlot` through `mx-uplot`
-
-Current compromise:
-- imperative inside the foreign or isolated widget
-- declarative at the page boundary
+Evaluated against Lit, Datastar Rocket, and Enhance and deliberately excluded from `dmax` core:
+- **JS `render()` / VDOM / tagged template engine**: duplicates HTML parsing and fights server-rendered hypermedia + strict CSP nonces. Use server HTML + `dmax` morph, or `data-m-it` for local client arrays.
+- **11-type attribute reflection/serialization DSL**: reflecting internal state back to DOM attributes causes attribute thrashing during morphs. Four coercers (`string`, `:num`, `:bool`, `:json`) cover HTML attributes; pass complex objects via JS properties (`data-m-ex:.cfg@chart`).
+- **Shadow DOM by default**: breaks page CSS, native `<form>` submission, and cross-element ARIA ID references. Default to Light DOM; opt into `^dom.open` / `^dom.closed` only where isolation pays off.
+- **Wrapping server-rendered list rows in WCs**: adds custom-element upgrade and lifecycle overhead per row. Use plain HTML with `data-m-si:_wc='...'` and `wc.*` instead.
