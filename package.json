@@ -43,5 +43,8 @@
   "bugs": {
     "url": "https://github.com/dadhi/dmax/issues"
   },
-  "homepage": "https://github.com/dadhi/dmax#readme"
+  "homepage": "https://github.com/dadhi/dmax#readme",
+  "devDependencies": {
+    "oxc-minify": "^0.161.0"
+  }
 }
