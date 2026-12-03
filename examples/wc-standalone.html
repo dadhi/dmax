@@ -31,6 +31,7 @@
     .counter-box { display: grid; gap: .5rem; padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: oklch(99% .004 250); }
     .counter-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: 12px; background: oklch(93% .04 257); color: oklch(38% .12 257); }
+    .pill[hidden] { display: none; }
     .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
     .good-note { border-left: 3px solid var(--good); padding-left: .85rem; }
     table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -80,6 +81,8 @@
     <template data-m-wc^dom.open="dm-copy-btn" data-m-wc-props="text reset-ms:num">
       <style>
         :host { display: inline-block; }
+        :host([hidden]) { display: none; }
+        [hidden] { display: none; }
         button {
           font: 600 13.5px/1.2 system-ui, sans-serif;
           padding: .45rem .85rem;
@@ -98,9 +101,8 @@
       </style>
       <button type="button"
         data-m-cl+copied="wc.copied"
-        data-m-ex:.="wc.copied ? '✓ Copied!' : ''"
         data-m-ex:_wc.copied@.click="(navigator.clipboard?.writeText?.(wc.text || '').catch(()=>{}), setTimeout(() => dmSetHost(el.getRootNode().host, 'copied', false), wc.resetMs || 1200), true)">
-        <slot>Copy</slot>
+        <span data-m-sh^hidden="!wc.copied"><slot>Copy</slot></span><span data-m-sh^hidden="wc.copied">✓ Copied!</span>
       </button>
     </template>
 
@@ -116,7 +118,7 @@
 
     <!-- 3. Declarative Shadow DOM (DSD) SSR Hydration -->
     <template data-m-wc^dom.open="dm-dsd-card" data-m-wc-props="votes:num">
-      <style>:host{display:block}.box{padding:.8rem;border:1px dashed #94a3b8;border-radius:.65rem}</style>
+      <style>:host{display:block}:host([hidden]){display:none}.box{padding:.8rem;border:1px dashed #94a3b8;border-radius:.65rem}</style>
       <div class="box">Client fallback template (not cloned when DSD already exists)</div>
     </template>
 
@@ -127,6 +129,7 @@
         <template shadowrootmode="open">
           <style>
             :host { display: block; }
+            :host([hidden]) { display: none; }
             .dsd { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: .7rem; border: 1px solid oklch(82% .06 150); background: oklch(97% .02 150); }
             button { font: inherit; padding: .3rem .7rem; border-radius: .45rem; border: 1px solid oklch(70% .09 150); background: #fff; cursor: pointer; }
           </style>
@@ -190,15 +193,15 @@
         </tbody>
       </table>
       <div class="good-note" style="margin-top:.85rem">
-        <strong>Zero-WC scoped row demo (plain HTML + <code>data-m-si:_wc</code> + <code>wc.*</code>):</strong>
+        <strong>Zero-WC scoped row demo (plain HTML + <code>data-m-si:_wc</code> + <code>data-m-sh^hidden</code>):</strong>
         <div class="row" style="margin-top:.45rem">
           <div data-m-si:_wc='{"open":false}' class="row">
             <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
-            <span data-m-sh="wc.open" class="pill">Row A details (no custom element!)</span>
+            <span data-m-sh^hidden="wc.open" class="pill">Row A details (no custom element!)</span>
           </div>
           <div data-m-si:_wc='{"open":false}' class="row">
             <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
-            <span data-m-sh="wc.open" class="pill">Row B details (independent!)</span>
+            <span data-m-sh^hidden="wc.open" class="pill">Row B details (independent!)</span>
           </div>
         </div>
       </div>
@@ -211,20 +214,31 @@
     dmWc('dm-tag-input', `
       <style>
         :host { display: inline-flex; }
+        :host([hidden]) { display: none; }
         .wrap { display: inline-flex; align-items: center; gap: .3rem; padding: .32rem .5rem; border: 1px solid oklch(80% .02 255); border-radius: .45rem; background: #fff; }
         .wrap:focus-within { outline: 2px solid oklch(58% .19 257); outline-offset: 1px; }
-        .hash { color: oklch(58% .19 257); font-weight: 700; }
+        .hash { color: oklch(65% .04 255); font-weight: 700; transition: color .15s; }
+        :host(:state(filled)) .hash { color: oklch(55% .16 150); }
         input { border: 0; outline: 0; font: inherit; width: 9rem; background: transparent; }
       </style>
       <span class="wrap">
         <span class="hash">#</span>
-        <input data-m-ex:.value="wc.value || ''" data-m-ex:_wc.value@.input="el.value">
+        <input data-m-ex:.value="wc.value || ''">
       </span>
     `, {
       props: 'value',
       mode: 'open',
       delegatesFocus: true,
       formAssociated: true,
+      setup(host, { root, state }) {
+        const sync = () => state('filled', !!(host.value && host.value.trim()))
+        sync()
+        const inp = root.querySelector('input')
+        const onInput = () => { host.value = inp.value; sync() }
+        inp.addEventListener('input', onInput)
+        host.addEventListener('value', sync)
+        return () => { inp.removeEventListener('input', onInput); host.removeEventListener('value', sync) }
+      },
       onFormReset(host) { host.value = host.getAttribute('value') || '' },
       onFormDisabled(host, disabled) {
         const inp = host.shadowRoot && host.shadowRoot.querySelector('input')

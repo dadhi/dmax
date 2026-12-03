@@ -243,7 +243,7 @@ test('examples/wc-standalone.html and examples/wc-synergy.html boot and run clea
   assert.strictEqual(s2.document.getElementById('kpi-tick').textContent, '1')
   assert.strictEqual(isl.querySelector('svg.graph'), svgBefore, 'SVG island survived server morph')
   assert.strictEqual(s2.window.dmGetHost(isl, 'panX'), 45, 'panX state survived server morph')
-  assert.strictEqual(isl.getAttribute('focus'), 'api')
+  assert.strictEqual(isl.getAttribute('active-node'), 'api')
 
   // Server fragment patched into <dm-inspector> reacts to wc.filter
   s2.window.injectServerFragment()
@@ -258,4 +258,93 @@ test('examples/wc-standalone.html and examples/wc-synergy.html boot and run clea
   s2.window.toggleFloatNote()
   await flush()
   assert.strictEqual(s2.window.dm.noteCleanups, 1)
+})
+
+test('data-m-sh^hidden and ^until-found toggle native hidden attribute without inline styles and survive morph', async () => {
+  const { window, document } = await page(`
+    <div id="app" data-m-si='{"open":false,"found":false}'>
+      <p id="p1" data-m-sh^hidden="dm.open">Hidden panel</p>
+      <p id="p2" data-m-sh^until-found="dm.found">Searchable panel</p>
+    </div>
+  `)
+  const p1 = document.getElementById('p1')
+  const p2 = document.getElementById('p2')
+  assert.strictEqual(p1.getAttribute('hidden'), '')
+  assert.strictEqual(p1.getAttribute('style'), null)
+  assert.strictEqual(p2.getAttribute('hidden'), 'until-found')
+  assert.strictEqual(p2.getAttribute('style'), null)
+
+  // Morphing server HTML without hidden attribute preserves binding-owned hidden state
+  window.applyDmaxPatchElements({
+    elements: `<div id="app" data-m-si='{"open":false,"found":false}'><p id="p1" data-m-sh^hidden="dm.open">Hidden panel v2</p><p id="p2" data-m-sh^until-found="dm.found">Searchable panel v2</p></div>`
+  })
+  assert.strictEqual(p1.textContent, 'Hidden panel v2')
+  assert.strictEqual(p1.getAttribute('hidden'), '')
+  assert.strictEqual(p2.getAttribute('hidden'), 'until-found')
+
+  window.dmSet('open', true)
+  window.dmSet('found', true)
+  assert.strictEqual(p1.hasAttribute('hidden'), false)
+  assert.strictEqual(p2.hasAttribute('hidden'), false)
+  assert.strictEqual(p1.getAttribute('style'), null)
+})
+
+test('dmWc setup ctx.state() toggles ElementInternals.states and opts.onMove wires connectedMoveCallback', async () => {
+  const { window, document } = await page('<div id="host-wrap"></div>')
+  window.HTMLElement.prototype.attachInternals = function () {
+    return { states: new Set() }
+  }
+  const moved = []
+  let setBusy = null
+  window.dmWc('x-stateful', '<span>ok</span>', {
+    setup(host, { state }) {
+      state('ready', true)
+      setBusy = (on) => state('busy', on)
+    },
+    onMove(host) { moved.push(host.id) }
+  })
+  const el = document.createElement('x-stateful')
+  el.id = 's1'
+  document.getElementById('host-wrap').appendChild(el)
+  assert.strictEqual(el._internals.states.has('ready'), true)
+  setBusy(true)
+  assert.strictEqual(el._internals.states.has('busy'), true)
+  setBusy(false)
+  assert.strictEqual(el._internals.states.has('busy'), false)
+  assert.strictEqual(typeof el.connectedMoveCallback, 'function')
+  el.connectedMoveCallback()
+  assert.deepStrictEqual(moved, ['s1'])
+})
+
+test('morphChildren non-moveBefore fallback preserves open modal dialog and open popover', async () => {
+  const { window, document } = await page(`
+    <div id="box">
+      <div id="a">A</div>
+      <dialog id="dlg" open>Modal</dialog>
+      <div id="pop" popover>Popover</div>
+    </div>
+  `)
+  const box = document.getElementById('box')
+  const dlg = document.getElementById('dlg')
+  const pop = document.getElementById('pop')
+  // Force non-moveBefore fallback path and simulate native close-on-remove + reopen hooks
+  delete box.moveBefore
+  let modalReopened = 0, popReopened = 0
+  dlg.open = true
+  dlg.matches = (sel) => sel === ':modal'
+  dlg.showModal = () => { modalReopened++; dlg.open = true }
+  pop.matches = (sel) => sel === ':popover-open'
+  pop.showPopover = () => { popReopened++ }
+  const origInsert = box.insertBefore.bind(box)
+  box.insertBefore = (node, ref) => {
+    if (node === dlg) dlg.open = false // mimic browser closing modal dialog on remove/insertBefore
+    return origInsert(node, ref)
+  }
+
+  window.applyDmaxPatchElements({
+    elements: '<div id="box"><dialog id="dlg" open>Modal</dialog><div id="pop" popover>Popover</div><div id="a">A</div></div>'
+  })
+  assert.strictEqual(modalReopened, 1, 'modal dialog reopened after non-moveBefore insertBefore')
+  assert.strictEqual(dlg.open, true)
+  assert.strictEqual(popReopened, 1, 'popover reopened after non-moveBefore insertBefore')
 })

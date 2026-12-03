@@ -409,8 +409,13 @@
     }
 
     // Show restores the element's own inline display (or none at all); no getComputedStyle, which forced a style pass per bound element.
-    // shortcut: an element hidden only by a stylesheet is not forced visible; use data-m-cl for that
-    const applyDisplayValue = (taEl, inline, val) => {
+    // ^hidden / ^until-found toggle the native hidden attribute instead of inline style (CSP-clean + @starting-style compatible).
+    const applyDisplayValue = (taEl, inline, val, mode) => {
+      if (mode) {
+        const want = val ? null : mode === 'untilFound' ? 'until-found' : ''
+        if (taEl.getAttribute('hidden') !== want) want === null ? taEl.removeAttribute('hidden') : taEl.setAttribute('hidden', want)
+        return
+      }
       const d = taEl.style.display
       if (!val) { if (d !== 'none') taEl.style.display = 'none' }
       else {
@@ -1072,14 +1077,15 @@
       if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyClVal(adds, taEl, v)) : logErr('Error: dmCl requires at least one trigger in:', dKey)
       bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyClVal(adds, taEl, v))
     }
-    // - data-m-sh@is-visible / data-m-sh="!dm.isVisible"
+    // - data-m-sh@is-visible / data-m-sh^hidden="wc.open" / data-m-sh^until-found="wc.open"
     const dmSh = (el, dKey, dVal) => {
       const it = parseCached(dKey), mods = it[MOD], taEl = getTaFromTars(el, dKey, it[TARG])
       if (!taEl) return logErr('Error: dmSh target element not found in:', dKey)
       const trigs = it[TRIG].length || !dVal || hasOnce(mods) ? it[TRIG] : inferSiTrigs(dVal)
-      const inline = taEl.style.display !== 'none' && taEl.style.display || '' // an inline 'none' is the hidden state, not the one to restore
-      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyDisplayValue(taEl, inline, v)) : logErr('Error: dmSh requires at least one trigger in:', dKey)
-      bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyDisplayValue(taEl, inline, v), taEl === el ? 'style' : null)
+      const mode = mods.some((m) => m.root === 'untilFound') ? 'untilFound' : mods.some((m) => m.root === 'hidden') ? 'hidden' : null
+      const inline = mode ? '' : (taEl.style.display !== 'none' && taEl.style.display || '') // an inline 'none' is the hidden state, not the one to restore
+      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyDisplayValue(taEl, inline, v, mode)) : logErr('Error: dmSh requires at least one trigger in:', dKey)
+      bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyDisplayValue(taEl, inline, v, mode), taEl === el ? (mode ? 'hidden' : 'style') : null)
     }
     const dataM = {}
     const _wired = new WeakMap() // el -> { attrName: [value, unbind] }
@@ -1425,7 +1431,11 @@
           WC_MOUNTED.add(this), wireItClone(target), shadowMode && wireItClone(this)
           for (const [p, v] of preSet) this[p] = v
           if (typeof opts?.setup === 'function') {
-            const off = opts.setup(this, { root: target, wc: this._wc, internals: this._internals || null, get: (p) => dmGetHost(this, p), set: (p, v) => dmSetHost(this, p, v), emit: (ev, d) => fireWcEv(this, ev, d) })
+            const off = opts.setup(this, {
+              root: target, wc: this._wc, internals: this._internals || null,
+              get: (p) => dmGetHost(this, p), set: (p, v) => dmSetHost(this, p, v), emit: (ev, d) => fireWcEv(this, ev, d),
+              state: (k, on) => { try { const s = (this._internals ??= this.attachInternals?.())?.states; if (s) on ? s.add(k) : s.delete(k) } catch (_) {} }
+            })
             if (typeof off === 'function') WC_CLEANUPS.set(this, off)
           }
         }
@@ -1441,6 +1451,7 @@
         }
       }
       if (opts?.formAssociated) for (const k of WC_FORM_CBS) if (opts['onForm' + k]) WC.prototype['form' + k + 'Callback'] = function (...a) { opts['onForm' + k](this, ...a) }
+      if (typeof opts?.onMove === 'function') WC.prototype.connectedMoveCallback = function () { opts.onMove(this) }
       for (const [p] of propSpecs) Object.defineProperty(WC.prototype, p, {
         get() { return this._wc && p in this._wc ? this._wc[p] : this['$' + p] },
         set(v) {
@@ -1482,7 +1493,11 @@
 
     const moveNode = (parent, node, before) => {
       if (parent.moveBefore) { try { parent.moveBefore(node, before); return } catch (_) {} }
+      const dlg = node.tagName === 'DIALOG' && node.open, modal = dlg && node.matches?.(':modal'), pop = !dlg && node.matches?.(':popover-open')
       parent.insertBefore(node, before)
+      if (modal) { try { !node.open && node.showModal() } catch (_) {} }
+      else if (dlg) { try { !node.open && node.show() } catch (_) {} }
+      else if (pop) { try { node.showPopover() } catch (_) {} }
     }
 
     // 0/false: same; 1: changed; 3: a data-m attr changed. setAttribute rejects names like data-m-ex:x@.click
