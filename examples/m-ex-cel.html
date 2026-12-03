@@ -282,9 +282,9 @@
       <h2 id="controls-title">Live stream controls</h2>
       <p class="note">GitHub Pages cannot host the backend stream here, so this page installs a tiny in-page mock <code>text/event-stream</code> endpoint. The button still exercises dmax's real SSE action path.</p>
       <div class="controls">
-        <button data-m-get^stat.mx.feed@.click="'m-ex-cel.stream?ms=' + dm.mx.speedMs">Start stream</button>
-        <button data-m-ex:mx@.click="(dm.mx.feed && dm.mx.feed.abort && dm.mx.feed.abort(), { ...dm.mx, status: 'stopping…' })" data-m-ex:.disabled@!mx.feed.open>Stop</button>
-        <button data-m-ex:mx@.click="window.mExCelInit()">Reset</button>
+        <button data-m-get^stat.mx.feed@.click="'m-ex-cel.stream?ms=' + dm.mx.speedMs" data-m-ex:.disabled@mx.feed.open>Start stream</button>
+        <button data-m-ex:mx.status@.click="(dm.mx.feed && dm.mx.feed.abort && dm.mx.feed.abort(), 'stopped')" data-m-ex:.disabled@!mx.feed.open>Stop</button>
+        <button data-m-ex:mx@.click="(dm.mx.feed && dm.mx.feed.abort && dm.mx.feed.abort(), window.mExCelInit())">Reset</button>
         <label class="field">Speed (ms)
           <input type="range" min="250" max="1600" step="50" data-m-ex@.input^num^rw@mx.speed-ms>
         </label>
@@ -416,7 +416,7 @@
         const cell = sheet.rows[ri].cells[ci]
         cell.value = Math.max(0, cell.value + delta)
         cell.delta = delta
-        let patch = { sheet, updates: mx.updates + 1, status: `live patch ${cell.row} / ${cell.col} ${delta > 0 ? '+' : ''}${delta}`, feed: { ...(mx.feed || {}), close: false, err: '' }, latestPatch: { row: cell.row, col: cell.col, id: cell.id, value: cell.value, delta } }
+        let patch = { sheet, updates: mx.updates + 1, status: `live patch ${cell.row} / ${cell.col} ${delta > 0 ? '+' : ''}${delta}`, latestPatch: { row: cell.row, col: cell.col, id: cell.id, value: cell.value, delta } }
         if (mx.selectedId === cell.id) {
           patch.selectedValue = cell.value
           patch.selectedDelta = delta
@@ -440,6 +440,7 @@
         const body = new ReadableStream({
           start(controller) {
             ctrl = controller
+            controller.enqueue(encoder.encode(': open\n\n'))
             timer = setInterval(() => {
               const mx = window.dm && window.dm.mx || enrichMx(clone(INIT_MX))
               const patch = nextPatch(mx)

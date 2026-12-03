@@ -52,7 +52,7 @@ Links:
 | `data-m-si` | initial signal state (`^persist` / `^persist.<key>` for `localStorage`, `^session` for `sessionStorage`, `^query` for URL query sync) |
 | `data-m-ex` | read/write signals and DOM props through expressions |
 | `data-m-cl` | toggle classes from signals |
-| `data-m-sh` | show/hide elements |
+| `data-m-sh` | show/hide elements (`^hidden` toggles the native `hidden` attribute with zero inline style writes; `^until-found` sets `hidden="until-found"`) |
 | `data-m-it` | render array items from templates |
 | `data-m-wc` | declare web components from templates |
 | `data-m-no` | skip scanning and/or morphing |
@@ -105,6 +105,8 @@ Imperative helpers for dynamic code paths: `dmSet(...)`, `dmSub(...)`, `dmScan(.
 <!-- show/hide -->
 <p data-m-sh@is-visible></p>
 <p data-m-sh="dm.open && !dm.err"></p>
+<p data-m-sh^hidden="dm.open"></p>
+<p data-m-sh^until-found="dm.open"></p>
 
 <!-- list rendering -->
 <ul data-m-it@posts>
@@ -222,7 +224,7 @@ Declare shadow DOM (`^dom` / `^dom.open` / `^dom.closed`), morph-protected child
 - `wc` is passed into expressions alongside `dm` (`(dm, el, trig, val, detail, wc)`), and triggerless `data-m-ex`/`data-m-sh`/`data-m-cl` auto-subscribe to `wc.*` paths on both custom elements and plain `<div data-m-si:_wc='...'>` scopes.
 - Per-instance async actions (`^stat._wc.req:_wc.hits`) and lists (`data-m-it@_wc.hits`) stay isolated per host.
 - `data-m-no^children` (or `^no-children` / `ignoreChildren: true`) lets server morphs update host attributes without wiping client-owned children (canvas/SVG/chart islands).
-- Optional JS config on `dmWc`: `{ props, mode, delegatesFocus, formAssociated, ignoreChildren, setup(host, ctx), onFormReset, onFormDisabled }`. See [`wc.md`](wc.md), [`examples/wc-standalone.html`](examples/wc-standalone.html), and [`examples/wc-synergy.html`](examples/wc-synergy.html) for details and why Tier 3 features (JS `render()` VDOM, Shadow-first defaults, reflection DSLs) are intentionally left out.
+- Optional JS config on `dmWc`: `{ props, mode, delegatesFocus, formAssociated, ignoreChildren, setup(host, { root, wc, internals, get, set, emit, state }), onMove, onFormReset, onFormDisabled }`. See [`wc.md`](wc.md), [`examples/wc-standalone.html`](examples/wc-standalone.html), and [`examples/wc-synergy.html`](examples/wc-synergy.html) for details and why Tier 3 features (JS `render()` VDOM, Shadow-first defaults, reflection DSLs) are intentionally left out.
 
 Use `:_wc` as a signal root to keep state on the host instead of
 the page-level store. Each host gets its own `_wc`; siblings do not

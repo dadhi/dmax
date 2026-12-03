@@ -34,13 +34,13 @@
     .kpi strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
     .island-box { border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; background: oklch(97.5% .01 255); }
     .island-bar { display: flex; justify-content: space-between; align-items: center; padding: .45rem .75rem; border-bottom: 1px solid var(--line); background: #fff; font-size: 13px; }
-    svg.graph { display: block; width: 100%; height: 220px; cursor: grab; user-select: none; }
+    svg.graph { display: block; width: 100%; height: 220px; cursor: grab; user-select: none; touch-action: none; }
     svg.graph:active { cursor: grabbing; }
     .search-box { border: 1px solid var(--line); border-radius: .7rem; padding: .85rem; background: oklch(99% .004 250); }
     .search-box ul { margin: .5rem 0 0; padding-left: 1.1rem; min-height: 3.5rem; }
     .float-stage { position: relative; min-height: 11rem; border: 1px dashed var(--line); border-radius: .75rem; background: oklch(98.5% .005 250); overflow: hidden; padding: .75rem; }
     dm-float-note { position: absolute; left: 16px; top: 16px; width: 15rem; background: #fff; border: 1px solid var(--accent); border-radius: .65rem; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
-    dm-float-note .handle { cursor: move; padding: .4rem .7rem; background: oklch(95% .03 257); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; user-select: none; }
+    dm-float-note .handle { cursor: move; padding: .4rem .7rem; background: oklch(95% .03 257); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; user-select: none; touch-action: none; }
     dm-float-note .body { padding: .6rem .7rem; font-size: 13px; color: var(--muted); }
   </style>
 </head>
@@ -55,14 +55,14 @@
     <!-- 1. Server morph + data-m-no^children interactive SVG graph island -->
     <section class="card">
       <h2>1. Live Server Morph + <code>ignoreChildren</code> Graph Island</h2>
-      <p>Every server tick morphs the entire <code>#workspace</code> fragment (updating the island's <code>focus</code> &amp; <code>tick</code> attributes AND the surrounding KPI cards). Because <code>dm-graph-island</code> sets <code>ignoreChildren: true</code> (equivalent to <code>data-m-no^children</code>), your <strong>pan/zoom/drag state survives every server morph</strong>, while the island reacts immediately to new server attributes and emits <code>node-select</code> back to <code>dmax</code>.</p>
+      <p>Every server tick morphs the entire <code>#workspace</code> fragment (updating the island's <code>active-node</code> &amp; <code>tick</code> attributes AND the surrounding KPI cards). Because <code>dm-graph-island</code> sets <code>ignoreChildren: true</code> (equivalent to <code>data-m-no^children</code>), your <strong>pan/zoom/drag state survives every server morph</strong>, while the island reacts immediately to new server attributes and emits <code>node-select</code> back to <code>dmax</code>.</p>
       <div class="row" style="margin-bottom:.75rem">
-        <button type="button" class="primary" onclick="pushServerMorph()">Push Server Morph Tick</button>
-        <button type="button" onclick="toggleAutoStream()" id="auto-btn">Start Simulated SSE Stream (1.2s)</button>
+        <button type="button" class="primary" data-m-ex@.click="window.pushServerMorph()">Push Server Morph Tick</button>
+        <button type="button" id="auto-btn" data-m-ex:auto-stream@.click="window.toggleAutoStream()" data-m-ex:.="dm.autoStream ? 'Stop Simulated SSE Stream' : 'Start Simulated SSE Stream (1.2s)'"></button>
         <span class="pill" data-m-ex:.="'Selected in dmax: ' + dm.selectedNode"></span>
       </div>
       <div id="workspace" class="split">
-        <dm-graph-island id="code-map" focus="auth" tick="0"
+        <dm-graph-island id="code-map" active-node="auth" tick="0"
           data-m-ex:selected-node@.node-select="detail"></dm-graph-island>
         <div class="card" style="padding:.85rem">
           <strong style="font-size:14px">Server-Morphed Inspector</strong>
@@ -92,7 +92,7 @@
       <h2>2. Server-Patched HTML Binding Directly into Host <code>wc.*</code></h2>
       <p>Because <code>_wc</code> resolves lexically up the DOM at runtime (no build-time <code>$$</code> variable rewriting), an HTML fragment arriving later from the server can drop straight inside a WC host and reactively read <code>wc.filter</code> immediately.</p>
       <div class="row" style="margin-bottom:.65rem">
-        <button type="button" onclick="injectServerFragment()">Simulate Server HTML Patch into Host</button>
+        <button type="button" data-m-ex@.click="window.injectServerFragment()">Simulate Server HTML Patch into Host</button>
       </div>
       <dm-inspector id="insp" filter="api">
         <div id="insp-body" style="font-size:13.5px;color:var(--muted)">Initial slot content · live <code>wc.filter</code>: <strong data-m-ex:.="wc.filter"></strong></div>
@@ -106,11 +106,11 @@
           <strong data-m-ex:.="wc.label"></strong>
           <span class="pill" data-m-ex:.="wc.req && wc.req.busy ? 'searching…' : ((wc.hits || []).length + ' hits')"></span>
         </div>
-        <div class="row" style="margin-top:.45rem">
-          <input type="search" placeholder="Search…"
+        <search class="row" style="margin-top:.45rem">
+          <input type="search" placeholder="Search…" aria-label="Search items"
             data-m-ex:_wc.q@.input="el.value"
             data-m-get^debounce.180^stat._wc.req:_wc.hits@.input="'/mock-search?scope=' + encodeURIComponent(wc.scope || '') + '&q=' + encodeURIComponent(el.value)">
-        </div>
+        </search>
         <ul data-m-it@_wc.hits>
           <template><li><span data-m-ex:.="$it.name"></span> <small style="color:var(--muted)" data-m-ex:.="'(' + $it.kind + ')'"></small></li></template>
         </ul>
@@ -131,8 +131,8 @@
       <h2>4. <code>setup(host, ctx)</code> Pointer Lifecycle &amp; Clean Disconnect / Move</h2>
       <p>Drag the floating card below, move it between slots without losing drag state (microtask disconnect skips transient DOM moves), or remove it to verify the cleanup callback runs automatically.</p>
       <div class="row" style="margin-bottom:.65rem">
-        <button type="button" onclick="toggleFloatNote()">Toggle Mount / Unmount</button>
-        <button type="button" onclick="moveFloatNote()">DOM Move (appendChild) — Keeps State</button>
+        <button type="button" data-m-ex@.click="window.toggleFloatNote()">Toggle Mount / Unmount</button>
+        <button type="button" data-m-ex@.click="window.moveFloatNote()">DOM Move (appendChild) — Keeps State</button>
         <span class="pill" data-m-ex:.="'Cleanups fired: ' + dm.noteCleanups"></span>
       </div>
       <div class="float-stage" id="stage-a">
@@ -186,13 +186,13 @@
     dmWc('dm-graph-island', `
       <div class="island-box">
         <div class="island-bar">
-          <span>Interactive SVG Island · pan: <strong data-m-ex:.="Math.round(wc.panX || 0) + ',' + Math.round(wc.panY || 0)">0,0</strong> · focus: <strong data-m-ex:.="wc.focus || 'auth'"></strong></span>
+          <span>Interactive SVG Island · pan: <strong data-m-ex:.="Math.round(wc.panX || 0) + ',' + Math.round(wc.panY || 0)">0,0</strong> · active: <strong data-m-ex:.="wc.activeNode || 'auth'"></strong></span>
           <button type="button" data-m-ex@.click="(dmSetHost(el.closest('dm-graph-island'), 'panX', 0), dmSetHost(el.closest('dm-graph-island'), 'panY', 0))">Reset Pan</button>
         </div>
         <svg class="graph" viewBox="0 0 480 220" aria-label="Dependency graph"></svg>
       </div>
     `, {
-      props: 'focus tick:num',
+      props: 'active-node tick:num',
       ignoreChildren: true,
       setup(host, { set, emit }) {
         set('panX', 0); set('panY', 0)
@@ -219,21 +219,22 @@
           t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '12'); t.setAttribute('fill', '#fff')
           t.textContent = n.id
           ng.append(c, t)
-          ng.addEventListener('click', (e) => { e.stopPropagation(); host.focus = n.id; emit('node-select', n.id) })
+          ng.addEventListener('click', (e) => { e.stopPropagation(); host.activeNode = n.id; emit('node-select', n.id) })
           g.appendChild(ng)
           circles.set(n.id, c)
         }
         const paint = () => {
-          const px = host._wc.panX || 0, py = host._wc.panY || 0, f = host._wc.focus || 'auth'
+          const px = host._wc.panX || 0, py = host._wc.panY || 0, f = host._wc.activeNode || 'auth'
           g.setAttribute('transform', `translate(${px},${py})`)
           for (const [id, c] of circles) c.setAttribute('fill', id === f ? '#2563eb' : '#475569')
         }
         paint()
-        const onFocus = () => paint()
-        host.addEventListener('focus', onFocus)
+        const onActive = () => paint()
+        host.addEventListener('activeNode', onActive)
         let drag = null
         const onDown = (e) => {
           if (e.target.closest('circle,text')) return
+          svg.setPointerCapture?.(e.pointerId)
           drag = { x: e.clientX - (host._wc.panX || 0), y: e.clientY - (host._wc.panY || 0) }
         }
         const onMove = (e) => {
@@ -248,7 +249,7 @@
         const onClick = (e) => { if (e.target.tagName === 'BUTTON') queueMicrotask(paint) }
         host.addEventListener('click', onClick)
         return () => {
-          host.removeEventListener('focus', onFocus)
+          host.removeEventListener('activeNode', onActive)
           host.removeEventListener('click', onClick)
           svg.removeEventListener('pointerdown', onDown)
           window.removeEventListener('pointermove', onMove)
@@ -260,17 +261,17 @@
     let tickCount = 0, autoTimer = 0
     window.pushServerMorph = () => {
       tickCount++
-      const focus = NODES[tickCount % NODES.length].id
+      const active = NODES[tickCount % NODES.length].id
       const serverHtml = `
         <div id="workspace" class="split">
-          <dm-graph-island id="code-map" focus="${focus}" tick="${tickCount}"
+          <dm-graph-island id="code-map" active-node="${active}" tick="${tickCount}"
             data-m-ex:selected-node@.node-select="detail"></dm-graph-island>
           <div class="card" style="padding:.85rem">
             <strong style="font-size:14px">Server-Morphed Inspector</strong>
             <p style="font-size:13px;margin:.2rem 0 .4rem">Re-rendered by the server on every tick while the SVG island beside it stays untouched.</p>
             <div class="kpi">
               <div><small>Server tick</small><strong id="kpi-tick">${tickCount}</strong></div>
-              <div><small>Server focus</small><strong id="kpi-focus">${focus}</strong></div>
+              <div><small>Server focus</small><strong id="kpi-focus">${active}</strong></div>
               <div><small>Active nodes</small><strong id="kpi-nodes">${NODES.length}</strong></div>
               <div><small>Client selection</small><strong data-m-ex:.="dm.selectedNode"></strong></div>
             </div>
@@ -279,10 +280,9 @@
       applyDmaxPatchElements({ elements: serverHtml })
     }
     window.toggleAutoStream = () => {
-      const btn = document.getElementById('auto-btn')
-      if (autoTimer) { clearInterval(autoTimer); autoTimer = 0; btn.textContent = 'Start Simulated SSE Stream (1.2s)'; return }
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = 0; return false }
       autoTimer = setInterval(window.pushServerMorph, 1200)
-      btn.textContent = 'Stop Simulated SSE Stream'
+      return true
     }
 
     // 2. Patch a fresh server HTML snippet inside <dm-inspector>
@@ -304,7 +304,7 @@
         if (host._wc.y == null) set('y', 16)
         const handle = host.querySelector('.handle')
         let drag = null
-        const down = (e) => { drag = { dx: e.clientX - host._wc.x, dy: e.clientY - host._wc.y } }
+        const down = (e) => { handle.setPointerCapture?.(e.pointerId); drag = { dx: e.clientX - host._wc.x, dy: e.clientY - host._wc.y } }
         const move = (e) => {
           if (!drag) return
           const x = Math.max(0, e.clientX - drag.dx), y = Math.max(0, e.clientY - drag.dy)

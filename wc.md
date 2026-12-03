@@ -95,16 +95,18 @@ During `morph`, host attributes are still diffed (triggering `attributeChangedCa
 When a component needs imperative hooks (canvas/SVG/pointer/ResizeObserver/third-party widget or form-associated Shadow input), pass an options object to `dmWc`:
 
 ```js
-dmWc('dm-tag-input', '<input data-m-ex:.value="wc.value || \'\'" data-m-ex:_wc.value@.input="el.value">', {
+dmWc('dm-tag-input', '<input data-m-ex:.value="wc.value || \'\'">', {
   props: 'value',
   mode: 'open',           // 'open' | 'closed' (or omit for Light DOM)
   delegatesFocus: true,
   formAssociated: true,   // attaches ElementInternals, auto-syncs `value` via setFormValue
   ignoreChildren: false,  // true => morph updates host attrs only, preserves children
-  setup(host, { root, wc, internals, get, set, emit }) {
+  setup(host, { root, wc, internals, get, set, emit, state }) {
+    // state(name, on) toggles CustomStateSet (:state(name)) via ElementInternals
     // runs on connect; return a cleanup fn called on real disconnect
     return () => { /* dispose listeners/observers */ }
   },
+  onMove(host) { /* connectedMoveCallback for Node.moveBefore() */ },
   onFormReset(host) { host.value = host.getAttribute('value') || '' },
   onFormDisabled(host, disabled) { /* toggle inner input */ }
 })

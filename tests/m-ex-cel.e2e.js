@@ -31,6 +31,11 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
     pretendToBeVisual: true,
     url: pathToFileURL(p).href,
     virtualConsole: vc,
+    beforeParse(win) {
+      win.ReadableStream = globalThis.ReadableStream
+      win.TextEncoder = globalThis.TextEncoder
+      win.TextDecoder = globalThis.TextDecoder
+    }
   })
   const { window } = dom
   const { document } = window
@@ -105,6 +110,36 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
   radiusRange.dispatchEvent(new window.Event('input', { bubbles: true }))
   await waitFor(() => window.dm.mx.style.radius3 === 0)
   assert.strictEqual(root.style.getPropertyValue('--radius-3'), '0rem', 'radius range updates root custom property inline down to zero')
+
+  // Stream lifecycle: Start enables Stop immediately and keeps it enabled across SSE ticks; Stop and Reset halt cleanly
+  const ctrlBtns = Array.from(document.querySelectorAll('#mx-controls .controls button'))
+  const [startBtn, stopBtn, resetBtn] = ctrlBtns
+  assert.strictEqual(stopBtn.disabled, true, 'Stop starts disabled before stream opens')
+  assert.strictEqual(startBtn.disabled, false, 'Start starts enabled')
+  speedRange.value = '250'
+  speedRange.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await waitFor(() => window.dm.mx.speedMs === 250)
+  startBtn.click()
+  await waitFor(() => window.dm.mx.feed.open === true)
+  assert.strictEqual(stopBtn.disabled, false, 'Stop enables as soon as stream opens')
+  assert.strictEqual(startBtn.disabled, true, 'Start disables while stream is open')
+  await waitFor(() => window.dm.mx.updates >= 2)
+  assert.strictEqual(window.dm.mx.feed.open, true, 'feed.open stays true across SSE signal patches')
+  assert.strictEqual(stopBtn.disabled, false, 'Stop stays enabled after SSE patches arrive')
+  stopBtn.click()
+  await waitFor(() => window.dm.mx.feed.open === false && stopBtn.disabled === true)
+  assert.strictEqual(startBtn.disabled, false, 'Start re-enables after Stop')
+  const updatesAtStop = window.dm.mx.updates
+  await new Promise((r) => setTimeout(r, 380))
+  assert.strictEqual(window.dm.mx.updates, updatesAtStop, 'no further ticks arrive after Stop')
+
+  // Reset while streaming aborts the active feed instead of leaving a zombie timer
+  startBtn.click()
+  await waitFor(() => window.dm.mx.feed.open === true && window.dm.mx.updates > updatesAtStop)
+  resetBtn.click()
+  await waitFor(() => window.dm.mx.updates === 0 && window.dm.mx.feed.open === false)
+  await new Promise((r) => setTimeout(r, 380))
+  assert.strictEqual(window.dm.mx.updates, 0, 'Reset aborts active stream cleanly with no post-reset ticks')
 
   const dmaxErrs = errors.filter((s) => s.includes('[dmax]'))
   assert.deepStrictEqual(dmaxErrs, [], `expected no dmax console errors, got: ${dmaxErrs.join(' | ')}`)

@@ -24,7 +24,8 @@
     #style-starter { min-block-size: 100dvb; }
     #style-starter > header, #style-starter > main, #style-starter > footer { inline-size: min(calc(100% - var(--space-6)), var(--size-wrap)); margin-inline: auto; padding: var(--space-4); }
     #style-starter > main { display: grid; gap: var(--space-4); }
-    .panel { background: var(--panel); border: var(--line-1) solid var(--line); border-radius: var(--radius-3); padding: var(--space-4); }
+    #style-starter > main > * { min-inline-size: 0; }
+    .panel { background: var(--panel); border: var(--line-1) solid var(--line); border-radius: var(--radius-3); padding: var(--space-4); min-inline-size: 0; }
     .hero { background: radial-gradient(circle at top, color-mix(in oklab, var(--tone-accent) 12%, var(--bg)), var(--bg) 28rem); }
     .hero p, .panel p { color: var(--muted); }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-3); }
