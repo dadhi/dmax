@@ -45,3 +45,16 @@ test('prepending a keyed node does not move existing keyed siblings', async () =
   assert.strictEqual(inserts, 1)
   assert.deepStrictEqual(Array.from(ul.children, (e) => e.id), ['c', 'b', 'a'])
 })
+
+test('data-m-v skips unchanged subtrees (including empty stubs) and morphs when version changes', async () => {
+  const { window, document } = await page('<div id="r"><section id="s" data-m-v="1"><p>kept</p></section><b id="n">0</b></div>')
+  const kept = document.querySelector('#s p')
+  patch(window, '<div id="r"><section id="s" data-m-v="1"></section><b id="n">1</b></div>')
+  assert.strictEqual(document.querySelector('#s p'), kept)
+  assert.strictEqual(document.getElementById('n').textContent, '1')
+  patch(window, '<div id="r"><section id="s" data-m-v="2"><p>next</p></section><b id="n">2</b></div>')
+  assert.strictEqual(document.querySelector('#s p').textContent, 'next')
+  patch(window, '<div id="r"><section id="s"><p>plain</p></section><b id="n">3</b></div>')
+  assert.strictEqual(document.querySelector('#s p').textContent, 'plain')
+  assert.strictEqual(document.getElementById('s').hasAttribute('data-m-v'), false)
+})
