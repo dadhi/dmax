@@ -58,3 +58,31 @@ test('a failed request of a removed element does not retry', async () => {
   await tick(80)
   assert.strictEqual(window.calls.length, 1)
 })
+
+test('two actions sharing ^stat cancel each other without clobbering the winner', async () => {
+  const { window, document } = await withFetch(`(url, init, n) => new Promise((res, rej) => {
+    init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    setTimeout(() => res({ ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => url }), n === 1 ? 50 : 15) })`,
+    '<button id="a" data-m-get^stat.panel:out@.click="/panel/a"></button><button id="b" data-m-get^stat.panel:out@.click="/panel/b"></button>')
+  document.getElementById('a').click()
+  document.getElementById('b').click()
+  assert.strictEqual(window.calls[0].signal.aborted, true)
+  assert.strictEqual(window.dm.panel.busy, true)
+  await tick(80)
+  assert.strictEqual(window.dm.out, '/panel/b')
+  assert.strictEqual(window.dm.panel.busy, false)
+  assert.strictEqual(window.dm.panel.abort, null)
+})
+
+test('literal action URLs compile no script under a CSP nonce', async () => {
+  const { window, document, errors } = await page(`<script>
+    window.scripts = 0; const app = Element.prototype.appendChild
+    Element.prototype.appendChild = function (n) { if (n && n.tagName === 'SCRIPT') window.scripts++; return app.call(this, n) }
+    window.fetch = (url) => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => url })
+  </script><button id="b" data-m-get:out@.click="/api/items?a=1"></button>`, { nonce: 'n1' })
+  document.getElementById('b').click()
+  await tick(20)
+  assert.strictEqual(window.dm.out, '/api/items?a=1')
+  assert.strictEqual(window.scripts, 0)
+  assert.deepStrictEqual(errors, [])
+})

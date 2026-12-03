@@ -39,3 +39,48 @@ test('a stream that fails mid-way keeps its error in ^stat', async (t) => {
   assert.strictEqual(window.dm.feed.err, 'network lost')
   assert.strictEqual(window.dm.feed.open, false)
 })
+
+test('final 4xx stops ^retry while 429 keeps retrying', async (t) => {
+  const p403 = await withFetch(t, `() => Promise.resolve({ ok: false, status: 403, headers: { get: () => 'text/plain' } })`,
+    '<div data-m-get^sse^retry.10^stat.feed@_init="/s"></div>')
+  const p429 = await withFetch(t, `() => Promise.resolve({ ok: false, status: 429, headers: { get: () => 'text/plain' } })`,
+    '<div data-m-get^sse^retry.10^stat.feed@_init="/s"></div>', 'Math.random = () => 0')
+  await tick(50)
+  assert.strictEqual(p403.window.calls, 1)
+  assert.strictEqual(p403.window.dm.feed.code, 403)
+  assert.ok(p429.window.calls >= 2, '429 calls ' + p429.window.calls)
+})
+
+test('SSE retry directive overrides reconnect delay', async (t) => {
+  const chunk = 'new TextEncoder().encode(`retry: 15\\nevent: dm-signals\\ndata: {"n":1}\\n\\n`)'
+  const { window } = await withFetch(t, `() => ${sse(`(() => { let n = 0; return () => n++ ? Promise.resolve({ done: true }) : Promise.resolve({ done: false, value: ${chunk} }) })()`)}`,
+    '<div data-m-get^sse^retry.5000@_init="/s"></div>', 'Math.random = () => 0')
+  await tick(45)
+  assert.strictEqual(window.dm.n, 1)
+  assert.ok(window.calls >= 2, 'calls ' + window.calls)
+})
+
+test('^sse receiving 200 text/html patches elements and does not retry', async (t) => {
+  const { window, document } = await withFetch(t, `() => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/html' }, text: async () => '<p id="box">updated</p>' })`,
+    '<p id="box">before</p><div data-m-get^sse^retry.10@_init="/s"></div>')
+  await tick(40)
+  assert.strictEqual(document.getElementById('box').textContent, 'updated')
+  assert.strictEqual(window.calls, 1)
+})
+
+test('^vis pauses an SSE stream while hidden and reopens when visible', async (t) => {
+  const { window, document } = await withFetch(t, `(url, init) => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/event-stream' },
+    body: { getReader: () => ({ read: () => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })))) }) } })`,
+    '<div data-m-get^sse^vis@_init="/s"></div>')
+  await tick(15)
+  assert.strictEqual(window.calls, 1)
+  let hidden = true
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  document.dispatchEvent(new window.Event('visibilitychange'))
+  await tick(15)
+  assert.strictEqual(window.calls, 1)
+  hidden = false
+  document.dispatchEvent(new window.Event('visibilitychange'))
+  await tick(15)
+  assert.strictEqual(window.calls, 2)
+})
