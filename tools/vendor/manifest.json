@@ -1,11 +1,12 @@
 {
   "datastar": {
     "name": "datastar",
-    "pkg": "@starfederation/datastar",
-    "version": "0.21.4",
-    "tarball": "https://registry.npmjs.org/@starfederation/datastar/-/datastar-0.21.4.tgz",
+    "pkg": "starfederation/datastar",
+    "version": "1.0.5",
+    "url": "https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js",
     "file": "tools/vendor/datastar.js",
-    "source": "dist/datastar.js"
+    "source": "bundles/datastar.js",
+    "extras": []
   },
   "fixi": {
     "name": "fixi",
@@ -47,7 +48,7 @@
     "file": "tools/vendor/moxi.js",
     "source": "moxi.js"
   },
-  "updatedAt": "2026-05-17T18:37:01.728Z",
+  "updatedAt": "2026-12-03T09:48:46.521Z",
   "uplot": {
     "name": "uplot",
     "pkg": "uplot",
