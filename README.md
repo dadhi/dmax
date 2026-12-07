@@ -85,7 +85,11 @@ Expressions are compiled with `Function`, which a Content-Security-Policy withou
 
 dmax auto-scans `document.body` on page load. Call `dmScan(root)` for fresh markup (`root` may be an element or `ShadowRoot`).
 
-Imperative helpers for dynamic code paths: `dmSet(...)`, `dmSub(...)`, `dmScan(...)`, `dmEl(id)`, `dmSel(...)`, `dmSelAll(...)`, `dmWc(...)`, `dmJsos(val)`, `dmAct(...)`.
+Imperative helpers for dynamic code paths: `dmSet(...)`, `dmSub(...)`, `dmScan(...)`, `dmEl(id)`, `dmSel(...)`, `dmSelAll(...)`, `dmWc(...)`, `dmJsos(val)`, `dmAct(...)`, `dmFetch(url, opts)` / `dmFetch.abort(key)`.
+
+`dmFetch(url, opts)` runs a programmatic HTTP or SSE request using the same signal/DOM patching pipeline as `data-m-get`/`data-m-post` (ideal for delegated handlers, `keydown`, `popstate`, `resize`, or `.then()`/`.finally()` flows). Options: `method`, `send` (`'all'` non-`_` signals | `string[]` | `RegExp` | plain object), `headers`, `body`, `sse`, `openHidden` (default `false`: pauses SSE while `document.hidden`), `retry` (ms), `key` (cancels any prior in-flight request with the same key), `signal`, `timeout` (ms; resolves `{ ok: false, aborted: true, timedOut: true }`), `stat` (status signal root), `mode`, `selector`, `vt`. Same-origin requests automatically add `dm-request: 1`.
+
+> Note on HTML attribute case: browsers lowercase attribute names before dmax reads them, so signal/status names embedded inside attribute keys (`^rw@my_input`, `^stat._btn`) should use lowercase or kebab-case (`^rw@my-input` -> `myInput`), not camelCase.
 
 ## Common patterns
 

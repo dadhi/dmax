@@ -72,7 +72,7 @@
     const E_RW_EV = `dmEx ${MOD}${M_RW} event is not found in trigger:`
     const E_TRIG_EL = 'Element is not found in trigger:', E_TRIG_EV = 'Event is not found in trigger:', E_FORM_EL = 'Form element is not found for trigger:'
     const IT_STATES = new WeakMap(), IT_ATTRS = new WeakMap()
-    const isSp = (n) => { if (n.startsWith(SP)) for (const s of SPS) if (n.startsWith(s, 1)) return true; return false }
+    const isSp = (n) => n.startsWith(SP) && hasOwn(SP_DEFS, n.slice(1))
     const mkIt = (kind, not, root, path, mods = NIL) => ({ kind, not, root, path, mods, sp: kind === SP ? SP_DEFS[root] || null : null, isSi: kind === SI, isEv: kind === EP, isSp: kind === SP, isImmediate: null })
     const mkSi = (root, path = null) => mkIt(SI, null, root, path)
     const mkMod = (not, root, path) => ({ not, root, path, isImmediate: root === M_IMMEDIATE ? true : root === M_NOT_IMMEDIATE ? false : null })
@@ -173,8 +173,6 @@
     const _parseCache = new Map()
     const parseCached = (dKey) => { let r = _parseCache.get(dKey); if (!r) _parseCache.set(dKey, r = parse(dKey)[0]); return r }
 
-    const RETURN_THEN = [' ', '(', '{', ';', '[', '"', '\'', '\n', '\r', '\t']
-
     const FN_ARGS = ['dm', 'el', 'trig', 'val', 'detail', 'wc']
 
     // <html data-nonce="..">: compile through a nonce'd <script>, so a CSP without 'unsafe-eval' still runs expressions
@@ -190,9 +188,30 @@
     const _compiledFnCache = new Map()
     // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
     const cacheFn = (key, fn) => { if (_compiledFnCache.set(key, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value) }
+    const RE_STMT_START = /^\s*(?:return|const|let|var|if|for|while|do|switch|try|throw)\b/
+    const exprEnd = (s) => {
+      if (RE_STMT_START.test(s)) return -1
+      if (!s.includes(';')) return s.length
+      let semi = -1, tok = 0
+      for (let i = 0, d = 0, q = ''; i < s.length; ++i) {
+        const c = s[i], n = s[i + 1]
+        if (q) { if (c === '\\') ++i; else if (c === q) q = '' }
+        else if (c === '/' && n === '/') { i = s.indexOf('\n', i + 2); if (i < 0) break }
+        else if (c === '/' && n === '*') { i = s.indexOf('*/', i + 2); if (i < 0) break; ++i }
+        else if (c === ' ' || c === '\t' || c === '\n' || c === '\r') continue
+        else if (semi >= 0 && c !== ';') return -1
+        else if (c === ';' && d === 0) { if (semi < 0) semi = i }
+        else {
+          tok = 1
+          if (c === "'" || c === '"' || c === '`') q = c
+          else if (c === '(' || c === '{' || c === '[') ++d
+          else if (c === ')' || c === '}' || c === ']') { if (d > 0) --d }
+        }
+      }
+      return semi < 0 ? s.length : tok ? semi : -1
+    }
     const fnBody = (val, dKey) => {
-      const returnPos = val.indexOf('return')
-      const body = returnPos >= 0 && (returnPos + 6 >= val.length || indexFirst(val, RETURN_THEN, returnPos + 6) == returnPos + 6) ? val : `return(${val})`
+      const end = exprEnd(val), body = end < 0 ? val : `return(${val.slice(0, end)}\n)`
       return `try{ ${body} }catch(e){ console.error('[dmax]',${JSON.stringify('eval ' + dKey + ':')},e.message,${JSON.stringify(val)}); return }`
     }
     const compileFn = (dVal, dKey, args = FN_ARGS) => {
@@ -315,9 +334,17 @@
       let persistMod = null, useSession = false, useQuery = false, badMod = false
       for (const m of it[MOD]) m.root === M_PERSIST ? (persistMod = m) : m.root === M_SESSION ? (useSession = true) : m.root === M_QUERY ? (useQuery = true) : (badMod = true)
       if (badMod || it[TRIG].length || it[ADD].length) warn('targets only:', dKey)
-      const fn = compileFn(dVal, dKey)
-      if (!fn) return
-      const val = dVal ? fn(DM, el, null, null, null, getWcObj(el)) : null, roots = []
+      let val = null
+      if (dVal) {
+        const tr = dVal.trim()
+        if (tr[0] === '{' || tr[0] === '[') { try { val = JSON.parse(tr) } catch (_) { val = NIL } } else val = NIL
+        if (val === NIL) {
+          const fn = compileFn(dVal, dKey)
+          if (!fn) return
+          val = fn(DM, el, null, null, null, getWcObj(el))
+        }
+      }
+      const roots = []
       if (!tars.length) {
         if (!(val && typeof val === 'object')) return logErr('object value expected:', dKey, dVal)
         for (const t in val) { const r = toName(t, 1); setSiAndNotifySubsNDeep(dKey, mkSi(r), val[t], el); roots.push(r) }
@@ -719,6 +746,8 @@
       } catch (_) { }
     }
     const PASSIVE_LISTENER_OPTS = { passive: true }
+    const isScrollEv = (ev) => ev === 'touchstart' || ev === 'touchmove' || ev === 'wheel' || ev === 'mousewheel'
+    const listenerOpts = (mod, ev) => !(mod.f & MF_PREVENT) && isScrollEv(ev) ? PASSIVE_LISTENER_OPTS : false
     const ELEMENT_NODE = 1
     const invokeSub = (fn, detail, trVal, el, tr, host) => fn(DM, el, tr, tr.isSi ? getSiVal(tr, host || el) : trVal, detail, getWcObj(host || el))
     const invokeBoundSub = (sub, detail = null, host, val = NIL) => sub.fn(DM, sub.el, sub.trig, val !== NIL ? val : sub.trig?.isSi ? getSiVal(sub.trig, host || sub.el) : null, detail, getWcObj(host || sub.el))
@@ -785,7 +814,7 @@
       const ev = tr.path?.[0] || sp.ev || null
       if (sp.ta === SP_TA_FORM && !taEl) return logErr('Error:', E_FORM_EL, tr, 'on:', el), null
       if (!expected(taEl && ev, 'Expected event target/name in addSpSub:', tr, 'on:', el)) return null
-      const opts = mod.f & MF_PREVENT ? false : PASSIVE_LISTENER_OPTS, sub = mkSub(el, tr, null, null, { taEl, evName: ev, opts })
+      const opts = listenerOpts(mod, ev), sub = mkSub(el, tr, null, null, { taEl, evName: ev, opts })
       const modded = applyTrMs(fn, tr, mod, sub, taEl)
       sub.fn = (detail) => invokeSub(modded, detail, mod.rm.length ? getTrVal(detail, taEl, mod, null) : detail?.type ?? null, el, tr)
       taEl.addEventListener(ev, sub.fn, opts), elSubs.push(sub)
@@ -805,7 +834,7 @@
       }
       if (tr.sp) return addSpSub(el, tr, tr.sp, mod, fn, elSubs, evName)
       if (!expected(taEl && evName, 'Expected event target/name in addTrSub:', tr, 'on:', el)) return null
-      const opts = mod.f & MF_PREVENT ? false : PASSIVE_LISTENER_OPTS, ev = taEl?.tagName?.indexOf('-') >= 0 ? toName(evName, 0) : evName
+      const ev = taEl?.tagName?.indexOf('-') >= 0 ? toName(evName, 0) : evName, opts = listenerOpts(mod, ev)
       const sub = mkSub(el, tr, null, null, { taEl, evName: ev, opts }), modded = applyTrMs(fn, tr, mod, sub, taEl)
       sub.fn = (detail) => invokeSub(modded, detail, getTrVal(detail, readEl, mod, readPath), el, tr)
       taEl.addEventListener(ev, sub.fn, opts), elSubs.push(sub)
@@ -990,6 +1019,7 @@
             const tr = readTr.tr, mod = readTr.mod
             if (tr.isSi) {
               const sub = addTrSub(el, tr, mod, (dm, _el, syncTr, trigVal, detail, wc) => syncPrTas(dm, syncTr, trigVal, detail, wc), elSubs)
+              sub.view = 1
               if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
             } else if (tr.isEv || tr.isSp) {
               if ((ran = wireNonSiTr(el, dKey, tr, mod, (dm, _el, syncTr, trigVal, detail, wc) => syncPrTas(dm, syncTr, trigVal, detail, wc), elSubs, ran, E_RW_EL, E_RW_EV)) == null) return
@@ -1219,6 +1249,23 @@
       if (tr.isImmediate ?? true) renderItState(el, tr, itState, tplFirst, itemRefBase, itemExprBase)
     }
     const ACT_MODES = assign(noProto(), { [M_REPLACE]: 1, [M_MERGE]: 1, [M_APPEND]: 1, [M_PREPEND]: 1, [M_BEFORE]: 1, [M_AFTER]: 1, [M_INNER]: 1, [M_REMOVE]: 1 })
+    const hasHdr = (hs, low) => { for (const k in hs) if (hasOwn(hs, k) && k.toLowerCase() === low) return true; return false }
+    const appendQuery = (url, obj) => {
+      let out = url, hasQ = out.includes('?')
+      for (const k in obj) out += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(typeof obj[k] === 'object' && obj[k] ? JSON.stringify(obj[k]) : '' + (obj[k] ?? '')), hasQ = true
+      return out
+    }
+    const isRetryableHttp = (st) => !(st >= 400 && st < 500 && st !== 408 && st !== 429)
+    const readSseRes = async (res, dKey, actStats, sseHooks, host, isSse, ss) => {
+      if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
+      return res.body?.getReader ? await consumeSseStream(res.body, dKey, actStats, sseHooks, host) : (ss(M_SSE_OPEN, true), applySse(await res.text(), dKey, sseHooks), ss(M_SSE_OPEN, false), ss(M_SSE_CLOSE, true))
+    }
+    const bindSseVis = (fn) => {
+      if (typeof doc === 'undefined') return null
+      doc.addEventListener('visibilitychange', fn)
+      return () => doc.removeEventListener('visibilitychange', fn)
+    }
+
     const dmAct = (el, dKey, dVal) => {
       const afterData = dKey.slice(DM_KEY.length), methodEnd = indexFirst(afterData, ALL, 0)
       const method = ACT_METHODS[methodEnd >= 0 ? afterData.slice(0, methodEnd) : afterData]
@@ -1247,7 +1294,7 @@
       if (resultTa?.mods) resultMode = getWriteMode(resultTa.mods)
       const actStats = mkActStats(statMod, el), hdrsPath = hdrsMod?.path, authPath = authMod?.path
       let retryDelay = retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0, lastEvId = '', closedByServer = false, closeReason = ''
-      const sseHooks = isSse || retryMod || useVt ? { onRetry: (ms) => { retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: useVt } : null
+      const sseHooks = isSse || retryMod || useVt ? { onRetry: (ms) => { if (isSse || retryMod) retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: useVt } : null
       const baseHs = buildActBaseHs(isJson, !!f[M_TEXT], isHtml, isForm, isSse, !!(f[M_NO_CACHE] || isSse))
       const isGetOrDelete = method === 'GET' || method === 'DELETE'
       let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
@@ -1281,8 +1328,7 @@
             } else addDst[add.key] = val
           }
           for (const [isBody, key, path, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = ref ? getSiValOrIt(ref, el) : _dm.get(path)
-          let finalUrl = url, hasQ = finalUrl.includes('?')
-          for (const k in queryParams) finalUrl += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(typeof queryParams[k] === 'object' && queryParams[k] ? JSON.stringify(queryParams[k]) : '' + (queryParams[k] ?? '')), hasQ = true
+          const finalUrl = appendQuery(url, queryParams)
           let hs = ACT_HS_EMPTY, sharedHs = 1
           const setH = (k, v) => (sharedHs && (hs = cloneOwnProps(hs), sharedHs = 0), hs[k] = v)
           if (hdrsPath) {
@@ -1292,7 +1338,7 @@
           if (baseHs !== ACT_HS_EMPTY) { if (hs === ACT_HS_EMPTY) hs = baseHs; else for (const hk in baseHs) hs[hk] = baseHs[hk] }
           if (authPath != null) { const v = resolveMPathVal(authPath); if (v != null) setH(H_AUTHORIZATION, '' + v) }
           for (const [kebabKey, path, ref] of actHdrMods) { const v = ref ? getSiValOrIt(ref, el) : _dm.get(path); setH(kebabKey, v != null ? '' + v : '') }
-          if (isSameOrigin(finalUrl) && !hasOwn(hs, H_DM_REQUEST) && !hasOwn(hs, 'Dm-Request')) setH(H_DM_REQUEST, '1')
+          if (isSameOrigin(finalUrl) && !hasHdr(hs, H_DM_REQUEST)) setH(H_DM_REQUEST, '1')
           if (isSse && lastEvId) setH('Last-Event-ID', lastEvId)
           const bKeys = Object.keys(bodyFields)
           let body = null
@@ -1314,10 +1360,8 @@
           if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
-          if (isSseCt) {
-            if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
-            payload = res.body?.getReader ? await consumeSseStream(res.body, dKey, actStats, sseHooks, el) : (ss(M_SSE_OPEN, true), applySse(await res.text(), dKey, sseHooks), ss(M_SSE_OPEN, false), ss(M_SSE_CLOSE, true))
-          } else if ((isHtml || (isSse && !resultTa)) && ct.includes('text/html')) {
+          if (isSseCt) payload = await readSseRes(res, dKey, actStats, sseHooks, el, isSse, ss)
+          else if ((isHtml || (isSse && !resultTa)) && ct.includes('text/html')) {
             payload = await res.text()
             if (stale()) return
             const mode = htmlDomMod?.root || M_OUTER, hp = htmlDomMod?.path, elTaRoot = hp ? '' : (findFirstKind(tars, EP)?.root ?? '')
@@ -1332,7 +1376,7 @@
           if (stale()) return
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, closedByServer ? (closeReason || null) : null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           activeAbort = null
-          if (retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) schedRetry()
+          if (isSse && retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) schedRetry()
         } catch (err) {
           if (stale()) return
           activeAbort = null
@@ -1340,15 +1384,15 @@
           if (!err || err.name !== 'AbortError') {
             const st = err?.status
             ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null), logErr('dmAct fail:', err)
-            if (retryDelay > 0 && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) schedRetry()
+            if (retryDelay > 0 && isRetryableHttp(st)) schedRetry()
           }
         }
       }
       const elSubs = upsert(_cleanupBoundSubs, el)
       elSubs.push({ off: () => { dead = true, clearTimeout(retryTm), isSse && (++gen, activeAbort?.()) } })
-      if (isSse && !openHidden && typeof doc !== 'undefined') {
-        const onVis = () => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null) : !activeAbort && doRequest() }
-        doc.addEventListener('visibilitychange', onVis), elSubs.push({ off: () => doc.removeEventListener('visibilitychange', onVis) })
+      if (isSse && !openHidden) {
+        const off = bindSseVis(() => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null) : !activeAbort && doRequest() })
+        if (off) elSubs.push({ off })
       }
       if (!trigs.length) return doRequest()
       let ran = false
@@ -1797,7 +1841,103 @@
       return st[4]
     }
 
-    assign(globalThis, { dm: DM, dmJsos, wireNode, dmScan, dmSet, dmSub, dmSel, dmSelAll, dmEl, dmGetHost, dmSetHost, dmAct: dmActApi, dmWc, applyDmaxPatchElements: applyPatchEls, applyDmaxPatchSigs: applyPatchSigs, applyDmaxSse: applySse, consumeDmaxSseStream: consumeSseStream })
+    const _fetchKeys = new Map()
+    const abortFetchKey = (key) => { const stop = _fetchKeys.get(key); if (stop) _fetchKeys.delete(key), stop() }
+    const collectSend = (send) => {
+      if (!send) return null
+      const out = noProto()
+      if (send === 'all' || send === true) {
+        for (const [k, v] of _dm.entries()) if (k[0] !== SP) out[k] = v
+      } else if (isArr(send)) {
+        for (const k of send) if (_dm.has(k)) out[k] = _dm.get(k)
+      } else if (send instanceof RegExp || Object.prototype.toString.call(send) === '[object RegExp]') {
+        for (const [k, v] of _dm.entries()) if (send.test(k)) out[k] = v
+      } else if (isPlainObj(send)) {
+        for (const k in send) if (hasOwn(send, k)) out[k] = send[k]
+      }
+      return out
+    }
+    const dmFetch = (url, opts) => {
+      opts = opts || {}
+      const method = (opts.method || 'GET').toUpperCase(), isSse = !!opts.sse, openHidden = !!opts.openHidden
+      const isGetOrDelete = method === 'GET' || method === 'DELETE', key = opts.key || '', dKey = key ? 'dmFetch:' + key : 'dmFetch'
+      const actStats = opts.stat ? mkActStats(mkMod(null, M_STAT, typeof opts.stat === 'string' ? opts.stat : null), opts.host) : null
+      const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v, opts.host)
+      if (key) abortFetchKey(key)
+      let activeAbort = null, retryTm = 0, dead = false, gen = 0, retryDelay = +opts.retry || 0, lastEvId = '', closedByServer = false, closeReason = '', visOff = null
+      const cleanup = () => { visOff?.(), visOff = null, opts.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
+      const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), activeAbort?.(), activeAbort = null, cleanup(), ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false) }
+      if (key) _fetchKeys.set(key, stop)
+      if (opts.signal) {
+        if (opts.signal.aborted) { stop(); const r = Promise.resolve({ ok: false, status: 0, payload: undefined, aborted: true, timedOut: false, closed: false }); r.abort = stop; return r }
+        opts.signal.addEventListener('abort', stop, { once: true })
+      }
+      const sseHooks = isSse || retryDelay > 0 || opts.vt ? { onRetry: (ms) => { if (isSse || opts.retry > 0) retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: !!opts.vt } : null
+      const schedRetry = () => { if (!dead && retryDelay > 0) retryTm = setTimeout(() => { run().catch(noOp) }, retryDelay * (0.5 + Math.random())) }
+      const run = async () => {
+        if (dead || (isSse && !openHidden && typeof doc !== 'undefined' && doc.hidden)) return { ok: false, status: 0, payload: undefined, aborted: false, timedOut: false, closed: false }
+        closedByServer = false, closeReason = ''
+        const my = ++gen; clearTimeout(retryTm); activeAbort?.()
+        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null
+        let toTm = 0, timedOut = false
+        if (ac && opts.timeout > 0) toTm = setTimeout(() => { timedOut = true; ac.abort() }, opts.timeout)
+        activeAbort = ac ? () => { clearTimeout(toTm); ac.abort() } : null
+        const stale = () => dead || my !== gen
+        ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null), ss(M_ABORT, stop)
+        try {
+          const data = collectSend(opts.send)
+          let finalUrl = typeof url === 'function' ? url(DM) : '' + url, body = null
+          const hs = noProto()
+          if (opts.headers) for (const hk in opts.headers) if (hasOwn(opts.headers, hk) && opts.headers[hk] != null) hs[hk] = '' + opts.headers[hk]
+          if (isSse && !hasHdr(hs, 'accept')) assign(hs, ACT_HS_SSE)
+          if (isSameOrigin(finalUrl) && !hasHdr(hs, H_DM_REQUEST)) hs[H_DM_REQUEST] = '1'
+          if (isSse && lastEvId) hs['Last-Event-ID'] = lastEvId
+          if (data) {
+            if (isGetOrDelete) finalUrl = appendQuery(finalUrl, data)
+            else { if (!hasHdr(hs, H_CONTENT_TYPE)) hs[H_CONTENT_TYPE] = 'application/json'; body = JSON.stringify(data) }
+          } else if (opts.body != null && !isGetOrDelete) body = opts.body
+          const init = { method, headers: hs }; if (body != null) init.body = body; if (ac) init.signal = ac.signal
+          const res = await win.fetch(finalUrl, init)
+          if (isSse) clearTimeout(toTm)
+          if (stale()) { clearTimeout(toTm); return { ok: false, status: res.status || 0, payload: undefined, aborted: true, timedOut, closed: false } }
+          if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status })
+          const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
+          let payload
+          if (isSseCt) payload = await readSseRes(res, dKey, actStats, sseHooks, opts.host, isSse, ss)
+          else if (ct.includes('text/html')) {
+            payload = await res.text()
+            if (!stale()) applyPatchEls({ [SSE_ELS]: payload, mode: opts.mode || M_OUTER, selector: opts.selector || '', vt: !!opts.vt })
+          } else payload = isJsonContentType(ct) ? await res.json() : await res.text()
+          clearTimeout(toTm)
+          if (stale()) return { ok: false, status: res.status || 0, payload, aborted: true, timedOut, closed: closedByServer }
+          activeAbort = null
+          ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, closedByServer ? (closeReason || null) : null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
+          if (isSse && retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) schedRetry()
+          else if (closedByServer || !isSse || retryDelay <= 0 || !isSseCt) cleanup()
+          return { ok: true, status: res.status || 200, payload, aborted: false, timedOut: false, closed: closedByServer }
+        } catch (err) {
+          clearTimeout(toTm)
+          if (stale() || err?.name === 'AbortError') {
+            if (!stale()) activeAbort = null, ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true)
+            if (timedOut) cleanup()
+            return { ok: false, status: 0, payload: undefined, aborted: true, timedOut, closed: false }
+          }
+          activeAbort = null
+          const st = err?.status
+          ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null)
+          if (retryDelay > 0 && isRetryableHttp(st)) { schedRetry(); return { ok: false, status: st || 0, payload: undefined, aborted: false, timedOut: false, closed: false, error: err } }
+          cleanup()
+          throw err
+        }
+      }
+      if (isSse && !openHidden) visOff = bindSseVis(() => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null, ss(M_SSE_OPEN, false), ss(M_BUSY, false)) : !activeAbort && run().catch(noOp) })
+      const p = run()
+      p.abort = stop
+      return p
+    }
+    dmFetch.abort = abortFetchKey
+
+    assign(globalThis, { dm: DM, dmJsos, wireNode, dmScan, dmSet, dmSub, dmSel, dmSelAll, dmEl, dmGetHost, dmSetHost, dmAct: dmActApi, dmFetch, dmWc, applyDmaxPatchElements: applyPatchEls, applyDmaxPatchSigs: applyPatchSigs, applyDmaxSse: applySse, consumeDmaxSseStream: consumeSseStream })
 
     // Detach listeners and signal subscriptions for a removed subtree.
     const cleanupBoundSubsDeep = (rootNode) => {
