@@ -146,7 +146,7 @@
 
 <body>
   <header>
-    <a href="https://dadhi.github.io/dmax/">dmax</a>
+    <a id="dmax-home" href="./" aria-current="page">dmax</a>
     <a href="examples/m-ex-cel.html">m-ex-cel</a>
     <a href="examples/style-starter.html">style-starter</a>
     <a href="examples/wc-standalone.html">wc-standalone</a>
@@ -175,7 +175,7 @@
         "sse-message":"","sse-count":0,"sse-meta":null
       }'></div>
       <h4>0. uPlot host props and events</h4>
-      <template data-m-wc="mx-uplot" data-m-wc-props="cfg"><div data-m-ex@.cfg="window.mxUplotRender(el, detail.detail)"></div></template>
+      <template data-m-wc="mx-uplot" data-m-wc-props="cfg"><div data-m-ex@_wc.cfg="window.mxUplotRender(el, val)"></div></template>
       <div class="page">Edit the title or width and the chart should update immediately. Click Step data / Add point / Toggle points to change the first chart. Click Duplicate chart to create a second live instance. Click any point to inspect the emitted payload below.</div>
       <p>This uses the in-page WC style: <code>data-m-wc</code> defines the host and normal <code>data-m-ex</code> drives host props/events. The same host could also be registered from JS with <code>dmWc(...)</code>; see <code>m-ex-cel</code> for the separate-file style.</p>
       <div class="wc-demo">
@@ -644,6 +644,13 @@
       }
 
       initExamples();
+      const homeLink = document.getElementById('dmax-home');
+      if (homeLink) homeLink.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
       const dbgWrap = document.getElementById('dbg-wrap'), dbgToggle = document.getElementById('dbg-toggle');
       if (dbgWrap && dbgToggle) dbgToggle.addEventListener('click', () => {
         const open = dbgWrap.getAttribute('data-open') === '1';
