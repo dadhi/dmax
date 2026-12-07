@@ -337,12 +337,9 @@
       let val = null
       if (dVal) {
         const tr = dVal.trim()
-        if (tr[0] === '{' || tr[0] === '[') { try { val = JSON.parse(tr) } catch (_) { val = NIL } } else val = NIL
-        if (val === NIL) {
-          const fn = compileFn(dVal, dKey)
-          if (!fn) return
-          val = fn(DM, el, null, null, null, getWcObj(el))
-        }
+        if (tr[0] === '{' || tr[0] === '[') try { val = JSON.parse(tr) } catch (_) { val = NIL }
+        else val = NIL
+        if (val === NIL) { const fn = compileFn(dVal, dKey); if (!fn) return; val = fn(DM, el, null, null, null, getWcObj(el)) }
       }
       const roots = []
       if (!tars.length) {
@@ -641,12 +638,11 @@
     const noChildren = (el) => el?.hasAttribute?.(DM_NO_CHILDREN)
     const warn = (...a) => console.warn('[dmax]', ...a), logErr = (...a) => console.error('[dmax]', ...a)
     const wireElAttrs = (el, onlySi) => {
-      const itAttrs = IT_ATTRS.get(el)
-      if (itAttrs && itAttrs.length) {
-        for (let i = 0; i < itAttrs.length; ++i) if (!onlySi || itAttrs[i][0].startsWith('data-m-si')) globalThis.wireNode(el, itAttrs[i][0], itAttrs[i][1])
-      } else if (el.attributes) {
-        const attrs = el.attributes
-        for (let i = 0; i < attrs.length; ++i) if (!onlySi || attrs[i].name.startsWith('data-m-si')) globalThis.wireNode(el, attrs[i].name, attrs[i].value)
+      const it = IT_ATTRS.get(el), isIt = !!(it && it.length), attrs = isIt ? it : el.attributes
+      if (!attrs) return
+      for (let i = 0; i < attrs.length; ++i) {
+        const k = isIt ? attrs[i][0] : attrs[i].name
+        if (!onlySi || k.startsWith('data-m-si')) globalThis.wireNode(el, k, isIt ? attrs[i][1] : attrs[i].value)
       }
     }
     const wireItClone = (node) => {
@@ -1849,36 +1845,34 @@
     const collectSend = (send) => {
       if (!send) return null
       const out = noProto()
-      if (send === 'all' || send === true) {
-        for (const [k, v] of _dm.entries()) if (k[0] !== SP) out[k] = v
-      } else if (isArr(send)) {
-        for (const k of send) if (_dm.has(k)) out[k] = _dm.get(k)
-      } else if (send instanceof RegExp || Object.prototype.toString.call(send) === '[object RegExp]') {
-        for (const [k, v] of _dm.entries()) if (send.test(k)) out[k] = v
-      } else if (isPlainObj(send)) {
-        for (const k in send) if (hasOwn(send, k)) out[k] = send[k]
-      }
+      if (send === 'all' || send === true) for (const [k, v] of _dm.entries()) { if (k[0] !== SP) out[k] = v }
+      else if (isArr(send)) for (const k of send) { if (_dm.has(k)) out[k] = _dm.get(k) }
+      else if (send instanceof RegExp || Object.prototype.toString.call(send) === '[object RegExp]') for (const [k, v] of _dm.entries()) { if (send.test(k)) out[k] = v }
+      else if (isPlainObj(send)) for (const k in send) { if (hasOwn(send, k)) out[k] = send[k] }
       return out
     }
+    const mkFetchRes = (ok, status, payload, aborted = false, timedOut = false, closed = false, error) =>
+      error ? { ok, status, payload, aborted, timedOut, closed, error } : { ok, status, payload, aborted, timedOut, closed }
     const dmFetch = (url, opts) => {
       opts = opts || {}
       const method = (opts.method || 'GET').toUpperCase(), isSse = !!opts.sse, openHidden = !!opts.openHidden
       const isGetOrDelete = method === 'GET' || method === 'DELETE', key = opts.key || '', dKey = key ? 'dmFetch:' + key : 'dmFetch'
       const actStats = opts.stat ? mkActStats(mkMod(null, M_STAT, typeof opts.stat === 'string' ? opts.stat : null), opts.host) : null
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v, opts.host)
+      const settleStat = (done) => { ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false); if (done) ss(M_COMPLETE, true) }
       if (key) abortFetchKey(key)
       let activeAbort = null, retryTm = 0, dead = false, gen = 0, retryDelay = +opts.retry || 0, lastEvId = '', closedByServer = false, closeReason = '', visOff = null
       const cleanup = () => { visOff?.(), visOff = null, opts.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
-      const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), activeAbort?.(), activeAbort = null, cleanup(), ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false) }
+      const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), activeAbort?.(), activeAbort = null, cleanup(), settleStat(0) }
       if (key) _fetchKeys.set(key, stop)
       if (opts.signal) {
-        if (opts.signal.aborted) { stop(); const r = Promise.resolve({ ok: false, status: 0, payload: undefined, aborted: true, timedOut: false, closed: false }); r.abort = stop; return r }
+        if (opts.signal.aborted) { stop(); const r = Promise.resolve(mkFetchRes(false, 0, undefined, true)); r.abort = stop; return r }
         opts.signal.addEventListener('abort', stop, { once: true })
       }
       const sseHooks = isSse || retryDelay > 0 || opts.vt ? { onRetry: (ms) => { if (isSse || opts.retry > 0) retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: !!opts.vt } : null
       const schedRetry = () => { if (!dead && retryDelay > 0) retryTm = setTimeout(() => { run().catch(noOp) }, retryDelay * (0.5 + Math.random())) }
       const run = async () => {
-        if (dead || (isSse && !openHidden && typeof doc !== 'undefined' && doc.hidden)) return { ok: false, status: 0, payload: undefined, aborted: false, timedOut: false, closed: false }
+        if (dead || (isSse && !openHidden && typeof doc !== 'undefined' && doc.hidden)) return mkFetchRes(false, 0, undefined)
         closedByServer = false, closeReason = ''
         const my = ++gen; clearTimeout(retryTm); activeAbort?.()
         const ac = typeof AbortController !== 'undefined' ? new AbortController() : null
@@ -1901,8 +1895,8 @@
           } else if (opts.body != null && !isGetOrDelete) body = opts.body
           const init = { method, headers: hs }; if (body != null) init.body = body; if (ac) init.signal = ac.signal
           const res = await win.fetch(finalUrl, init)
-          if (isSse) clearTimeout(toTm)
-          if (stale()) { clearTimeout(toTm); return { ok: false, status: res.status || 0, payload: undefined, aborted: true, timedOut, closed: false } }
+          if (isSse || stale()) clearTimeout(toTm)
+          if (stale()) return mkFetchRes(false, res.status || 0, undefined, true, timedOut)
           if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
@@ -1912,23 +1906,23 @@
             if (!stale()) applyPatchEls({ [SSE_ELS]: payload, mode: opts.mode || M_OUTER, selector: opts.selector || '', vt: !!opts.vt })
           } else payload = isJsonContentType(ct) ? await res.json() : await res.text()
           clearTimeout(toTm)
-          if (stale()) return { ok: false, status: res.status || 0, payload, aborted: true, timedOut, closed: closedByServer }
+          if (stale()) return mkFetchRes(false, res.status || 0, payload, true, timedOut, closedByServer)
           activeAbort = null
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, closedByServer ? (closeReason || null) : null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
           if (isSse && retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) schedRetry()
           else if (closedByServer || !isSse || retryDelay <= 0 || !isSseCt) cleanup()
-          return { ok: true, status: res.status || 200, payload, aborted: false, timedOut: false, closed: closedByServer }
+          return mkFetchRes(true, res.status || 200, payload, false, false, closedByServer)
         } catch (err) {
           clearTimeout(toTm)
           if (stale() || err?.name === 'AbortError') {
-            if (!stale()) activeAbort = null, ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true)
+            if (!stale()) activeAbort = null, settleStat(1)
             if (timedOut) cleanup()
-            return { ok: false, status: 0, payload: undefined, aborted: true, timedOut, closed: false }
+            return mkFetchRes(false, 0, undefined, true, timedOut)
           }
           activeAbort = null
           const st = err?.status
-          ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null)
-          if (retryDelay > 0 && isRetryableHttp(st)) { schedRetry(); return { ok: false, status: st || 0, payload: undefined, aborted: false, timedOut: false, closed: false, error: err } }
+          settleStat(1), ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null)
+          if (retryDelay > 0 && isRetryableHttp(st)) { schedRetry(); return mkFetchRes(false, st || 0, undefined, false, false, false, err) }
           cleanup()
           throw err
         }
