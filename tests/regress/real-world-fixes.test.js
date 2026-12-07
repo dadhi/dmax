@@ -75,3 +75,18 @@ test('conditional detail.preventDefault() works on keydown without ^prevent', as
   assert.strictEqual(evA.defaultPrevented, false)
   assert.deepStrictEqual(errors, [])
 })
+
+test('light-DOM WC wires template children before host props so initial @.<prop> CustomEvents are delivered', async () => {
+  const { window, document, errors } = await page(`
+    <div data-m-si='{"cfg":{"label":"ready"}}'></div>
+    <template data-m-wc="mx-light-ev" data-m-wc-props="cfg">
+      <span class="out" data-m-ex@.cfg="el.textContent = detail.detail.label"></span>
+    </template>
+    <mx-light-ev id="w" data-m-ex:.cfg@cfg></mx-light-ev>`)
+  await tick(20)
+  assert.strictEqual(document.querySelector('#w .out').textContent, 'ready')
+  window.dmSet('cfg', { label: 'updated' })
+  await tick(10)
+  assert.strictEqual(document.querySelector('#w .out').textContent, 'updated')
+  assert.deepStrictEqual(errors, [])
+})

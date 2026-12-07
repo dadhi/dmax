@@ -640,21 +640,21 @@
     const noMorph = (el) => el && el.hasAttribute && (el.hasAttribute(DM_NO) || el.hasAttribute(DM_NO_MORPH))
     const noChildren = (el) => el?.hasAttribute?.(DM_NO_CHILDREN)
     const warn = (...a) => console.warn('[dmax]', ...a), logErr = (...a) => console.error('[dmax]', ...a)
+    const wireElAttrs = (el, onlySi) => {
+      const itAttrs = IT_ATTRS.get(el)
+      if (itAttrs && itAttrs.length) {
+        for (let i = 0; i < itAttrs.length; ++i) if (!onlySi || itAttrs[i][0].startsWith('data-m-si')) globalThis.wireNode(el, itAttrs[i][0], itAttrs[i][1])
+      } else if (el.attributes) {
+        const attrs = el.attributes
+        for (let i = 0; i < attrs.length; ++i) if (!onlySi || attrs[i].name.startsWith('data-m-si')) globalThis.wireNode(el, attrs[i].name, attrs[i].value)
+      }
+    }
     const wireItClone = (node) => {
       const stack = [node]
       while (stack.length) {
         const el = stack.pop()
         if (!el || noScan(el)) continue
-        const itAttrs = IT_ATTRS.get(el)
-        if (itAttrs && itAttrs.length) {
-          for (let i = 0; i < itAttrs.length; ++i) globalThis.wireNode(el, itAttrs[i][0], itAttrs[i][1])
-        } else if (el.attributes) {
-          const attrs = el.attributes
-          for (let i = 0; i < attrs.length; ++i) {
-            const attr = attrs[i]
-            globalThis.wireNode(el, attr.name, attr.value)
-          }
-        }
+        wireElAttrs(el)
         const children = el.children
         for (let i = children.length - 1; i >= 0; --i) stack.push(children[i])
       }
@@ -1472,7 +1472,10 @@
             else if (this.hasAttribute(attr)) { const v = coerceProp(this.getAttribute(attr), type); this._wc[p] = this['$' + p] = v; if (p === 'value' && syncForm) syncForm(this, v) }
           }
           if (!hadShadow && !mounted && tpl.content) { const frag = tpl.content.cloneNode(true); if (!shadowMode) projectSlots(this, frag); target.appendChild(frag) }
-          WC_MOUNTED.add(this), wireItClone(target), shadowMode && wireItClone(this)
+          WC_MOUNTED.add(this)
+          if (!noScan(this)) wireElAttrs(this, 1)
+          if (shadowMode) wireItClone(target), wireItClone(this)
+          else if (!noScan(this)) { for (let i = 0; i < this.children.length; ++i) wireItClone(this.children[i]); wireElAttrs(this) }
           for (const [p, v] of preSet) this[p] = v
           if (typeof opts?.setup === 'function') {
             const off = opts.setup(this, {
