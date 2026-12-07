@@ -392,6 +392,10 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert(viridisBtn, 'appPresets renders preset buttons')
   viridisBtn.click()
   await waitFor(() => window.dm.viz4.style.heatLow === '#fde725' && window.dm.viz4.style.heatHigh === '#440154')
+  const cPills = [...proShadow.querySelectorAll('.contrast-bar .c-pill')]
+  assert.strictEqual(cPills.length, 2, 'contrast bar renders two color-coded pills (Text + Accent)')
+  assert(cPills[0].getAttribute('data-level') === 'good' && cPills[1].getAttribute('data-level') === 'good', 'default light theme pills are green (good)')
+  assert.strictEqual(window.dmStyle.contrastLevel({ toneBg: 'oklch(80% .01 250)', toneInk: 'oklch(70% .01 250)' }, 'text'), 'bad', 'low-contrast text reports bad')
 
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
