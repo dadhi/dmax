@@ -7,117 +7,71 @@
   <style>
     :root {
       --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem;
-      --radius-1: .5rem; --radius-2: .875rem; --radius-3: 1.25rem;
-      --line-1: 1px; --line-2: 2px;
-      --size-wrap: 72rem;
-      --tone-bg: oklch(97.6% .009 257); --tone-ink: oklch(20.5% .02 257);
-      --tone-accent: oklch(54% .175 257); --tone-good: oklch(55% .145 152); --tone-bad: oklch(56% .175 25);
+      --radius-1: .5rem; --radius-2: .875rem; --radius-3: 1.25rem; --r: .875rem; --line-1: 1px; --line-2: 2px; --size-wrap: 72rem;
       --bg: oklch(97.4% .009 257); --surface-1: oklch(99.2% .005 257); --surface-2: oklch(95.2% .01 257); --surface-3: oklch(92.6% .011 257);
-      --panel: var(--surface-1); --ink: oklch(20.5% .02 257); --ink-dim: oklch(43% .015 257); --ink-muted: oklch(54% .012 257);
-      --muted: var(--ink-dim); --line: oklch(89% .011 257); --line-strong: oklch(84% .012 257);
-      --accent: var(--tone-accent); --accent-hover: oklch(49% .175 257); --accent-soft: oklch(94.5% .05 257); --accent-line: oklch(83% .07 257); --accent-on: oklch(98.5% .006 257); --accent-soft-on: oklch(34% .08 257);
-      --secondary: oklch(54% .14 293); --secondary-soft: oklch(94.5% .04 293); --secondary-on: oklch(98.5% .006 293);
-      --tertiary: oklch(56% .12 219); --tertiary-soft: oklch(94.5% .035 219); --tertiary-on: oklch(98.5% .006 219);
-      --good: var(--tone-good); --good-soft: oklch(94.5% .04 152); --good-on: oklch(98.5% .006 152); --good-soft-on: oklch(32% .06 152);
-      --warn: oklch(64% .155 76); --warn-soft: oklch(94.5% .045 76); --warn-on: oklch(18% .015 76); --warn-soft-on: oklch(34% .06 76);
-      --bad: var(--tone-bad); --bad-soft: oklch(94.5% .045 25); --bad-on: oklch(98.5% .006 25); --bad-soft-on: oklch(34% .07 25);
-      --shadow-in: inset 0 1px 2px oklch(20% .02 257 / .10);
-      --shadow-1: 0 1px 2px oklch(20% .02 257 / .06), 0 1px 1px oklch(20% .02 257 / .04);
-      --shadow-2: 0 8px 24px -6px oklch(20% .02 257 / .11), 0 2px 6px -2px oklch(20% .02 257 / .06);
-      --shadow-3: 0 20px 48px -12px oklch(20% .02 257 / .16), 0 4px 12px -4px oklch(20% .02 257 / .08);
-      --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-      --tracking-display: -0.025em;
-      --text-xs: .75rem; --text-sm: .875rem; --text-base: .96875rem; --text-lg: 1.125rem; --text-xl: 1.375rem; --text-2xl: 1.875rem; --text-3xl: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+      --ink: oklch(20.5% .02 257); --ink-dim: oklch(43% .015 257); --line: oklch(89% .011 257); --line-strong: oklch(84% .012 257);
+      --accent: oklch(54% .175 257); --accent-hover: oklch(49% .175 257); --accent-soft: oklch(94.5% .05 257); --accent-line: oklch(83% .07 257); --accent-on: oklch(98.5% .006 257); --accent-soft-on: oklch(34% .08 257);
+      --secondary: oklch(54% .14 293); --secondary-on: oklch(98.5% .006 293);
+      --good-soft: oklch(94.5% .04 152); --good-soft-on: oklch(32% .06 152); --warn-soft: oklch(94.5% .045 76); --warn-soft-on: oklch(34% .06 76); --bad-soft: oklch(94.5% .045 25); --bad-soft-on: oklch(34% .07 25);
+      --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; --font-sans: var(--font-display);
+      --font-serif: 'Iowan Old Style', 'Charter', Georgia, serif; --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+      --tracking-display: -0.025em; --text-xs: .75rem; --text-sm: .875rem; --text-base: .96875rem; --text-lg: 1.125rem; --text-xl: 1.375rem; --text-2xl: 1.875rem; --text-3xl: clamp(2rem, 1.4rem + 2vw, 2.75rem);
       --dur-fast: 120ms; --dur-base: 180ms; --ease-standard: cubic-bezier(0.2, 0, 0, 1);
     }
 
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
-    body { font-family: var(--font-sans); font-size: var(--text-base); font-weight: 400; line-height: 1.55; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+    body { font: 400 var(--text-base)/1.55 var(--font-sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
 
     #style-starter {
-      font-family: var(--font-sans);
-      min-block-size: 100dvb;
+      min-block-size: 100dvb; color: var(--ink);
       background:
         radial-gradient(64rem 28rem at 18% -6%, color-mix(in oklab, var(--accent) 8%, transparent), transparent 70%),
-        radial-gradient(48rem 24rem at 86% -4%, color-mix(in oklab, var(--secondary) 7%, transparent), transparent 72%),
-        var(--bg);
-      color: var(--ink);
+        radial-gradient(48rem 24rem at 86% -4%, color-mix(in oklab, var(--secondary) 7%, transparent), transparent 72%), var(--bg);
       transition: background-color var(--dur-base) var(--ease-standard), color var(--dur-base) var(--ease-standard);
     }
 
-    .wrap {
-      inline-size: min(calc(100% - var(--space-5) * 2), var(--size-wrap));
-      margin-inline: auto;
-    }
+    .wrap { inline-size: min(calc(100% - var(--space-5) * 2), var(--size-wrap)); margin-inline: auto; }
+    .stack-2 { display: grid; gap: var(--space-2); }
+    .stack-3 { display: grid; gap: var(--space-3); }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .spread { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+    .xs { font-size: var(--text-xs); }
 
-    /* Top studio bar */
-    .topbar {
-      position: sticky; top: 0; z-index: 20;
-      border-block-end: var(--line-1) solid var(--line);
-      background: color-mix(in oklab, var(--bg) 82%, transparent);
-      backdrop-filter: blur(14px);
-    }
-    .topbar-inner {
-      display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-      padding-block: var(--space-3);
-      padding-inline-end: 3.5rem;
-    }
+    .topbar { position: sticky; top: 0; z-index: 20; border-block-end: var(--line-1) solid var(--line); background: color-mix(in oklab, var(--bg) 82%, transparent); backdrop-filter: blur(14px); }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); padding-inline-end: 3.5rem; }
     .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
     .nav-links a { color: var(--ink-dim); text-decoration: none; transition: color var(--dur-fast); }
     .nav-links a:hover { color: var(--ink); }
     .brand-mark { display: inline-flex; align-items: center; gap: .5rem; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
     .brand-dot { inline-size: .65rem; block-size: .65rem; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-    .topbar-actions { display: flex; align-items: center; gap: var(--space-2); }
 
-    /* Typography */
     h1, h2, h3, h4, p { margin: 0; }
-    h1 { font-family: var(--font-display); font-size: var(--text-3xl); font-weight: 680; line-height: 1.08; letter-spacing: var(--tracking-display); }
-    h2 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 640; line-height: 1.2; letter-spacing: -.02em; }
-    h3 { font-family: var(--font-display); font-size: var(--text-base); font-weight: 620; line-height: 1.3; letter-spacing: -.01em; }
-    .eyebrow { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; line-height: 1; text-transform: uppercase; letter-spacing: .09em; color: var(--accent); }
-    .lead { font-family: var(--font-sans); color: var(--ink-dim); max-inline-size: 58ch; font-size: var(--text-lg); line-height: 1.55; }
+    h1 { font: 680 var(--text-3xl)/1.08 var(--font-display); letter-spacing: var(--tracking-display); }
+    h2 { font: 640 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; }
+    h3 { font: 620 var(--text-base)/1.3 var(--font-display); letter-spacing: -.01em; }
+    .eyebrow { font: 600 var(--text-xs)/1 var(--font-mono); text-transform: uppercase; letter-spacing: .09em; color: var(--accent); }
+    .lead { color: var(--ink-dim); max-inline-size: 60ch; font-size: var(--text-lg); }
     .dim { color: var(--ink-dim); font-size: var(--text-sm); }
-    code { font-family: var(--font-mono); font-size: .86em; font-weight: 500; line-height: 1.3; }
+    code { font: 500 .86em/1.3 var(--font-mono); }
 
-    /* Hero */
     .hero-head { padding-block: var(--space-6) var(--space-5); display: grid; gap: var(--space-3); }
-    .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
-    .pill {
-      display: inline-flex; align-items: center; gap: .38rem;
-      padding: .24rem .62rem; border-radius: 999px;
-      font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 500; line-height: 1.2;
-      background: var(--surface-2); color: var(--ink-dim); border: var(--line-1) solid var(--line);
-    }
+    .pill { display: inline-flex; align-items: center; gap: .38rem; padding: .24rem .62rem; border-radius: 999px; font: 500 var(--text-xs)/1.2 var(--font-sans); background: var(--surface-2); color: var(--ink-dim); border: var(--line-1) solid var(--line); }
     .pill.accent { background: var(--accent-soft); color: var(--accent-soft-on); border-color: var(--accent-line); }
     .pill.good { background: var(--good-soft); color: var(--good-soft-on); border-color: transparent; }
     .pill.warn { background: var(--warn-soft); color: var(--warn-soft-on); border-color: transparent; }
     .pill.bad { background: var(--bad-soft); color: var(--bad-soft-on); border-color: transparent; }
 
-    /* Sections & panels */
     main { display: grid; gap: var(--space-5); padding-block-end: var(--space-6); }
-    .panel {
-      background: var(--surface-1);
-      border: var(--line-1) solid var(--line);
-      border-radius: var(--radius-3);
-      padding: var(--space-5);
-      box-shadow: var(--shadow-1);
-      min-inline-size: 0;
-    }
+    .panel { background: var(--surface-1); border: var(--line-1) solid var(--line); border-radius: var(--radius-3); padding: var(--space-5); box-shadow: var(--shadow-1); min-inline-size: 0; }
     .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-4); }
 
-    /* Buttons */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
-      padding: calc(var(--space-2) + .05rem) var(--space-3);
-      border-radius: var(--radius-1);
-      border: var(--line-1) solid var(--line-strong);
-      background: var(--surface-1); color: var(--ink);
-      font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 500; line-height: 1.2;
-      cursor: pointer;
-      transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast);
+      padding: calc(var(--space-2) + .05rem) var(--space-3); border-radius: var(--radius-1);
+      border: var(--line-1) solid var(--line-strong); background: var(--surface-1); color: var(--ink);
+      font: 500 var(--text-sm)/1.2 var(--font-sans); cursor: pointer;
+      transition: background var(--dur-fast), border-color var(--dur-fast), transform var(--dur-fast);
     }
     .btn:hover { border-color: var(--accent); background: var(--surface-2); }
     .btn:active { transform: translateY(1px); }
@@ -127,187 +81,90 @@
     .btn.soft { background: var(--accent-soft); color: var(--accent-soft-on); border-color: var(--accent-line); }
     .btn.ghost { background: transparent; border-color: transparent; color: var(--ink-dim); }
     .btn.ghost:hover { background: var(--surface-2); color: var(--ink); }
+    .btn.sm { padding: .3rem .6rem; font-size: var(--text-xs); }
     .btn:focus-visible, input:focus-visible, select:focus-visible { outline: var(--line-2) solid var(--accent); outline-offset: 2px; }
 
-    /* Workbench grid */
     .workbench { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-    @media (max-width: 56rem) { .workbench { grid-template-columns: 1fr; } }
-
-    /* Image-to-Theme dropzone */
-    .dropzone {
-      position: relative;
-      display: grid; gap: var(--space-3);
-      padding: var(--space-4);
-      border-radius: var(--radius-2);
-      border: var(--line-1) dashed var(--line-strong);
-      background: var(--surface-2);
-      box-shadow: var(--shadow-in);
-      transition: border-color var(--dur-fast), background var(--dur-fast);
-    }
+    .controls-stack { display: grid; gap: var(--space-4); }
+    .dropzone { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-2); border: var(--line-1) dashed var(--line-strong); background: var(--surface-2); box-shadow: var(--shadow-in); transition: border-color var(--dur-fast), background var(--dur-fast); }
     .dropzone.is-over { border-color: var(--accent); background: var(--accent-soft); }
-    .preview-stage {
-      display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: var(--space-4); align-items: center;
-    }
-    @media (max-width: 34rem) { .preview-stage { grid-template-columns: 1fr; } }
-    .preview-frame {
-      aspect-ratio: 16 / 11; inline-size: 100%; border-radius: var(--radius-1); overflow: hidden;
-      background: var(--surface-3); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-1);
-    }
+    .preview-stage { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: var(--space-4); align-items: center; }
+    .preview-frame { aspect-ratio: 16 / 11; inline-size: 100%; border-radius: var(--radius-1); overflow: hidden; background: var(--surface-3); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-1); }
     .preview-frame img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
-    .upload-label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; }
+    .upload-label { cursor: pointer; }
     .upload-label input { display: none; }
 
-    /* Extracted swatches (clickable colorIdx anchors) */
-    .extracted-bar { display: grid; gap: var(--space-2); }
     .swatch-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: var(--space-2); }
-    .swatch-chip {
-      display: grid; gap: .25rem; padding: .35rem;
-      border-radius: var(--radius-1); border: var(--line-1) solid var(--line);
-      background: var(--surface-1); color: var(--ink); cursor: pointer; text-align: left;
-      transition: border-color var(--dur-fast), transform var(--dur-fast), box-shadow var(--dur-fast);
-    }
-    .swatch-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
-    .swatch-chip[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .swatch-chip, .sample-btn { display: grid; gap: .28rem; padding: .35rem; border-radius: var(--radius-1); border: var(--line-1) solid var(--line); background: var(--surface-1); color: var(--ink); cursor: pointer; text-align: left; transition: border-color var(--dur-fast), transform var(--dur-fast); }
+    .swatch-chip:hover, .sample-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
     .swatch-dot { block-size: 1.85rem; border-radius: calc(var(--radius-1) * .6); border: 1px solid oklch(50% 0 0 / .14); }
     .swatch-chip code { font-size: 10.5px; color: var(--ink-dim); }
-
-    /* Sample product cards */
     .sample-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
-    @media (max-width: 34rem) { .sample-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .sample-btn {
-      display: grid; gap: .3rem; padding: .35rem;
-      border-radius: var(--radius-1); border: var(--line-1) solid var(--line);
-      background: var(--surface-1); color: var(--ink); cursor: pointer; text-align: left;
-      transition: border-color var(--dur-fast), transform var(--dur-fast);
-    }
-    .sample-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
-    .sample-btn[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
     .sample-btn img { display: block; inline-size: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: calc(var(--radius-1) * .55); }
     .sample-btn span { font-size: 11.5px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* Right workbench controls */
-    .controls-stack { display: grid; gap: var(--space-4); }
     .seg-group { display: inline-grid; grid-auto-flow: column; gap: 3px; padding: 3px; border-radius: var(--radius-1); background: var(--surface-2); border: var(--line-1) solid var(--line); }
-    .seg-btn {
-      padding: .35rem .7rem; border: 0; border-radius: calc(var(--radius-1) * .72);
-      background: transparent; color: var(--ink-dim); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 500; line-height: 1.2; cursor: pointer;
-    }
+    .seg-btn { padding: .35rem .7rem; border: 0; border-radius: calc(var(--radius-1) * .72); background: transparent; color: var(--ink-dim); font: 500 var(--text-xs)/1.2 var(--font-sans); cursor: pointer; }
     .seg-btn[aria-pressed='true'] { background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-1); }
-    .control-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-    @media (max-width: 30rem) { .control-grid { grid-template-columns: 1fr; } }
+    .control-grid, .contrast-grid, .ref-grid, .guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
     .field { display: grid; gap: .3rem; font-size: var(--text-xs); font-weight: 500; color: var(--ink-dim); }
-    .field select, .field input[type='text'] {
-      padding: .46rem .6rem; border-radius: var(--radius-1);
-      border: var(--line-1) solid var(--line-strong);
-      background: var(--surface-1); color: var(--ink); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 400; line-height: 1.3;
-    }
+    .field select, .field input[type='text'] { padding: .46rem .6rem; border-radius: var(--radius-1); border: var(--line-1) solid var(--line-strong); background: var(--surface-1); color: var(--ink); font: 400 var(--text-sm)/1.3 var(--font-sans); }
     .field-val { display: flex; justify-content: space-between; align-items: baseline; }
     .field-val code { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .seed-row { display: grid; grid-template-columns: 2.4rem 1fr; gap: .4rem; align-items: center; }
+    .seed-swatch { inline-size: 2.4rem; block-size: 2.1rem; padding: 0; border: var(--line-1) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-1); cursor: pointer; }
     input[type='range'] { inline-size: 100%; accent-color: var(--accent); cursor: pointer; }
 
-    /* Contrast scorecard */
-    .contrast-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-    .contrast-card {
-      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
-      padding: var(--space-2) var(--space-3); border-radius: var(--radius-1);
-      border: var(--line-1) solid var(--line); background: var(--surface-2);
-      font-size: var(--text-xs);
-    }
-    .contrast-sample { display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: .4rem; font-family: var(--font-sans); font-size: 12px; font-weight: 700; line-height: 1; flex-shrink: 0; border: 1px solid oklch(50% 0 0 / .14); }
+    .contrast-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-1); border: var(--line-1) solid var(--line); background: var(--surface-2); font-size: var(--text-xs); }
+    .contrast-sample { display: inline-grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: .4rem; font: 700 12px/1 var(--font-sans); flex-shrink: 0; border: 1px solid oklch(50% 0 0 / .14); }
     .contrast-meta { min-inline-size: 0; flex: 1; }
     .contrast-meta strong { display: block; font-size: 11.5px; color: var(--ink); }
-    .contrast-meta span { font-family: var(--font-mono); font-size: 11px; font-weight: 500; line-height: 1.2; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+    .contrast-meta span { font: 500 11px/1.2 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 
-    /* Realistic Product UI Specimen */
     .specimen-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--space-4); }
-    @media (max-width: 52rem) { .specimen-grid { grid-template-columns: 1fr; } }
-    .kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
-    @media (max-width: 34rem) { .kpi-row { grid-template-columns: 1fr; } }
-    .kpi-card {
-      padding: var(--space-3) var(--space-4); border-radius: var(--radius-2);
-      background: var(--surface-2); border: var(--line-1) solid var(--line);
-      display: grid; gap: var(--space-1);
-    }
+    .kpi-row, .tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+    .kpi-row { margin-bottom: var(--space-4); }
+    .kpi-card, .guide-card { padding: var(--space-3) var(--space-4); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); display: grid; gap: var(--space-1); align-content: start; }
     .kpi-card small { color: var(--ink-dim); font-size: var(--text-xs); }
-    .kpi-card strong { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-    .ui-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
-    .mini-chart {
-      display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; gap: var(--space-2);
-      block-size: 9.5rem; padding: var(--space-3); border-radius: var(--radius-2);
-      background: var(--surface-2); border: var(--line-1) solid var(--line);
-    }
+    .kpi-card strong { font: 700 var(--text-xl)/1.15 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .mini-chart { display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; gap: var(--space-2); block-size: 9.5rem; padding: var(--space-3); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); }
     .bar-col { display: grid; gap: .35rem; justify-items: center; block-size: 100%; align-content: end; }
     .bar-fill { inline-size: 100%; border-radius: calc(var(--radius-1) * .65) calc(var(--radius-1) * .65) 3px 3px; min-block-size: 18%; transition: background var(--dur-base); }
-    .bar-col small { font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; line-height: 1; color: var(--ink-dim); }
-    .notice {
-      padding: var(--space-3) var(--space-4); border-radius: var(--radius-2);
-      background: var(--accent-soft); color: var(--accent-soft-on); border: var(--line-1) solid var(--accent-line);
-      font-size: var(--text-sm); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-    }
+    .bar-col small { font: 500 10.5px/1 var(--font-mono); color: var(--ink-dim); }
+    .notice { padding: var(--space-3) var(--space-4); border-radius: var(--radius-2); background: var(--accent-soft); color: var(--accent-soft-on); border: var(--line-1) solid var(--accent-line); font-size: var(--text-sm); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 
-    /* Tonal ramps (Stellar-inspired interactive token grid) */
-    .ramp-block { display: grid; gap: var(--space-3); }
     .ramp-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
-    @media (max-width: 44rem) { .ramp-row { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-    .ramp-cell {
-      display: grid; align-content: end; justify-items: start;
-      block-size: 3.1rem; padding: .3rem .35rem;
-      border-radius: calc(var(--radius-1) * .75); border: 1px solid oklch(50% 0 0 / .12);
-      cursor: pointer; font-family: var(--font-mono); font-size: 10px; font-weight: 500; line-height: 1;
-      transition: transform var(--dur-fast);
-    }
+    .ramp-cell { display: grid; align-content: end; justify-items: start; block-size: 3.1rem; padding: .3rem .35rem; border-radius: calc(var(--radius-1) * .75); border: 1px solid oklch(50% 0 0 / .12); cursor: pointer; font: 500 10px/1 var(--font-mono); transition: transform var(--dur-fast); }
     .ramp-cell:hover { transform: translateY(-2px); }
-
     .sem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
-    .sem-card {
-      padding: var(--space-3); border-radius: var(--radius-2);
-      border: 1px solid oklch(50% 0 0 / .12);
-      display: grid; gap: .35rem; cursor: pointer;
-    }
-    .sem-card span { font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; line-height: 1.2; }
+    .sem-card { padding: var(--space-3); border-radius: var(--radius-2); border: 1px solid oklch(50% 0 0 / .12); display: grid; gap: .35rem; cursor: pointer; text-align: left; }
+    .sem-card span { font: 600 var(--text-sm)/1.2 var(--font-sans); }
     .sem-card code { font-size: 11px; opacity: .88; }
 
-    /* Type, Space, Radius & Elevation visual reference */
-    .ref-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-    @media (max-width: 52rem) { .ref-grid { grid-template-columns: 1fr; } }
-    .type-rows { display: grid; gap: var(--space-3); }
     .type-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-block-end: var(--space-2); border-block-end: var(--line-1) solid var(--line); }
     .type-row:last-child { border-block-end: 0; padding-block-end: 0; }
-    .space-rows { display: grid; gap: var(--space-2); }
     .space-row { display: grid; grid-template-columns: 5.5rem 1fr auto; align-items: center; gap: var(--space-3); font-size: var(--text-xs); }
     .space-bar { block-size: .7rem; border-radius: 999px; background: var(--accent); opacity: .85; }
     .elev-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
-    @media (max-width: 44rem) { .elev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .elev-card {
-      padding: var(--space-4); border-radius: var(--radius-2);
-      background: var(--surface-1); border: var(--line-1) solid var(--line);
-      display: grid; gap: .25rem;
-    }
+    .elev-card { padding: var(--space-4); border-radius: var(--radius-2); background: var(--surface-1); border: var(--line-1) solid var(--line); display: grid; gap: .25rem; }
 
-    /* Export panel */
-    pre.export-code {
-      margin: 0; padding: var(--space-4); border-radius: var(--radius-2);
-      background: var(--surface-2); border: var(--line-1) solid var(--line);
-      box-shadow: var(--shadow-in);
-      max-block-size: 18rem; overflow: auto;
-      font-family: var(--font-mono); font-size: 12px; font-weight: 400; line-height: 1.55; color: var(--ink);
-    }
+    .recipe-grid { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+    .recipe-card { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); min-inline-size: 0; }
+    .code-block, pre.export-code { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-1); background: var(--surface-1); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-in); overflow: auto; font: 400 12px/1.55 var(--font-mono); color: var(--ink); }
+    pre.export-code { background: var(--surface-2); border-radius: var(--radius-2); max-block-size: 18rem; }
 
-    .toast {
-      position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
-      padding: .5rem .9rem; border-radius: 999px;
-      background: var(--ink); color: var(--bg);
-      font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; line-height: 1.2;
-      box-shadow: var(--shadow-3); z-index: 950;
-      opacity: 0; pointer-events: none; transition: opacity 160ms ease;
-    }
+    .toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 999px; background: var(--ink); color: var(--bg); font: 500 var(--text-xs)/1.2 var(--font-mono); box-shadow: var(--shadow-3); z-index: 950; opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
     .toast.show { opacity: 1; }
-
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
+
+    @media (max-width: 56rem) { .workbench, .specimen-grid, .ref-grid, .guide-grid, .tier-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 44rem) { .ramp-row { grid-template-columns: repeat(6, minmax(0, 1fr)); } .elev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 34rem) { .preview-stage, .kpi-row, .control-grid, .contrast-grid { grid-template-columns: 1fr; } .sample-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   </style>
 </head>
 <body>
-  <div id="style-starter" data-m-si='{"stylePanel":{"open":false},"oklchHelp":"OKLCH: L = perceptual lightness (0%–100%), C = chroma (color strength), H = hue angle (0–360 deg).","toast":"","activeSample":"ceramic","activeSwatch":0,"swatches":[],"style":{"mode":"light","harmony":"auto","vividness":1,"tint":0.009,"density":"comfortable","radiusPreset":"soft","fontPair":"studio","secondaryHue":null,"tertiaryHue":null,"space1":0.25,"space2":0.5,"space3":0.75,"space4":1,"space5":1.5,"space6":2,"radius1":0.5,"radius2":0.875,"radius3":1.25,"line1":1,"line2":2,"sizeCell":4.5,"sizeWrap":72,"toneBg":"oklch(97.6% 0.009 257)","toneInk":"oklch(20.5% 0.02 257)","toneAccent":"oklch(54% 0.175 257)","toneGood":"oklch(55% 0.145 152)","toneBad":"oklch(56% 0.175 25)"}}'>
+  <div id="style-starter" data-m-si='{"stylePanel":{"open":false},"oklchHelp":"OKLCH: L = perceptual lightness (0%–100%), C = chroma (color strength), H = hue angle (0–360 deg)."}'>
     <dm-style-panel></dm-style-panel>
 
     <nav class="topbar" aria-label="Primary navigation">
@@ -315,11 +172,12 @@
         <div class="nav-links">
           <span class="brand-mark"><span class="brand-dot" aria-hidden="true"></span> dmax Style Studio</span>
           <a href="../index.html">← Notebook</a>
+          <a href="#design-guide">Design Guide</a>
           <a href="./m-ex-cel.html">m-ex-cel</a>
           <a href="./wc-standalone.html">wc-standalone</a>
           <a href="./wc-synergy.html">wc-synergy</a>
         </div>
-        <div class="topbar-actions">
+        <div class="row-wrap">
           <button type="button" class="btn ghost" id="quick-mode-btn"
             data-m-ex:.@style="(val && val.mode === 'dark') ? '☀ Switch to Light' : '☾ Switch to Dark'"
             data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: (dm.style && dm.style.mode === 'dark') ? 'light' : 'dark' })"></button>
@@ -334,7 +192,7 @@
       <span class="eyebrow">80/20 Design Token Engine · Zero Dependencies</span>
       <h1>Derive a calibrated OKLCH design system from any image.</h1>
       <p class="lead">Drop a product photo or choose a studio scene below. <code>dm-style.js</code> clusters dominant colors in OKLab, derives harmonized 12-step ramps and subtly brand-tinted neutrals, calibrates APCA foreground ink automatically, and exports clean <code>:root</code> CSS custom properties.</p>
-      <div class="hero-meta">
+      <div class="row-wrap">
         <span class="pill accent" data-m-ex:.@style="dmStyle.contrastBadge(val)"></span>
         <span class="pill" data-m-ex:.@style="'Polarity: ' + ((val && val.mode) || 'light') + ' · Harmony: ' + ((val && val.harmony) || 'auto')"></span>
         <span class="pill" data-m-ex:.@style="'Type: ' + ((dmStyle.FONT_PAIRS[(val && val.fontPair) || 'studio'] || dmStyle.FONT_PAIRS.studio).label)"></span>
@@ -353,54 +211,42 @@
         </div>
 
         <div class="workbench">
-          <!-- Left: Image dropzone + swatches + sample cards -->
           <div class="controls-stack">
             <div class="dropzone" id="image-dropzone">
               <div class="preview-stage">
-                <div class="preview-frame">
-                  <img id="source-preview" alt="Source product image for theme extraction">
-                </div>
-                <div style="display:grid;gap:var(--space-2)">
+                <div class="preview-frame"><img id="source-preview" alt="Source product image for theme extraction"></div>
+                <div class="stack-2">
                   <strong id="source-title">Nordic Ceramic</strong>
                   <p class="dim" id="source-caption">Drop a PNG, JPG, WebP or SVG here, or paste from clipboard.</p>
-                  <div style="display:flex;flex-wrap:wrap;gap:var(--space-2)">
-                    <label class="btn primary upload-label">
-                      <span>Upload image…</span>
-                      <input id="image-file-input" type="file" accept="image/*" aria-label="Upload product image">
-                    </label>
+                  <div class="row-wrap">
+                    <label class="btn primary upload-label"><span>Upload image…</span><input id="image-file-input" type="file" accept="image/*" aria-label="Upload product image"></label>
                     <button type="button" class="btn" id="re-apply-suggested-btn">Match image polarity</button>
                   </div>
                 </div>
               </div>
-
-              <div class="extracted-bar">
-                <span class="dim" style="font-size:var(--text-xs)">Extracted OKLCH candidates — click any swatch to anchor the primary brand hue:</span>
+              <div class="stack-2">
+                <span class="dim xs">Extracted OKLCH candidates — click any swatch to anchor the primary brand hue:</span>
                 <div class="swatch-strip" id="extracted-swatches" role="group" aria-label="Extracted palette swatches"></div>
               </div>
             </div>
 
-            <div style="display:grid;gap:var(--space-2)">
-              <span class="dim" style="font-size:var(--text-xs)">1-click studio product scenes (zero network requests):</span>
+            <div class="stack-2">
+              <span class="dim xs">1-click studio product scenes (zero network requests):</span>
               <div class="sample-grid" id="sample-gallery"></div>
             </div>
           </div>
 
-          <!-- Right: High-leverage design-system knobs + APCA scorecard -->
           <div class="controls-stack">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-3)">
-              <div>
-                <span class="dim" style="display:block;font-size:var(--text-xs);margin-bottom:.3rem">Polarity</span>
+            <div class="spread">
+              <div class="stack-2">
+                <span class="dim xs">Polarity</span>
                 <div class="seg-group" role="group" aria-label="Theme polarity">
-                  <button type="button" class="seg-btn" id="mode-light"
-                    data-m-ex:.aria-pressed@style="((val && val.mode) || 'light') === 'light' ? 'true' : 'false'"
-                    data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'light' })">☀ Light</button>
-                  <button type="button" class="seg-btn" id="mode-dark"
-                    data-m-ex:.aria-pressed@style="(val && val.mode) === 'dark' ? 'true' : 'false'"
-                    data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'dark' })">☾ Dark</button>
+                  <button type="button" class="seg-btn" id="mode-light" data-m-ex:.aria-pressed@style="((val && val.mode) || 'light') === 'light' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'light' })">☀ Light</button>
+                  <button type="button" class="seg-btn" id="mode-dark" data-m-ex:.aria-pressed@style="(val && val.mode) === 'dark' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'dark' })">☾ Dark</button>
                 </div>
               </div>
-              <div>
-                <span class="dim" style="display:block;font-size:var(--text-xs);margin-bottom:.3rem">Density</span>
+              <div class="stack-2">
+                <span class="dim xs">Density</span>
                 <div class="seg-group" role="group" aria-label="Spacing density">
                   <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style="(val && val.density) === 'compact' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'compact' })">Compact</button>
                   <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style="((val && val.density) || 'comfortable') === 'comfortable' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'comfortable' })">Balanced</button>
@@ -410,8 +256,7 @@
             </div>
 
             <div class="control-grid">
-              <label class="field">
-                <span>Color Harmony</span>
+              <label class="field"><span>Color Harmony</span>
                 <select id="harmony-select" data-m-ex:.value@style="(val && val.harmony) || 'auto'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { harmony: val })">
                   <option value="auto">Auto (Image-guided)</option>
                   <option value="analogous">Analogous (±32°)</option>
@@ -422,8 +267,7 @@
                 </select>
               </label>
 
-              <label class="field">
-                <span>Typography Pairing</span>
+              <label class="field"><span>Typography Pairing</span>
                 <select id="font-select" data-m-ex:.value@style="(val && val.fontPair) || 'studio'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { fontPair: val })">
                   <option value="studio">Studio Sans</option>
                   <option value="editorial">Editorial Serif</option>
@@ -434,20 +278,15 @@
 
               <label class="field">
                 <span class="field-val"><span>Vividness (Chroma)</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
-                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05"
-                  data-m-ex:.value@style="String((val && val.vividness) || 1)"
-                  data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { vividness: +val })">
+                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style="String((val && val.vividness) || 1)" data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { vividness: +val })">
               </label>
 
               <label class="field">
                 <span class="field-val"><span>Neutral Hue Tint</span><code data-m-ex:.@style="Number((val && val.tint != null) ? val.tint : 0.009).toFixed(3)"></code></span>
-                <input id="tint-range" type="range" min="0" max="0.022" step="0.001"
-                  data-m-ex:.value@style="String((val && val.tint != null) ? val.tint : 0.009)"
-                  data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { tint: +val })">
+                <input id="tint-range" type="range" min="0" max="0.022" step="0.001" data-m-ex:.value@style="String((val && val.tint != null) ? val.tint : 0.009)" data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { tint: +val })">
               </label>
 
-              <label class="field">
-                <span>Corner Geometry</span>
+              <label class="field"><span>Corner Geometry</span>
                 <select id="radius-select" data-m-ex:.value@style="(val && val.radiusPreset) || 'soft'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { radiusPreset: val })">
                   <option value="sharp">Sharp (0rem)</option>
                   <option value="refined">Refined (0.375–0.9rem)</option>
@@ -456,22 +295,18 @@
                 </select>
               </label>
 
-              <label class="field">
-                <span>Primary Accent Seed</span>
-                <div style="display:grid;grid-template-columns:2.4rem 1fr;gap:.4rem;align-items:center">
-                  <input id="seed-color-picker" type="color" aria-label="Primary seed color"
-                    style="inline-size:2.4rem;block-size:2.1rem;padding:0;border:var(--line-1) solid var(--line-strong);border-radius:var(--radius-1);background:var(--surface-1);cursor:pointer"
+              <label class="field"><span>Primary Accent Seed</span>
+                <div class="seed-row">
+                  <input id="seed-color-picker" class="seed-swatch" type="color" aria-label="Primary seed color"
                     data-m-ex:.value@style="dmStyle.oklchToHex(val && val.toneAccent) || '#3b82f6'"
                     data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { toneAccent: dmStyle.hexToOklch(val) })">
-                  <input type="text" aria-label="Primary seed OKLCH"
-                    data-m-ex:.value@style="(val && val.toneAccent) || ''"
-                    data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
+                  <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style="(val && val.toneAccent) || ''" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
                 </div>
               </label>
             </div>
 
-            <div>
-              <span class="dim" style="display:block;font-size:var(--text-xs);margin-bottom:.45rem">Live APCA Lc &amp; WCAG 2.1 Contrast Verification</span>
+            <div class="stack-2">
+              <span class="dim xs">Live APCA Lc &amp; WCAG 2.1 Contrast Verification</span>
               <div class="contrast-grid" id="contrast-scorecard"></div>
             </div>
           </div>
@@ -491,50 +326,26 @@
         <div class="specimen-grid">
           <div>
             <div class="kpi-row">
-              <div class="kpi-card">
-                <small>Monthly throughput</small>
-                <strong>142,890</strong>
-                <span class="pill good" style="justify-self:start">+12.4%</span>
-              </div>
-              <div class="kpi-card">
-                <small>P95 latency</small>
-                <strong>18.4 ms</strong>
-                <span class="pill accent" style="justify-self:start">Nominal</span>
-              </div>
-              <div class="kpi-card">
-                <small>Error budget</small>
-                <strong>99.94%</strong>
-                <span class="pill warn" style="justify-self:start">2 alerts</span>
-              </div>
+              <div class="kpi-card"><small>Monthly throughput</small><strong>142,890</strong><span class="pill good" style="justify-self:start">+12.4%</span></div>
+              <div class="kpi-card"><small>P95 latency</small><strong>18.4 ms</strong><span class="pill accent" style="justify-self:start">Nominal</span></div>
+              <div class="kpi-card"><small>Error budget</small><strong>99.94%</strong><span class="pill warn" style="justify-self:start">2 alerts</span></div>
             </div>
-
-            <div class="ui-row">
+            <div class="row-wrap" style="margin-bottom:var(--space-3)">
               <button type="button" class="btn primary">Deploy tokens</button>
               <button type="button" class="btn secondary">Secondary action</button>
               <button type="button" class="btn soft">Soft emphasis</button>
               <button type="button" class="btn">Outline</button>
               <button type="button" class="btn ghost">Ghost</button>
             </div>
-
             <div class="notice">
               <span>All surface pairings update in real time — flip Light / Dark or change Vividness to stress-test readability.</span>
               <span class="pill bad">Error pill</span>
             </div>
           </div>
 
-          <div style="display:grid;gap:var(--space-2);align-content:start">
-            <div style="display:flex;justify-content:space-between;align-items:baseline">
-              <h3>Harmonized Chart Palette</h3>
-              <code class="dim">--chart-1 .. --chart-6</code>
-            </div>
-            <div class="mini-chart" aria-label="Harmonized chart palette preview">
-              <div class="bar-col"><div class="bar-fill" style="block-size:84%;background:var(--chart-1)"></div><small>C1</small></div>
-              <div class="bar-col"><div class="bar-fill" style="block-size:66%;background:var(--chart-2)"></div><small>C2</small></div>
-              <div class="bar-col"><div class="bar-fill" style="block-size:74%;background:var(--chart-3)"></div><small>C3</small></div>
-              <div class="bar-col"><div class="bar-fill" style="block-size:52%;background:var(--chart-4)"></div><small>C4</small></div>
-              <div class="bar-col"><div class="bar-fill" style="block-size:90%;background:var(--chart-5)"></div><small>C5</small></div>
-              <div class="bar-col"><div class="bar-fill" style="block-size:60%;background:var(--chart-6)"></div><small>C6</small></div>
-            </div>
+          <div class="stack-2" style="align-content:start">
+            <div class="spread"><h3>Harmonized Chart Palette</h3><code class="dim">--chart-1 .. --chart-6</code></div>
+            <div class="mini-chart" id="mini-chart" aria-label="Harmonized chart palette preview"></div>
           </div>
         </div>
       </section>
@@ -547,18 +358,10 @@
             <p class="dim">Click any swatch to copy its CSS custom property reference (<code>var(--token)</code>).</p>
           </div>
         </div>
-
-        <div class="ramp-block">
-          <div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:.35rem"><h3>Neutral Scale (brand-tinted)</h3><code class="dim">--neutral-1 .. --neutral-12</code></div>
-            <div class="ramp-row" id="neutral-ramp"></div>
-          </div>
-          <div>
-            <div style="display:flex;justify-content:space-between;margin-bottom:.35rem"><h3>Primary Brand Scale</h3><code class="dim">--primary-1 .. --primary-12</code></div>
-            <div class="ramp-row" id="primary-ramp"></div>
-          </div>
+        <div class="stack-3">
+          <div class="stack-2"><div class="spread"><h3>Neutral Scale (brand-tinted)</h3><code class="dim">--neutral-1 .. --neutral-12</code></div><div class="ramp-row" id="neutral-ramp"></div></div>
+          <div class="stack-2"><div class="spread"><h3>Primary Brand Scale</h3><code class="dim">--primary-1 .. --primary-12</code></div><div class="ramp-row" id="primary-ramp"></div></div>
         </div>
-
         <div class="sem-grid" id="semantic-roles"></div>
       </section>
 
@@ -570,26 +373,16 @@
             <p class="dim">Every non-color scale demonstrated visually rather than just named.</p>
           </div>
         </div>
-
         <div class="ref-grid">
-          <div class="type-rows">
-            <div class="type-row"><span style="font-family:var(--font-display);font-size:var(--text-2xl);font-weight:700;line-height:1.1;letter-spacing:var(--tracking-display)">Display Heading</span><code>--text-2xl</code></div>
-            <div class="type-row"><span style="font-family:var(--font-display);font-size:var(--text-xl);font-weight:600;line-height:1.2">Section Headline</span><code>--text-xl</code></div>
-            <div class="type-row"><span style="font-family:var(--font-sans);font-size:var(--text-lg);font-weight:500;line-height:1.4">Lead editorial paragraph</span><code>--text-lg</code></div>
-            <div class="type-row"><span style="font-family:var(--font-sans);font-size:var(--text-base);font-weight:400;line-height:1.55">Body copy stays calm, balanced and legible.</span><code>--text-base</code></div>
-            <div class="type-row"><span style="font-family:var(--font-mono);font-size:var(--text-xs);font-weight:500;line-height:1.3;color:var(--ink-dim)">0123456789 · oklch(54% 0.175 257)</span><code>--font-mono</code></div>
+          <div class="stack-3">
+            <div class="type-row"><span style="font:700 var(--text-2xl)/1.1 var(--font-display);letter-spacing:var(--tracking-display)">Display Heading</span><code>--text-2xl</code></div>
+            <div class="type-row"><span style="font:600 var(--text-xl)/1.2 var(--font-display)">Section Headline</span><code>--text-xl</code></div>
+            <div class="type-row"><span style="font:500 var(--text-lg)/1.4 var(--font-sans)">Lead editorial paragraph</span><code>--text-lg</code></div>
+            <div class="type-row"><span style="font:400 var(--text-base)/1.55 var(--font-sans)">Body copy stays calm, balanced and legible.</span><code>--text-base</code></div>
+            <div class="type-row"><span style="font:500 var(--text-xs)/1.3 var(--font-mono);color:var(--ink-dim)">0123456789 · oklch(54% 0.175 257)</span><code>--font-mono</code></div>
           </div>
-
-          <div class="space-rows">
-            <div class="space-row"><code>--space-1</code><div class="space-bar" style="inline-size:calc(var(--space-1) * 5)"></div><span class="dim" data-m-ex:.@style="(val.space1 || .25) + 'rem'"></span></div>
-            <div class="space-row"><code>--space-2</code><div class="space-bar" style="inline-size:calc(var(--space-2) * 5)"></div><span class="dim" data-m-ex:.@style="(val.space2 || .5) + 'rem'"></span></div>
-            <div class="space-row"><code>--space-3</code><div class="space-bar" style="inline-size:calc(var(--space-3) * 5)"></div><span class="dim" data-m-ex:.@style="(val.space3 || .75) + 'rem'"></span></div>
-            <div class="space-row"><code>--space-4</code><div class="space-bar" style="inline-size:calc(var(--space-4) * 5)"></div><span class="dim" data-m-ex:.@style="(val.space4 || 1) + 'rem'"></span></div>
-            <div class="space-row"><code>--space-5</code><div class="space-bar" style="inline-size:calc(var(--space-5) * 5)"></div><span class="dim" data-m-ex:.@style="(val.space5 || 1.5) + 'rem'"></span></div>
-            <div class="space-row"><code>--space-6</code><div class="space-bar" style="inline-size:calc(var(--space-6) * 5)"></div><span class="dim" data-m-ex:.@style="(val.space6 || 2) + 'rem'"></span></div>
-          </div>
+          <div class="stack-2" id="space-reference"></div>
         </div>
-
         <div class="elev-grid">
           <div class="elev-card" style="background:var(--surface-2);box-shadow:var(--shadow-in)"><strong>Recessed Well</strong><code>--shadow-in</code></div>
           <div class="elev-card" style="box-shadow:var(--shadow-1)"><strong>Card Lift</strong><code>--shadow-1</code></div>
@@ -598,14 +391,116 @@
         </div>
       </section>
 
-      <!-- 5. Clean CSS Export -->
+      <!-- 5. Design Guide & Integration -->
+      <section class="panel" id="design-guide" aria-labelledby="guide-title">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Architecture &amp; Integration</span>
+            <h2 id="guide-title">Design Guide &amp; Integration</h2>
+            <p class="dim">Why OKLCH + APCA + 3-tier progressive disclosure produces cohesive themes without settings sprawl.</p>
+          </div>
+          <span class="pill accent">Zero runtime dependencies</span>
+        </div>
+
+        <div class="guide-grid">
+          <article class="guide-card">
+            <h3>OKLCH Perceptual Uniformity</h3>
+            <p class="dim">HSL lies about brightness: <code>hsl(60 100% 50%)</code> yellow glows far brighter than <code>hsl(240 100% 50%)</code> blue at the same 50% lightness. OKLCH makes equal lightness steps truly equal to human vision, so rotating brand hues preserves contrast, elevation, and chart weight automatically.</p>
+          </article>
+          <article class="guide-card">
+            <h3>APCA-W3 Lc Contrast Calibration</h3>
+            <p class="dim">WCAG 2.1 ratios treat light-on-dark and dark-on-light identically and miss dark-mode glare or low-luminance legibility loss. <code>dm-style.js</code> uses polarity-aware APCA-W3 Lc targets in <code>bestOn()</code> so <code>--ink-dim</code>, <code>--accent-on</code>, and status badges stay crisp in both Light and Dark polarity.</p>
+          </article>
+          <article class="guide-card">
+            <h3>Brand-Tinted Neutrals (No Muddy Greys)</h3>
+            <p class="dim">Pure achromatic greys feel disconnected beside a vivid brand accent. <code>deriveSemanticVars()</code> applies a tiny chroma whisper (<code>tint</code>, default <code>0.009</code>) in the brand hue across <code>--neutral-1..12</code>, unifying canvas, cards, borders, and elevation shadows without tinting text readability.</p>
+          </article>
+          <article class="guide-card">
+            <h3>Image-to-Theme Seed Extraction</h3>
+            <p class="dim">Anchoring from a real product or domain visual outperforms arbitrary hex picking. <code>extractPaletteFromImage()</code> clusters pixels in OKLab via deterministic k-means++ and ranks salient swatches so one click sets polarity, primary accent, and harmonized companion hues.</p>
+          </article>
+        </div>
+
+        <div class="stack-2" style="margin-top:var(--space-4)">
+          <h3>3-Tier Hierarchical UX Pattern for Real Apps</h3>
+          <p class="dim">Dumping 16 raw token sliders at the top of a drawer overwhelms users. <code>dm-style.js</code> separates controls by frequency of use so daily controls stay one click away while deep tuning stays tucked away:</p>
+          <div class="tier-grid">
+            <div class="guide-card">
+              <span class="eyebrow">Tier 1 · Always Open</span>
+              <h3>App Quick Controls (<code>appDefs</code>)</h3>
+              <p class="dim">Domain controls like treemap/heatmap scale endpoints or label font size sit right at the top. Their values survive Light/Dark flips and image palette switches intact.</p>
+            </div>
+            <div class="guide-card">
+              <span class="eyebrow">Tier 2 · Collapsible Studio</span>
+              <h3>Theme &amp; Image Studio</h3>
+              <p class="dim">Harmony, typography pairing, density, corner radius, and Image-to-Theme extraction. Open by default on standalone pages; collapsed when an app puts Tier 1 first.</p>
+            </div>
+            <div class="guide-card">
+              <span class="eyebrow">Tier 3 · Collapsed by Default</span>
+              <h3>Fine-Grain Tokens &amp; Export</h3>
+              <p class="dim">Raw OKLCH tone rows, numeric spacing/radius sliders, plus <code>copy styles</code>, <code>import</code>, and <code>reset</code> — calm and uncluttered until deep customization is needed.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="recipe-grid">
+          <div class="recipe-card">
+            <div class="spread"><h3>Recipe A — 5-Minute Zero-Config Drop-In</h3><button type="button" class="btn sm" data-copy-recipe="recipe-a">Copy snippet</button></div>
+            <p class="dim xs">Pins a floating right-anchored inspector and emits the full calibrated token sheet onto your app root.</p>
+            <pre class="code-block" id="recipe-a">&lt;div id="app"&gt;...&lt;/div&gt;
+&lt;script src="dmax.js"&gt;&lt;/script&gt;
+&lt;script src="dm-style.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  dmStyle.pin(document.getElementById('app'))
+&lt;/script&gt;</pre>
+          </div>
+
+          <div class="recipe-card">
+            <div class="spread"><h3>Recipe B — Real App: Inline Toolbar + Tier 1 <code>appDefs</code> + <code>persist</code> / <code>onChange</code></h3><button type="button" class="btn sm" data-copy-recipe="recipe-b">Copy snippet</button></div>
+            <p class="dim xs">A treemap &amp; heatmap analytics dashboard mounting an inline trigger inside its header toolbar while preserving domain colors across polarity and palette changes.</p>
+            <pre class="code-block" id="recipe-b">dmStyle.pin(document.documentElement, {
+  panelName: 'viz-style-panel',
+  title: 'Workspace Style',
+  appTitle: 'Heatmap &amp; Treemap',
+  anchor: 'inline',
+  mount: document.getElementById('toolbar-actions'),
+  triggerLabel: 'Style',
+  persist: 'viz-dashboard.style',
+  appDefs: [
+    { key: 'heatLow',   css: '--heat-low',   label: 'Heatmap low',  kind: 'color', def: '#e0f2fe' },
+    { key: 'heatHigh',  css: '--heat-high',  label: 'Heatmap high', kind: 'color', def: '#0284c7' },
+    { key: 'tileLabel', css: '--tile-label', label: 'Label size',   kind: 'range', min: 10, max: 18, step: 1, unit: 'px', def: 13 }
+  ],
+  onChange(vals, vars) {
+    // Optional: debounce-save vals to server preferences or redraw canvas
+  }
+})</pre>
+          </div>
+
+          <div class="recipe-card">
+            <div class="spread"><h3>Recipe C — Consuming the Generated CSS Token Contract</h3><button type="button" class="btn sm" data-copy-recipe="recipe-c">Copy snippet</button></div>
+            <p class="dim xs">Style components once against semantic roles; Light/Dark polarity, harmony, density, and font pairings update automatically.</p>
+            <pre class="code-block" id="recipe-c">.viz-shell   { background: var(--bg); color: var(--ink); font-family: var(--font-sans); }
+.viz-card    { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r);
+               padding: var(--sp-4); box-shadow: var(--shadow-1); }
+.viz-subhead { color: var(--ink-dim); font-family: var(--font-serif); }
+.viz-cta     { background: var(--accent); color: var(--accent-on); }
+.viz-badge   { background: var(--accent-soft); border: 1px solid var(--line-strong); color: var(--accent-soft-on); }
+.viz-series  { --s1: var(--chart-1); --s2: var(--chart-2); --s3: var(--chart-3); }
+/* Also emitted: --surface-2, --panel, --muted, --good, --warn, --bad,
+   --neutral-1..12, --primary-1..12, --chart-1..6, --sp-1..6, --font-mono, --shadow-in/1/2/3 */</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Clean CSS Export -->
       <section class="panel" aria-labelledby="export-title">
         <div class="panel-head">
           <div>
             <h2 id="export-title">Export Clean CSS Custom Properties</h2>
             <p class="dim">Drop straight into any stylesheet — no runtime or bundler required.</p>
           </div>
-          <div style="display:flex;gap:var(--space-2)">
+          <div class="row-wrap">
             <button type="button" class="btn primary" id="copy-css-btn">Copy :root CSS</button>
             <button type="button" class="btn" id="import-css-btn" data-m-ex:style@.click="dmStyle.promptImport(dm.style)">Import JSON / CSS</button>
           </div>
@@ -625,150 +520,104 @@
   <script src="../dm-style.js"></script>
   <script>
     (() => {
-      const root = document.getElementById('style-starter')
+      const $ = (id) => document.getElementById(id)
+      const mkBtn = (cls, html, onClick) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: cls, innerHTML: html })
+        b.addEventListener('click', onClick)
+        return b
+      }
+      const root = $('style-starter')
+
+      $('mini-chart').innerHTML = [84, 66, 74, 52, 90, 60].map((h, i) =>
+        `<div class="bar-col"><div class="bar-fill" style="block-size:${h}%;background:var(--chart-${i + 1})"></div><small>C${i + 1}</small></div>`
+      ).join('')
+      $('space-reference').innerHTML = [0.25, 0.5, 0.75, 1, 1.5, 2].map((d, idx) =>
+        `<div class="space-row"><code>--space-${idx + 1}</code><div class="space-bar" style="inline-size:calc(var(--space-${idx + 1}) * 5)"></div><span class="dim" data-m-ex:.@style="((val && val.space${idx + 1}) || ${d}) + 'rem'"></span></div>`
+      ).join('')
+
+      dmSet('style', dmStyle.initVals())
       dmStyle.pin(root)
 
-      const toastEl = document.getElementById('copy-toast')
+      const toastEl = $('copy-toast')
       let toastTimer = 0
       const showToast = (msg) => {
         if (!toastEl) return
-        toastEl.textContent = msg
-        toastEl.classList.add('show')
-        clearTimeout(toastTimer)
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800)
+        toastEl.textContent = msg; toastEl.classList.add('show')
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800)
       }
       const copyText = (text, label) => {
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {})
         showToast('Copied ' + (label || text))
       }
 
-      // Render static ramp slots (click copies var(--token))
-      const neutralRamp = document.getElementById('neutral-ramp')
-      const primaryRamp = document.getElementById('primary-ramp')
-      for (let i = 1; i <= 12; i++) {
-        const nc = document.createElement('button')
-        nc.type = 'button'; nc.className = 'ramp-cell'; nc.dataset.token = `--neutral-${i}`
-        nc.style.background = `var(--neutral-${i})`
-        nc.textContent = String(i)
-        nc.title = `Copy var(--neutral-${i})`
-        nc.addEventListener('click', () => copyText(`var(--neutral-${i})`, `--neutral-${i}`))
-        neutralRamp.appendChild(nc)
-
-        const pc = document.createElement('button')
-        pc.type = 'button'; pc.className = 'ramp-cell'; pc.dataset.token = `--primary-${i}`
-        pc.style.background = `var(--primary-${i})`
-        pc.textContent = String(i)
-        pc.title = `Copy var(--primary-${i})`
-        pc.addEventListener('click', () => copyText(`var(--primary-${i})`, `--primary-${i}`))
-        primaryRamp.appendChild(pc)
+      const buildRamp = (el, prefix) => {
+        for (let i = 1; i <= 12; i++) {
+          const tok = `--${prefix}-${i}`, btn = mkBtn('ramp-cell', String(i), () => copyText(`var(${tok})`, tok))
+          btn.dataset.token = tok; btn.style.background = `var(${tok})`; btn.title = `Copy var(${tok})`
+          el.appendChild(btn)
+        }
       }
+      const neutralRamp = $('neutral-ramp'), primaryRamp = $('primary-ramp')
+      buildRamp(neutralRamp, 'neutral'); buildRamp(primaryRamp, 'primary')
 
-      const scorecardEl = document.getElementById('contrast-scorecard')
-      const rolesEl = document.getElementById('semantic-roles')
+      const scorecardEl = $('contrast-scorecard'), rolesEl = $('semantic-roles')
+      const PAIRS = [['Body / Canvas', '--ink', '--bg'], ['Muted / Surface', '--ink-dim', '--surface-1'], ['Accent Button', '--accent-on', '--accent'], ['Secondary Pill', '--secondary-on', '--secondary']]
+      const ROLES = [['Primary Accent', '--accent', '--accent-on'], ['Secondary', '--secondary', '--secondary-on'], ['Tertiary', '--tertiary', '--tertiary-on'], ['Success', '--good', '--good-on'], ['Warning', '--warn', '--warn-on'], ['Danger', '--bad', '--bad-on']]
+
       const updateDynamicMetrics = (styleVal) => {
         const vars = dmStyle.valsToVars(styleVal || dm.style)
-        // Update ramp label legibility using APCA bestOn
-        for (const cell of neutralRamp.children) cell.style.color = dmStyle.bestOn(vars[cell.dataset.token], 75)
-        for (const cell of primaryRamp.children) cell.style.color = dmStyle.bestOn(vars[cell.dataset.token], 75)
-
-        // Live APCA + WCAG contrast scorecard
-        const pairs = [
-          { name: 'Body / Canvas', fg: vars['--ink'], bg: vars['--bg'] },
-          { name: 'Muted / Surface', fg: vars['--ink-dim'], bg: vars['--surface-1'] },
-          { name: 'Accent Button', fg: vars['--accent-on'], bg: vars['--accent'] },
-          { name: 'Secondary Pill', fg: vars['--secondary-on'], bg: vars['--secondary'] }
-        ]
-        scorecardEl.innerHTML = pairs.map((p) => {
-          const c = dmStyle.contrastInfo(p.fg, p.bg)
-          return `<div class="contrast-card"><span class="contrast-sample" style="background:${p.bg};color:${p.fg}">Aa</span><div class="contrast-meta"><strong>${p.name}</strong><span>Lc ${c.absLc} · ${c.ratio}:1</span></div><span class="pill ${c.ratio >= 4.5 ? 'good' : 'warn'}">${c.grade}</span></div>`
+        for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
+        scorecardEl.innerHTML = PAIRS.map(([name, fg, bg]) => {
+          const c = dmStyle.contrastInfo(vars[fg], vars[bg])
+          return `<div class="contrast-card"><span class="contrast-sample" style="background:${vars[bg]};color:${vars[fg]}">Aa</span><div class="contrast-meta"><strong>${name}</strong><span>Lc ${c.absLc} · ${c.ratio}:1</span></div><span class="pill ${c.ratio >= 4.5 ? 'good' : 'warn'}">${c.grade}</span></div>`
         }).join('')
-
-        // Semantic role chips
-        const roles = [
-          { name: 'Primary Accent', bg: '--accent', fg: '--accent-on' },
-          { name: 'Secondary', bg: '--secondary', fg: '--secondary-on' },
-          { name: 'Tertiary', bg: '--tertiary', fg: '--tertiary-on' },
-          { name: 'Success', bg: '--good', fg: '--good-on' },
-          { name: 'Warning', bg: '--warn', fg: '--warn-on' },
-          { name: 'Danger', bg: '--bad', fg: '--bad-on' }
-        ]
         rolesEl.innerHTML = ''
-        for (const r of roles) {
-          const c = dmStyle.contrastInfo(vars[r.fg], vars[r.bg])
-          const card = document.createElement('button')
-          card.type = 'button'; card.className = 'sem-card'
-          card.style.background = `var(${r.bg})`; card.style.color = `var(${r.fg})`
-          card.innerHTML = `<span>${r.name}</span><code>${r.bg} · Lc ${c.absLc} (${c.ratio}:1)</code>`
-          card.addEventListener('click', () => copyText(`var(${r.bg})`, r.bg))
+        for (const [name, bg, fg] of ROLES) {
+          const c = dmStyle.contrastInfo(vars[fg], vars[bg])
+          const card = mkBtn('sem-card', `<span>${name}</span><code>${bg} · Lc ${c.absLc} (${c.ratio}:1)</code>`, () => copyText(`var(${bg})`, bg))
+          card.style.background = `var(${bg})`; card.style.color = `var(${fg})`
           rolesEl.appendChild(card)
         }
       }
-
-      dmSub('style', (v) => updateDynamicMetrics(v))
+      dmSub('style', updateDynamicMetrics)
       updateDynamicMetrics(dm.style)
 
-      // Image-to-Theme studio state
       let currentPalette = null, currentSwatchIdx = 0
-      const previewImg = document.getElementById('source-preview')
-      const sourceTitle = document.getElementById('source-title')
-      const sourceCaption = document.getElementById('source-caption')
-      const swatchStrip = document.getElementById('extracted-swatches')
-      const sampleGallery = document.getElementById('sample-gallery')
-
-      const applySwatch = (idx, useSuggestedMode) => {
-        if (!currentPalette || !currentPalette.swatches.length) return
-        currentSwatchIdx = idx
-        const live = dm.style || dmStyle.initVals()
-        const next = dmStyle.themeFromPalette(currentPalette, idx, {
-          mode: useSuggestedMode ? currentPalette.suggestedMode : live.mode,
-          harmony: live.harmony,
-          vividness: live.vividness,
-          tint: live.tint,
-          density: live.density,
-          radiusPreset: live.radiusPreset,
-          fontPair: live.fontPair
-        })
-        dmSet('style', next)
-        renderExtractedSwatches()
-      }
+      const previewImg = $('source-preview'), sourceTitle = $('source-title'), sourceCaption = $('source-caption')
+      const swatchStrip = $('extracted-swatches'), sampleGallery = $('sample-gallery')
 
       const renderExtractedSwatches = () => {
         swatchStrip.innerHTML = ''
         if (!currentPalette) return
         currentPalette.swatches.forEach((sw, i) => {
-          const btn = document.createElement('button')
-          btn.type = 'button'; btn.className = 'swatch-chip'
-          btn.setAttribute('aria-pressed', i === currentSwatchIdx ? 'true' : 'false')
+          const btn = mkBtn('swatch-chip', `<span class="swatch-dot" style="background:${sw.hex}"></span><code>${sw.hex}</code>`, () => applySwatch(i, false))
+          btn.setAttribute('aria-pressed', String(i === currentSwatchIdx))
           btn.title = `Anchor primary brand on ${sw.hex} (${sw.oklch})`
-          btn.innerHTML = `<span class="swatch-dot" style="background:${sw.hex}"></span><code>${sw.hex}</code>`
-          btn.addEventListener('click', () => applySwatch(i, false))
           swatchStrip.appendChild(btn)
         })
       }
 
+      const applySwatch = (idx, useSuggestedMode) => {
+        if (!currentPalette || !currentPalette.swatches.length) return
+        currentSwatchIdx = idx
+        const live = dm.style || dmStyle.initVals()
+        dmSet('style', dmStyle.themeFromPalette(currentPalette, idx, { ...live, mode: useSuggestedMode ? currentPalette.suggestedMode : live.mode }))
+        renderExtractedSwatches()
+      }
+
       const ingestImageSrc = (src, title, caption, autoMode = true) => {
-        previewImg.src = src
-        sourceTitle.textContent = title
-        sourceCaption.textContent = caption
+        previewImg.src = src; sourceTitle.textContent = title; sourceCaption.textContent = caption
         dmStyle.loadImageSrc(src, (err, pal) => {
           if (err || !pal) { showToast('Could not read image pixels'); return }
-          currentPalette = pal
-          applySwatch(0, autoMode)
+          currentPalette = pal; applySwatch(0, autoMode)
         })
       }
 
-      // Build 1-click sample gallery
       const renderSamples = (activeId) => {
         sampleGallery.innerHTML = ''
         for (const s of dmStyle.sampleImages) {
-          const btn = document.createElement('button')
-          btn.type = 'button'; btn.className = 'sample-btn'; btn.dataset.sampleId = s.id
-          btn.setAttribute('aria-pressed', s.id === activeId ? 'true' : 'false')
-          btn.innerHTML = `<img src="${s.src}" alt="${s.name}"><span>${s.name}</span>`
-          btn.addEventListener('click', () => {
-            renderSamples(s.id)
-            ingestImageSrc(s.src, s.name, s.caption, true)
-          })
+          const btn = mkBtn('sample-btn', `<img src="${s.src}" alt="${s.name}"><span>${s.name}</span>`, () => { renderSamples(s.id); ingestImageSrc(s.src, s.name, s.caption, true) })
+          btn.dataset.sampleId = s.id; btn.setAttribute('aria-pressed', String(s.id === activeId))
           sampleGallery.appendChild(btn)
         }
       }
@@ -777,19 +626,14 @@
       if (document.readyState === 'complete') bootDefault()
       else window.addEventListener('load', bootDefault, { once: true })
 
-      // File upload + drag & drop + clipboard paste
-      const fileInput = document.getElementById('image-file-input')
-      const dropzone = document.getElementById('image-dropzone')
+      const fileInput = $('image-file-input'), dropzone = $('image-dropzone')
       const handleFile = (file) => {
         if (!file || !file.type.startsWith('image/')) return
         const reader = new FileReader()
-        reader.onload = () => {
-          renderSamples('')
-          ingestImageSrc(String(reader.result || ''), file.name || 'Uploaded image', 'Extracted directly in-browser via Canvas + OKLab k-means++', true)
-        }
+        reader.onload = () => { renderSamples(''); ingestImageSrc(String(reader.result || ''), file.name || 'Uploaded image', 'Extracted directly in-browser via Canvas + OKLab k-means++', true) }
         reader.readAsDataURL(file)
       }
-      fileInput.addEventListener('change', () => { if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]) })
+      fileInput.addEventListener('change', () => fileInput.files && fileInput.files[0] && handleFile(fileInput.files[0]))
       dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('is-over') })
       dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-over'))
       dropzone.addEventListener('drop', (e) => {
@@ -798,20 +642,16 @@
       })
       window.addEventListener('paste', (e) => {
         const items = e.clipboardData && e.clipboardData.items
-        if (!items) return
-        for (const item of items) if (item.type && item.type.startsWith('image/')) { handleFile(item.getAsFile()); break }
+        if (items) for (const item of items) if (item.type && item.type.startsWith('image/')) { handleFile(item.getAsFile()); break }
       })
 
-      document.getElementById('re-apply-suggested-btn').addEventListener('click', () => {
+      $('re-apply-suggested-btn').addEventListener('click', () => {
         if (!currentPalette) return
         applySwatch(currentSwatchIdx, true)
         showToast('Matched image polarity (' + currentPalette.suggestedMode + ')')
       })
-
-      document.getElementById('copy-css-btn').addEventListener('click', () => {
-        const css = dmStyle.copy(dm.style)
-        if (css) showToast('Copied :root CSS custom properties')
-      })
+      $('copy-css-btn').addEventListener('click', () => dmStyle.copy(dm.style) && showToast('Copied :root CSS custom properties'))
+      document.querySelectorAll('[data-copy-recipe]').forEach((b) => b.addEventListener('click', () => { const pre = $(b.dataset.copyRecipe); if (pre) copyText(pre.textContent, b.dataset.copyRecipe) }))
     })()
   </script>
 </body>
