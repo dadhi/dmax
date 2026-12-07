@@ -73,6 +73,11 @@ function waitFor(conditionFn, timeout = 15000, interval = 100) {
   );
   assert.strictEqual(helloStrong?.textContent, 'Alice', 'runtime examples stay rendered after asserts run');
 
+  const homeLink = document.getElementById('dmax-home');
+  assert.strictEqual(homeLink?.getAttribute('href'), './', 'top dmax link uses relative ./ instead of hardcoded external URL');
+  const uplotTpl = document.querySelector('template[data-m-wc="mx-uplot"]');
+  assert.strictEqual(uplotTpl?.innerHTML.includes('@_wc.cfg'), true, 'mx-uplot template uses reactive @_wc.cfg so chart renders on initial load and reload');
+
   console.log('Notebook asserts smoke test passed:', summaryText);
   process.exit(0);
 })().catch((err) => {

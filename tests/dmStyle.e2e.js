@@ -21,7 +21,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   const dmax = fs.readFileSync(path.join(process.cwd(), 'dmax.js'), 'utf8')
   const dmStyle = fs.readFileSync(path.join(process.cwd(), 'dm-style.js'), 'utf8')
   const html = `<!doctype html><body><div id="app" data-m-si='{"stylePanel":{"open":true},"oklchHelp":"oklch help text","style":{"space1":.25,"space2":.5,"space3":.75,"space4":1,"space5":1.5,"space6":2,"radius1":.5,"radius2":.875,"radius3":1.25,"line1":1,"line2":2,"sizeCell":4.5,"sizeWrap":72,"toneBg":"oklch(98% .008 250)","toneInk":"oklch(28% .03 255)","toneAccent":"oklch(62% .18 257)","toneGood":"oklch(68% .17 148)","toneBad":"oklch(62% .19 25)"}}' data-m-ex:.style@style="dmStyle.reconcileVars(this, val, dmStyle.defs)"><dm-style-panel></dm-style-panel></div><script>${dmax}</script><script>${dmStyle}</script><script>dmStyle.panel('dm-style-panel', dmStyle.defs, { signal: 'style', open: 'style-panel.open', help: 'oklch-help' }); navigator.clipboard = { last: '', writeText(v) { this.last = v } }; prompt = () => '{"radius3":0,"toneBg":"oklch(96% .01 240)"}'</script></body>`
-  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true })
+  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' })
   const { window } = dom
   const { document } = window
 
@@ -160,6 +160,230 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   document.body.appendChild(shadowHost)
   const shadowHit = window.dmEl('shadow-local', shadow)
   assert.strictEqual(shadowHit.id, 'shadow-local', 'dmEl resolves ids under shadow roots')
+
+  // Principled OKLCH / APCA / WCAG / theme derivation / image-to-theme tests
+  const hexBlue = window.dmStyle.oklchToHex('oklch(56% 0.175 257)')
+  assert.strictEqual(/^#[0-9a-f]{6}$/i.test(hexBlue), true, 'pure oklchToHex resolves valid hex without DOM probe')
+  const parsed = window.dmStyle.parseOklch(window.dmStyle.hexToOklch(hexBlue))
+  assert.strictEqual(Math.abs(parsed.H - 257) <= 3, true, 'hexToOklch roundtrips hue within 3 degrees')
+
+  const bwContrast = window.dmStyle.contrastInfo('#111111', '#fafafa')
+  assert.strictEqual(bwContrast.absLc >= 95, true, 'APCA reports high Lc for dark-on-light')
+  assert.strictEqual(bwContrast.ratio >= 15, true, 'WCAG ratio reports high contrast for dark-on-light')
+  assert.strictEqual(bwContrast.grade, 'AAA', 'contrastInfo classifies AAA grade')
+
+  const onDark = window.dmStyle.bestOn('oklch(16% 0.01 255)', 86, 255)
+  const onLight = window.dmStyle.bestOn('oklch(97% 0.01 255)', 86, 255)
+  assert.strictEqual(window.dmStyle.contrastInfo(onDark, 'oklch(16% 0.01 255)').absLc >= 80, true, 'bestOn dark surface meets APCA target')
+  assert.strictEqual(window.dmStyle.contrastInfo(onLight, 'oklch(97% 0.01 255)').absLc >= 80, true, 'bestOn light surface meets APCA target')
+
+  const lightTheme = window.dmStyle.deriveTheme({ seed: '#c96a4a', mode: 'light', harmony: 'triadic', density: 'compact', radiusPreset: 'sharp', fontPair: 'editorial' })
+  const darkTheme = window.dmStyle.deriveTheme({ seed: '#2563eb', mode: 'dark', harmony: 'complementary', density: 'spacious', radiusPreset: 'pill', fontPair: 'technical' })
+  assert.strictEqual(lightTheme.mode, 'light', 'deriveTheme sets light polarity')
+  assert.strictEqual(darkTheme.mode, 'dark', 'deriveTheme sets dark polarity')
+  assert.strictEqual(lightTheme.radius1, 0, 'sharp radius preset zeroes radii')
+  assert.strictEqual(darkTheme.space4 > lightTheme.space4, true, 'spacious density scales space above compact')
+
+  const darkVars = window.dmStyle.valsToVars(darkTheme)
+  assert.strictEqual(darkVars['color-scheme'], 'dark', 'dark theme emits dark color-scheme')
+  assert.strictEqual(typeof darkVars['--neutral-12'], 'string', 'valsToVars emits 12-step neutral ramp')
+  assert.strictEqual(typeof darkVars['--primary-12'], 'string', 'valsToVars emits 12-step primary ramp')
+  assert.strictEqual(typeof darkVars['--chart-6'], 'string', 'valsToVars emits harmonized chart palette')
+  assert.strictEqual(window.dmStyle.contrastInfo(darkVars['--ink'], darkVars['--bg']).absLc >= 85, true, 'dark theme body text meets high APCA contrast')
+  assert.strictEqual(window.dmStyle.contrastInfo(darkVars['--accent-on'], darkVars['--accent']).absLc >= 75, true, 'dark theme accent button clears APCA Lc >= 75')
+
+  // Deterministic OKLab k-means++ palette extraction from synthetic RGBA pixels
+  const w = 16, h = 16, rgba = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4
+    if (x < 8) { rgba[i] = 16; rgba[i + 1] = 185; rgba[i + 2] = 129; rgba[i + 3] = 255 } // emerald
+    else if (y < 8) { rgba[i] = 245; rgba[i + 1] = 158; rgba[i + 2] = 11; rgba[i + 3] = 255 } // amber
+    else { rgba[i] = 15; rgba[i + 1] = 23; rgba[i + 2] = 42; rgba[i + 3] = 255 } // deep slate
+  }
+  const pal = window.dmStyle.extractPaletteFromPixels(rgba, w, h, 4)
+  assert.strictEqual(pal.swatches.length >= 2, true, 'extractPaletteFromPixels extracts distinct color clusters')
+  const derivedFromPal = window.dmStyle.themeFromPalette(pal, 0)
+  assert.strictEqual(/^oklch\(/.test(derivedFromPal.toneAccent), true, 'themeFromPalette produces valid OKLCH accent')
+  const altAnchor = window.dmStyle.themeFromPalette(pal, 1)
+  assert.notStrictEqual(altAnchor.toneAccent, derivedFromPal.toneAccent, 'selecting a different swatch index re-anchors the theme')
+
+  // Right-aligned floating panel CSS contract (prevents left-button / right-popup split)
+  const panelHost = document.querySelector('dm-style-panel')
+  const cssText = panelHost.shadowRoot.adoptedStyleSheets?.length
+    ? Array.from(panelHost.shadowRoot.adoptedStyleSheets[0].cssRules || []).map((r) => r.cssText).join('\n')
+    : (panelHost.shadowRoot.querySelector('style')?.textContent || '')
+  assert.strictEqual(/justify-items:\s*end/.test(cssText) && /right:\s*0/.test(cssText), true, 'panel CSS right-aligns trigger button with right-anchored drawer')
+  assert.strictEqual(/:host\(\[anchor='inline'\]\)/.test(cssText) && /display:\s*inline-flex/.test(cssText), true, 'panel CSS supports inline toolbar anchor')
+
+  // Progressive disclosure on standalone studio panel: Tier 2 open, Tier 3 closed by default
+  const stdTier2 = panelHost.shadowRoot.querySelector('details[data-tier="2"]')
+  const stdTier3 = panelHost.shadowRoot.querySelector('details[data-tier="3"]')
+  assert.strictEqual(stdTier2 && stdTier2.open, true, 'standalone panel opens Tier 2 studio by default')
+  assert.strictEqual(stdTier3 && stdTier3.open, false, 'standalone panel keeps Tier 3 fine-grain tokens collapsed by default')
+
+  // Complete semantic CSS variable contract
+  const requiredVars = [
+    '--bg', '--surface-1', '--surface-2', '--panel', '--ink', '--ink-dim', '--muted',
+    '--line', '--line-strong', '--accent', '--accent-on', '--accent-soft',
+    '--good', '--warn', '--bad', '--r', '--font-sans', '--font-serif', '--font-mono',
+    '--shadow-in', '--shadow-1', '--shadow-2', '--shadow-3',
+    ...Array.from({ length: 12 }, (_, i) => `--neutral-${i + 1}`),
+    ...Array.from({ length: 12 }, (_, i) => `--primary-${i + 1}`),
+    ...Array.from({ length: 6 }, (_, i) => `--chart-${i + 1}`),
+    ...Array.from({ length: 6 }, (_, i) => `--sp-${i + 1}`)
+  ]
+  for (const k of requiredVars) assert.strictEqual(typeof darkVars[k] === 'string' && darkVars[k].length > 0, true, `valsToVars emits ${k}`)
+
+  // Tier 1 appDefs + inline toolbar anchor + persist + onChange + preservation across polarity/palette changes
+  const appDefs = [
+    { key: 'heatLow', css: '--heat-low', label: 'Heatmap low', kind: 'color', def: '#e0f2fe' },
+    { key: 'heatHigh', css: '--heat-high', label: 'Heatmap high', kind: 'color', def: '#0284c7' },
+    { key: 'tileLabel', css: '--tile-label', label: 'Label size', kind: 'range', min: 10, max: 18, step: 1, unit: 'px', def: 13 },
+    { key: 'tileTint', css: '--tile-tint', label: 'Tile tint', kind: 'tone', def: 'oklch(62% .14 210)' }
+  ]
+  const vizRoot = document.createElement('div')
+  vizRoot.id = 'viz-app'
+  const toolbar = document.createElement('header')
+  toolbar.id = 'viz-toolbar'
+  vizRoot.appendChild(toolbar)
+  document.body.appendChild(vizRoot)
+
+  const changeLog = []
+  const vizPin = window.dmStyle.pin(vizRoot, {
+    signal: 'viz.style',
+    open: 'viz.open',
+    panelName: 'viz-style-panel',
+    title: 'Workspace Style',
+    appTitle: 'Heatmap',
+    appDefs,
+    anchor: 'inline',
+    mount: toolbar,
+    triggerLabel: 'Style',
+    persist: 'viz.style.v1',
+    onChange(vals, vars) { changeLog.push({ vals: { ...vals }, heatLow: vars['--heat-low'] }) }
+  })
+
+  const vizPanel = toolbar.querySelector('viz-style-panel')
+  assert(vizPanel, 'anchor inline with mount places panel inside toolbar container')
+  assert.strictEqual(vizPanel.getAttribute('anchor'), 'inline', 'inline panel carries anchor="inline" attribute')
+  await waitFor(() => vizPanel.shadowRoot && vizPanel.shadowRoot.querySelector('[data-tier="1"]'))
+
+  const vizShadow = vizPanel.shadowRoot
+  assert.strictEqual(vizShadow.querySelector('.fab.inline .fab-lbl').textContent, 'Style', 'inline trigger renders triggerLabel')
+  assert.strictEqual(vizShadow.querySelector('[data-tier="1"] h3').textContent, 'Heatmap', 'Tier 1 renders appTitle heading')
+  assert.strictEqual(vizShadow.querySelector('details[data-tier="2"]').open, false, 'Tier 2 collapses by default when appDefs are present')
+  assert.strictEqual(vizShadow.querySelector('details[data-tier="3"]').open, false, 'Tier 3 stays collapsed by default')
+
+  await waitFor(() => vizRoot.style.getPropertyValue('--heat-low') === '#e0f2fe')
+  assert.strictEqual(vizRoot.style.getPropertyValue('--tile-label'), '13px', 'appDefs range applies CSS var with unit')
+  assert.strictEqual(vizRoot.style.getPropertyValue('--tile-tint'), 'oklch(62% .14 210)', 'appDefs tone applies CSS var')
+  assert.strictEqual(changeLog.length >= 1, true, 'onChange invoked on initial pin apply')
+
+  // Edit Tier 1 color & range controls
+  const heatColor = vizShadow.querySelector('input[type=color][aria-label="Heatmap low color"]')
+  heatColor.value = '#11aa55'
+  heatColor.dispatchEvent(new window.Event('input', { bubbles: true }))
+  const tileRange = vizShadow.querySelector('input[type=range][aria-label="Label size"]')
+  tileRange.value = '16'
+  tileRange.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await waitFor(() => window.dm.viz.style.heatLow === '#11aa55' && window.dm.viz.style.tileLabel === 16)
+  assert.strictEqual(vizRoot.style.getPropertyValue('--heat-low'), '#11aa55', 'appDefs color updates root CSS var')
+  assert.strictEqual(vizRoot.style.getPropertyValue('--tile-label'), '16px', 'appDefs range updates root CSS var')
+  assert.strictEqual(vizShadow.querySelector('.range-val').textContent, '16px', 'appDefs range displays live value+unit readout')
+
+  // Export & import include appDefs
+  const vizCss = window.dmStyle.exportCss(window.dm.viz.style, vizPin.defs)
+  assert.strictEqual(vizCss.includes('--heat-low: #11aa55;') && vizCss.includes('--tile-label: 16px;') && vizCss.includes('--bg:'), true, 'exportCss includes both appDefs and semantic tokens')
+  const importedApp = window.dmStyle.importVals(window.dmStyle.initVals(vizPin.defs), ':root { --heat-low: #abcdef; --tile-label: 15px; }', vizPin.defs)
+  assert.strictEqual(importedApp.heatLow, '#abcdef', 'importVals parses appDefs color from CSS')
+  assert.strictEqual(importedApp.tileLabel, 15, 'importVals parses appDefs range from CSS')
+
+  // App controls survive patchMeta (polarity/harmony flips) and themeFromPalette
+  const flippedDark = window.dmStyle.patchMeta(window.dm.viz.style, { mode: 'dark', harmony: 'triadic' })
+  assert.strictEqual(flippedDark.mode, 'dark', 'patchMeta switches polarity to dark')
+  assert.strictEqual(flippedDark.heatLow, '#11aa55', 'patchMeta preserves appDefs color value')
+  assert.strictEqual(flippedDark.tileLabel, 16, 'patchMeta preserves appDefs range value')
+  assert.strictEqual(flippedDark.tileTint, 'oklch(62% .14 210)', 'patchMeta preserves appDefs tone value')
+
+  const fromImg = window.dmStyle.themeFromPalette(pal, 0, flippedDark)
+  assert.strictEqual(fromImg.heatLow, '#11aa55', 'themeFromPalette preserves appDefs color value')
+  assert.strictEqual(fromImg.tileLabel, 16, 'themeFromPalette preserves appDefs range value')
+  assert.strictEqual(fromImg.tileTint, 'oklch(62% .14 210)', 'themeFromPalette preserves appDefs tone value')
+
+  // localStorage persistence: saved on change & hydrated on a fresh pin()
+  const savedRaw = window.localStorage.getItem('viz.style.v1')
+  assert(savedRaw && JSON.parse(savedRaw).heatLow === '#11aa55', 'persist saves live values to localStorage')
+
+  const hydrateRoot = document.createElement('div')
+  hydrateRoot.id = 'viz-hydrate'
+  document.body.appendChild(hydrateRoot)
+  window.dmStyle.pin(hydrateRoot, {
+    signal: 'viz2.style',
+    open: 'viz2.open',
+    panelName: 'viz-style-panel-2',
+    appDefs,
+    persist: 'viz.style.v1'
+  })
+  await waitFor(() => hydrateRoot.style.getPropertyValue('--heat-low') === '#11aa55' && hydrateRoot.style.getPropertyValue('--tile-label') === '16px')
+  assert.strictEqual(window.dm.viz2.style.heatLow, '#11aa55', 'persist hydrates stored appDefs values into fresh signal')
+  assert.strictEqual(window.dm.viz2.style.heatHigh, '#0284c7', 'persist merges defaults with stored values')
+
+  // Separate CSS target from dmax signal scope root
+  const scopedRoot = document.createElement('div')
+  const varTarget = document.createElement('div')
+  document.body.appendChild(scopedRoot)
+  document.body.appendChild(varTarget)
+  window.dmStyle.pin(scopedRoot, {
+    signal: 'viz3.style',
+    open: 'viz3.open',
+    panelName: 'viz-style-panel-3',
+    target: varTarget,
+    appDefs
+  })
+  await waitFor(() => varTarget.style.getPropertyValue('--heat-low') === '#e0f2fe')
+  assert.strictEqual(scopedRoot.querySelector('[data-dm-style-bind]') !== null, true, 'bind element stays inside dmax signal root')
+  assert.strictEqual(scopedRoot.style.getPropertyValue('--heat-low'), '', 'CSS variables are written to target, not signal root')
+  assert.strictEqual(varTarget.style.getPropertyValue('--bg').length > 0, true, 'semantic variables apply to target element')
+
+  // Inline anchor auto-dismisses on outside pointerdown & Escape
+  const vizDrawer = vizShadow.querySelector('details.drawer')
+  vizDrawer.open = true
+  document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }))
+  assert.strictEqual(vizDrawer.open, false, 'inline anchor closes on outside pointerdown')
+  vizDrawer.open = true
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  assert.strictEqual(vizDrawer.open, false, 'drawer closes on Escape key')
+
+  // appPresets, promote: ['fontPair'], subtle .sw-pick swatches, and compact title-less header
+  const proRoot = document.createElement('div')
+  document.body.appendChild(proRoot)
+  window.dmStyle.pin(proRoot, {
+    signal: 'viz4.style',
+    open: 'viz4.open',
+    panelName: 'viz-style-panel-4',
+    anchor: 'inline',
+    triggerLabel: 'Style',
+    title: '',
+    note: '',
+    appTitle: 'Code Map',
+    persist: 'viz4.style.v1',
+    promote: ['fontPair'],
+    appPresets: [
+      { name: 'YlGnBu', vals: { heatLow: '#c7e9b4', heatHigh: '#0c2c84' } },
+      { name: 'Viridis', vals: { heatLow: '#fde725', heatHigh: '#440154' } }
+    ],
+    appDefs
+  })
+  const proShadow = proRoot.querySelector('viz-style-panel-4').shadowRoot
+  assert.strictEqual(proShadow.querySelector('h2'), null, 'empty title omits redundant h2 heading')
+  assert.strictEqual(proShadow.querySelector('.note'), null, 'empty note omits redundant subtitle')
+  assert.strictEqual(proShadow.querySelectorAll('.sw-pick').length >= 2, true, 'subtle .sw-pick swatch wrappers render for color inputs')
+  assert.strictEqual(proShadow.querySelector('[data-tier="1"] select[aria-label="Typography pairing"]') !== null, true, 'promote moves fontPair into Tier 1')
+  assert.strictEqual(proShadow.querySelector('[data-tier="2"] select[aria-label="Typography pairing"]'), null, 'promoted control is not duplicated in Tier 2')
+  const viridisBtn = [...proShadow.querySelectorAll('.pre-btn')].find((b) => b.textContent.includes('Viridis'))
+  assert(viridisBtn, 'appPresets renders preset buttons')
+  viridisBtn.click()
+  await waitFor(() => window.dm.viz4.style.heatLow === '#fde725' && window.dm.viz4.style.heatHigh === '#440154')
 
   console.log('dmStyle smoke test passed')
 })().catch((err) => {

@@ -982,11 +982,16 @@
     __assert(__tSubSpecialInitRanImmediateDedup, [], 1, 'dmEx _init with signal trigger: only one init run (ranImmediate dedup)');
     function __tSubWindowHashPr() {
       __reset();
+      const prevUrl = location.pathname + location.search + location.hash;
       const host = document.createElement('div');
       dmEx(host, 'data-m-ex:urlHash@_window.hashchange^.location.hash', 'val');
-      window.location.hash = '#pop-a';
-      window.dispatchEvent(new Event('hashchange'));
-      return DM['urlHash'];
+      try {
+        window.location.hash = '#pop-a';
+        window.dispatchEvent(new Event('hashchange'));
+        return DM['urlHash'];
+      } finally {
+        try { history.replaceState(null, '', prevUrl); } catch (_) {}
+      }
     }
     __assert(__tSubWindowHashPr, [], '#pop-a', 'dmEx _window.hashchange ^ reads current hash');
     function __tSubHistoryPushStateTar() {
@@ -2167,7 +2172,7 @@
       input.value = 'hello world'
       document.body.appendChild(input)
       try {
-        input.focus()
+        input.focus({ preventScroll: true })
         input.setSelectionRange(3, 7)
         const selBefore = input.selectionStart === 3 && input.selectionEnd === 7
         const to = document.createElement('input')
@@ -2243,7 +2248,7 @@
       document.body.appendChild(container)
       try {
         sel.value = 'b'
-        sel.focus()
+        sel.focus({ preventScroll: true })
         const to = document.createElement('select')
         to.setAttribute('class', 'updated')
         to.innerHTML = '<option value="a">A1</option><option value="b">B1</option><option value="c">C1</option>'

@@ -1,303 +1,134 @@
-# Style WC notes
+# Style Studio (`dm-style.js`)
 
-This file is a hands-off memory for the current `dm-style.js` direction, what is now done, and what should stay intentionally small.
+`dm-style.js` is a zero-dependency OKLCH + APCA + Image-to-Theme design token engine and Shadow DOM inspector built on `dmax.js` (`dmWc`, `data-m-ex`, and plain CSS custom properties).
 
-## Current shape
+It follows the core dmax rule:
 
-There are two layers:
+- HTML and CSS custom properties first
+- dmax signals own live token state
+- the Shadow DOM panel is a thin declarative view, not a parallel store
 
-1. page tokens and token application live in page HTML via normal dmax
-2. the floating editor UI lives in a tiny WC registered with `dmWc(...)`
+---
 
-The WC is only a host for controls and markup.
-The page still owns state.
-That keeps the rule consistent with the rest of dmax:
+## Why This Architecture
 
-- HTML/CSS first
-- dmax for dataflow
-- imperative JS only for setup/helpers
+1. **OKLCH perceptual uniformity** — Unlike HSL (where yellow at 50% lightness glows far brighter than blue at 50% lightness), equal lightness steps in OKLCH look equally bright. Rotating brand hues preserves hierarchy, contrast, and chart balance.
+2. **APCA-W3 Lc contrast calibration** — WCAG 2.1 ratios ignore light/dark polarity and under-predict dark-mode glare or low-luminance legibility loss. `bestOn()` calibrates foreground ink (`--ink-dim`, `--accent-on`, status foregrounds) against polarity-aware APCA-W3 Lc targets while still reporting WCAG ratios in `contrastInfo()`.
+3. **Subtly brand-tinted neutrals** — `deriveSemanticVars()` blends a gentle hue whisper (`tint`, default `0.009`) across `--neutral-1..12` so surfaces, hairlines, and elevation shadows harmonize with the brand accent without turning muddy.
+4. **Image-to-Theme seed extraction** — `extractPaletteFromImage()` / `extractPaletteFromPixels()` run deterministic OKLab k-means++ clustering in-browser, rank salient swatches, suggest Light/Dark polarity, and derive a complete token set from any chosen anchor swatch.
 
-## 5 minute path
+---
 
-1. load `dmax.js`
-2. load `dm-style.js`
-3. put one `style` signal object on the page root
-4. place `<dm-style-panel></dm-style-panel>` on the page
-5. call one `pin`:
+## 3-Tier Hierarchical Inspector Pattern
 
-```html
-<script>dmStyle.pin(document.getElementById('app'))</script>
-```
+Real applications need domain controls (for example, heatmap color endpoints or treemap label sizes) without burying them under 16 raw token sliders. The Shadow DOM drawer organizes controls into three tiers:
 
-`pin(root, opts?)` does the wiring for you:
-- subscribes to the style signal
-- applies CSS vars to the root
-- finds or creates the panel element
-- binds the panel open/help signals
+- **Header (always visible)**: title, 1-click `Light / Dark` polarity toggle, and live APCA contrast badge.
+- **Tier 1 (`appDefs`, open at top when provided)**: high-frequency app controls (`kind: 'color' | 'tone' | 'range'`). Their values are preserved intact whenever `patchMeta()`, `themeFromPalette()`, or palette swatch clicks update theme tokens.
+- **Tier 2 (`Theme & Image Studio`)**: harmony, typography pairing, density, radius preset, and Image-to-Theme upload/sample chips/swatches. Open by default on standalone studio pages; collapsed by default when `appDefs` puts Tier 1 first.
+- **Tier 3 (`Fine-Grain Tokens & Export`)**: raw OKLCH `Tones`, numeric `Layout` ranges, and `copy styles` / `import` / `reset`. Collapsed by default to keep the drawer calm and uncluttered.
 
-Defaults are designed for the common case:
-- `signal: 'style'`
-- `open: 'style-panel.open'`
-- `help: 'oklch-help'`
-- `panelName: 'dm-style-panel'` (`panel` is accepted as an alias)
-- `defs: dmStyle.defs`
+---
 
-If your signal lives under a nested path, pass it:
+## Quick Start Recipes
+
+### Recipe A — 5-Minute Zero-Config Drop-In
 
 ```html
-<script>dmStyle.pin(document.getElementById('app'), {
-  signal: 'mx.style',
-  open: 'mx.style-panel.open',
-  help: 'mx.oklch-help',
-  panelName: 'mx-style-panel',
-})</script>
+<div id="app">...</div>
+<script src="dmax.js"></script>
+<script src="dm-style.js"></script>
+<script>
+  dmStyle.pin(document.getElementById('app'))
+</script>
 ```
 
-If the page already uses CSS vars, that is enough to make the live editor work.
-
-### Multiple style roots on one page
-
-`pin` is per-root. Call it once per root:
+### Recipe B — Real App with `appDefs`, Inline Toolbar Anchor, `persist`, and `onChange`
 
 ```js
-dmStyle.pin(document.getElementById('a'), { signal: 'a.style' })
-dmStyle.pin(document.getElementById('b'), { signal: 'b.style' })
+dmStyle.pin(document.documentElement, {
+  panelName: 'viz-style-panel',
+  title: 'Workspace Style',
+  appTitle: 'Heatmap & Treemap',
+  anchor: 'inline',
+  mount: document.getElementById('toolbar-actions'),
+  triggerLabel: 'Style',
+  icon: '◐',
+  persist: 'viz-dashboard.style',
+  appDefs: [
+    { key: 'heatLow',   css: '--heat-low',   label: 'Heatmap low',  kind: 'color', def: '#e0f2fe' },
+    { key: 'heatHigh',  css: '--heat-high',  label: 'Heatmap high', kind: 'color', def: '#0284c7' },
+    { key: 'tileLabel', css: '--tile-label', label: 'Label size',   kind: 'range', min: 10, max: 18, step: 1, unit: 'px', def: 13 }
+  ],
+  onChange(vals, vars) {
+    // Optional: debounce-save vals to server preferences or trigger canvas repaint
+  }
+})
 ```
 
-The page still owns state.
-`pin` just wires the dataflow.
+### Multiple Style Roots on One Page
 
-### Lower-level: `dmStyle.panel(...)`
+`pin` is per-root:
 
-If you want to keep wiring fully declarative, you can still use `dmStyle.panel(...)` plus an explicit root binding. `pin` exists for the simpler case.
-
-## Current recipe
-
-### 1. Put signal state on the page root
-
-Example shape:
-
-```html
-<div
-  id="demo"
-  data-m-si='{"mx":{"oklchHelp":"...","style":{"toneBg":"oklch(...)"}}}'
-  data-m-ex:.style@mx.style="({ '--tone-bg': val.toneBg })">
+```js
+dmStyle.pin(document.getElementById('a'), { signal: 'a.style', panelName: 'a-style-panel' })
+dmStyle.pin(document.getElementById('b'), { signal: 'b.style', panelName: 'b-style-panel' })
 ```
 
-The important part is:
-
-- one signal object owns the style tokens
-- one `data-m-ex:.style@...` binding applies them to root CSS vars
-
-### 2. Keep CSS derived from vars
-
-```css
-#demo {
-  --tone-bg: oklch(98% .008 250);
-  --bg: color-mix(in oklab, var(--tone-bg) 96%, white);
-  background: var(--bg);
-}
-```
-
-If a token does not visibly change the page, first check that the token is actually consumed by CSS.
-
-### 3. Register the style panel with `dmStyle.panel(...)`
-
-`dm-style.js` does this on top of public `dmWc(...)`.
-
-The WC is intentionally narrow:
-
-- renders controls
-- emits normal DOM events through dmax bindings
-- does not own a parallel store
-- does not try to become a styling framework runtime
-
-### 4. Bind controls directly to page signals
-
-Example pattern used now:
-
-```html
-<input data-m-ex:.value@mx.style.tone-bg data-m-ex:mx.style.tone-bg@.input>
-```
-
-and for color inputs:
-
-```html
-<input
-  type="color"
-  data-m-ex:.value@mx.style.tone-bg="dmStyle.oklchToHex(val) || '#ffffff'"
-  data-m-ex:mx.style.tone-bg@.input="dmStyle.hexToOklch(val)">
-```
-
-So:
-
-- text input shows OKLCH
-- color input shows a familiar picker
-- both write the same token
-
-## What the current example proves
-
-`m-ex-cel` now proves:
-
-- a page can expose a small live token system with plain dmax
-- one tiny shared helper can host the controls cleanly
-- OKLCH text and native color pickers can round-trip through the same signal
-- root CSS vars can be applied from one signal object
-- spacing/radius/line/tone tokens can all flow through the same mechanism
-
-## Why this shape is good
-
-It matches the main dmax rule:
-
-- if you know one thing, you mostly know the rest
-
-The style panel is not a special mini-framework.
-It is just:
-
-- `dmStyle.panel(...)` / `dmWc(...)` for packaging UI
-- `data-m-ex` for reads/writes
-- CSS vars for presentation
-
-That is better than introducing a separate styling DSL too early.
-
-## Current status
-
-Completed in the current small plan:
-
-- generic `dm-style.js` helper exists
-- generic `dmStyle.panel(...)` exists
-- `dmStyle.valsToVars(...)` removes the repetitive token->CSS-var mapping
-- `dmStyle.copy(...)` / `dmStyle.importVals(...)` / `dmStyle.promptImport(...)` exist
-- `dmStyle.oklchToHex(...)` / `dmStyle.hexToOklch(...)` exist
-- `examples/style-starter.html` is the smallest starter
-- `examples/m-ex-cel.html` now dogfoods the same helper instead of page-specific style plumbing
-
-Still intentionally missing:
-
-- no extra runtime features in `dmax.js`
-- no big styling DSL
-- no widget-owned style store
-- no pre-themed design system beyond the token defaults
-
-Recommended house token shape is now:
-
-- `--space-*`
-- `--radius-*`
-- `--line-*`
-- `--size-*`
-- `--tone-*`
-
-## Compare with Datastar Stellar CSS and Rocket
-
-## Stellar CSS
-
-Good parts:
-
-- stronger opinionated styling story
-- can help users move faster when they want a ready-made design language
-
-Tradeoff:
-
-- can become its own parallel abstraction layer
-- can blur where CSS ends and framework magic begins
-
-Dmax direction should stay simpler:
-
-- prefer plain CSS vars and modern CSS features
-- keep runtime involvement minimal
-- avoid turning styling into a second framework vocabulary
-
-## Rocket
-
-Good parts:
-
-- component packaging pressure-testing
-- encourages ergonomic composition
-
-Tradeoff:
-
-- more mechanical framework surface
-- can push users away from plain platform-first HTML/CSS
-
-Dmax direction should keep only the high-value parts:
-
-- small declarative packaging
-- DOM-native composition
-- no large styling runtime contract
-
-## Best simple DX plan for dmax user styling
-
-Goal:
-
-A customer should be able to style a page with dmax using mostly existing web platform knowledge.
-
-### Phase 1: document the pattern better
-
-Done.
-
-### Phase 2: extract a copy-paste starter
-
-Done.
-
-### Phase 3: only then consider tiny helpers
-
-Done at the small end only:
-
-- token-object to CSS-var-object helper
-- small reusable style-panel package
-- import/export helpers
-- OKLCH bridge helpers
-
-Still not a full styling subsystem.
-
-## Compared to Datastar Stellar CSS and Rocket
-
-### Where dmax is intentionally different
-
-- CSS-first, not style-system-first
-- normal CSS vars and modern CSS features first
-- dmax as dataflow glue, not a parallel styling DSL
-- thin WC packaging, not a larger component runtime
-- page-owned state, not widget-owned shadow state by default
-
-### What Stellar / Rocket likely give sooner
-
-- a more pre-shaped styling system
-- stronger defaults and ready-made design language
-- faster drop-in theming
-- more packaged reusable interactive pieces
-- less manual glue between token state, UI controls, and page application
-
-### What dmax is still missing relative to that
-
-- stronger pre-baked design defaults
-- more packaged component skins
-- more opinionated ready-made themes
-
-Those are intentionally out of scope for now.
-
-### Dmax direction
-
-Do the smallest 20% that gives 80% of the value:
-
-1. document one recommended token schema
-2. provide one tiny style starter
-3. provide one generic style panel package
-4. provide one tiny helper layer for export/import and token->CSS-var application
-
-That slice is now complete.
-
-Stop before turning this into a second framework.
-
-## Recommended rule
-
-Keep style support in this order:
-
-1. semantic HTML
-2. CSS vars and selectors
-3. dmax signal bindings
-4. optional WC packaging
-5. tiny helper JS
-6. only then consider new runtime features
-
-That keeps dmax small and consistent.
+---
+
+## `dmStyle.pin(root, opts?)` Options
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `signal` | `'style'` | Signal path storing token values |
+| `open` | `'style-panel.open'` | Boolean signal path controlling drawer open state |
+| `help` | `'oklch-help'` | Tooltip signal path for OKLCH inputs |
+| `panelName` (`panel`) | `'dm-style-panel'` | Custom element tag name |
+| `defs` | `dmStyle.defs` | Base token definitions |
+| `appDefs` | `[]` | Tier 1 app controls: `{ key, css, label, kind: 'color'\|'tone'\|'range', min?, max?, step?, unit?, def, format?: 'hex'\|'oklch' }` |
+| `appTitle` | `'App'` | Heading for the Tier 1 section |
+| `appPresets` | `[]` | Tier 1 quick-switch presets: `{ name, vals: { key: val, ... } }` rendered with dual/single gradient swatches plus a `+ New` custom preset button (saved under `${persist}.presets` when `persist` is set) |
+| `promote` | `[]` | Theme controls (`'fontPair'`, `'harmony'`, `'density'`, `'radiusPreset'`) promoted from Tier 2 into Tier 1 without duplication |
+| `anchor` | `'floating'` | `'floating'` (fixed top-right FAB) or `'inline'` (compact toolbar button, right-aligned dropdown; auto-dismisses on outside click or `Escape`) |
+| `mount` | `root` | Container element where the panel custom element is appended when created |
+| `target` | `root` | Element receiving the generated CSS variables and `color-scheme` (useful when `data-m-si` lives on `#app` while CSS tokens should apply to `document.documentElement`) |
+| `triggerLabel` | `''` | Optional text label beside the icon on the trigger button |
+| `icon` | `'◐'` | Icon glyph inside the trigger button |
+| `persist` | `''` | `localStorage` key; hydrates merged defaults on `pin()` and saves on every change (`try/catch` guarded) |
+| `onChange` | `null` | `(vals, vars) => void` invoked whenever `applyVars` runs from `pin` |
+| `title` | `''` (inline) / `'Style studio'` | Drawer heading (`''` omits the heading and puts contrast badge + mode toggle on one compact row) |
+| `note` | `''` | Optional subtitle line (`''` hides it) |
+
+---
+
+## Generated CSS Token Contract
+
+When standard `dmStyle.defs` are present (alone or combined with `appDefs`), `valsToVars()` / `deriveSemanticVars()` / `exportCss()` emit:
+
+- **Surfaces & Borders**: `color-scheme`, `--bg`, `--surface-1`, `--surface-2`, `--surface-3`, `--panel`, `--panel-2`, `--line`, `--line-strong`
+- **Foreground Ink**: `--ink`, `--ink-dim`, `--ink-muted`, `--muted`
+- **Brand & Accent**: `--accent`, `--accent-hover`, `--accent-soft`, `--accent-line`, `--accent-on`, `--accent-soft-on`, `--secondary`, `--secondary-soft`, `--secondary-on`, `--tertiary`, `--tertiary-soft`, `--tertiary-on`
+- **Status Roles**: `--good`, `--good-soft`, `--good-on`, `--good-soft-on`, `--warn`, `--warn-soft`, `--warn-on`, `--warn-soft-on`, `--bad`, `--bad-soft`, `--bad-on`, `--bad-soft-on`
+- **12-Step Scales & Charts**: `--neutral-1..12`, `--primary-1..12`, `--chart-1..6`
+- **Spacing, Radius & Lines**: `--space-1..6`, `--sp-1..6`, `--radius-1..3`, `--r`, `--line-1`, `--line-2`, `--size-cell`, `--size-wrap`
+- **Typography**: `--font-display`, `--font-sans`, `--font-serif`, `--font-mono`, `--tracking-display`, `--text-xs`, `--text-sm`, `--text-base`, `--text-lg`, `--text-xl`, `--text-2xl`, `--text-3xl`
+- **Elevation & Motion**: `--shadow-in`, `--shadow-1`, `--shadow-2`, `--shadow-3`, `--dur-fast`, `--dur-base`, `--dur-slow`, `--ease-standard`, `--ease-emphasized`
+- **Raw Seed Tones & App Controls**: `--tone-bg`, `--tone-ink`, `--tone-accent`, `--tone-good`, `--tone-bad`, plus every `css` property from `appDefs`.
+
+---
+
+## Programmatic API Summary
+
+- **Color & Contrast**: `oklchToRgb`, `rgbToOklch`, `oklchToHex`, `hexToOklch`, `parseOklch`, `formatOklch`, `apcaLc`, `wcagRatio`, `contrastInfo`, `bestOn`, `contrastBadge`
+- **Theme Derivation**: `deriveTheme(opts)`, `deriveSemanticVars(vals)`, `patchMeta(vals, patch)` (preserves extra/app keys)
+- **Image-to-Theme**: `extractPaletteFromPixels(rgba, w, h, k?)`, `extractPaletteFromImage(img, k?)`, `themeFromPalette(palette, idx?, overrides?)` (preserves extra/app keys), `loadImageSrc(src, cb)`, `loadImageFile(file, cb)`, `sampleImages`
+- **Tokens & I/O**: `defs`, `panels`, `FONT_PAIRS`, `HARMONIES`, `initVals(list?)`, `valsToVars(vals, list?)`, `reconcileVars(root, vals, list?)`, `applyVars(root, vars)`, `exportCss(vals, list?)`, `importVals(prev, txt, list?)`, `copy(vals, list?)`, `promptImport(prev, list?, promptFn?)`
+- **Panel & Wiring**: `panel(name, list?, opts?)`, `pin(root, opts?)`
+
+---
+
+## Interactive Studio & Examples
+
+- `examples/style-starter.html` — interactive Image-to-Theme studio, live APCA scorecard, UI specimen, tonal ramps, Design Guide & copyable recipes, and `:root` CSS export.
+- `examples/m-ex-cel.html` — live streaming spreadsheet dogfooding `dmStyle.pin(...)`.
