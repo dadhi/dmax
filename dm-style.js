@@ -505,7 +505,7 @@
   const applyImported = (next, d, raw) => {
     if (!d) return
     const k = defKind(d)
-    if (k === 'tone' || k === 'color') { const txt = String(raw == null ? '' : raw).trim(); if (txt) next[d.key] = txt; return }
+    if (k === 'tone' || k === 'color' || (k === 'select' && typeof defVal(d) !== 'number')) { const txt = String(raw == null ? '' : raw).trim(); if (txt) next[d.key] = txt; return }
     const n = asFiniteNum(raw)
     if (n != null) next[d.key] = n
   }
@@ -629,7 +629,8 @@
     details.sec[open]>summary{margin-bottom:8px;color:var(--_ink)}
     .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
     .ctl{display:grid;gap:3px;font-size:11px;color:var(--_dim)}
-    .ctl select{padding:4px 6px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg);color:var(--_ink);font-size:11.5px}
+    .ctl select,.app-sel{padding:4px 6px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg);color:var(--_ink);font-size:11.5px}
+    .app-sel{inline-size:100%}
     .promo{display:grid;gap:6px;margin-bottom:8px}
     .presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;align-items:center}
     .pre-btn{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;line-height:1.2}
@@ -677,6 +678,15 @@
     const renderDef = (d, isApp) => {
       const k = defKind(d), path = signal + '.' + kebab(d.key), unit = d.unit || ''
       const term = isApp ? `<span class="app-lbl" title="${d.css}">${d.label}</span>` : `<code title="${d.label}">${d.css}</code>`
+      if (k === 'select') {
+        const isNum = typeof defVal(d) === 'number'
+        const optsHtml = (Array.isArray(d.options) ? d.options : []).map((o) => {
+          const v = (o && typeof o === 'object') ? o.value : o
+          const t = (o && typeof o === 'object') ? (o.label != null ? o.label : o.value) : (String(o) + unit)
+          return `<option value="${v}">${t}</option>`
+        }).join('')
+        return `<div class="r"><dt>${term}</dt><dd><select class="app-sel" aria-label="${d.label}" data-m-ex:.value@${path}="String(val)" data-m-ex:${path}@.change="${isNum ? 'Number(val)' : 'val'}">${optsHtml}</select></dd></div>`
+      }
       if (k === 'range') {
         const inp = `<input type="range" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input^num data-m-ex:.title@${path}="'${d.label}: ' + val + '${unit}'">`
         return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + '${unit}'"></code></div>` : inp}</dd></div>`

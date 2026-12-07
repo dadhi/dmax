@@ -372,7 +372,10 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
       { name: 'YlGnBu', vals: { heatLow: '#c7e9b4', heatHigh: '#0c2c84' } },
       { name: 'Viridis', vals: { heatLow: '#fde725', heatHigh: '#440154' } }
     ],
-    appDefs
+    appDefs: [
+      ...appDefs,
+      { key: 'codeSize', css: '--code-size', label: 'Code size', kind: 'select', options: [9, 10, 11, 12], unit: 'px', def: 10 }
+    ]
   })
   const proShadow = proRoot.querySelector('viz-style-panel-4').shadowRoot
   assert.strictEqual(proShadow.querySelector('h2'), null, 'empty title omits redundant h2 heading')
@@ -380,6 +383,11 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.strictEqual(proShadow.querySelectorAll('.sw-pick').length >= 2, true, 'subtle .sw-pick swatch wrappers render for color inputs')
   assert.strictEqual(proShadow.querySelector('[data-tier="1"] select[aria-label="Typography pairing"]') !== null, true, 'promote moves fontPair into Tier 1')
   assert.strictEqual(proShadow.querySelector('[data-tier="2"] select[aria-label="Typography pairing"]'), null, 'promoted control is not duplicated in Tier 2')
+  const codeSel = proShadow.querySelector('[data-tier="1"] select[aria-label="Code size"]')
+  assert(codeSel, 'appDefs kind:select renders combo box in Tier 1')
+  codeSel.value = '12'
+  codeSel.dispatchEvent(new window.Event('change', { bubbles: true }))
+  await waitFor(() => window.dm.viz4.style.codeSize === 12 && proRoot.style.getPropertyValue('--code-size') === '12px')
   const viridisBtn = [...proShadow.querySelectorAll('.pre-btn')].find((b) => b.textContent.includes('Viridis'))
   assert(viridisBtn, 'appPresets renders preset buttons')
   viridisBtn.click()
