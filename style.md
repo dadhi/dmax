@@ -162,15 +162,15 @@ That is better than introducing a separate styling DSL too early.
 
 ## Current status
 
-Completed in the current small plan:
+Completed in the principled 80/20 style engine:
 
-- generic `dm-style.js` helper exists
-- generic `dmStyle.panel(...)` exists
-- `dmStyle.valsToVars(...)` removes the repetitive token->CSS-var mapping
-- `dmStyle.copy(...)` / `dmStyle.importVals(...)` / `dmStyle.promptImport(...)` exist
-- `dmStyle.oklchToHex(...)` / `dmStyle.hexToOklch(...)` exist
-- `examples/style-starter.html` is the smallest starter
-- `examples/m-ex-cel.html` now dogfoods the same helper instead of page-specific style plumbing
+- pure OKLCH <-> sRGB conversion with perceptual chroma gamut clamping (`oklchToRgb`, `rgbToOklch`, `oklchToHex`, `hexToOklch`, `parseOklch`, `formatOklch`)
+- real APCA-W3 (0.0.98G-4g) + WCAG 2.1 contrast calculation (`apcaLc`, `wcagRatio`, `contrastInfo`, `bestOn`) for automatic `-on` / `-dim` foreground calibration
+- Stellar-inspired 12-step neutral (subtly brand-tinted) and primary ramps, harmony derivation (`auto`, `analogous`, `complementary`, `split`, `triadic`, `mono`), light/dark polarity, status roles, qualitative `--chart-1..6`, typography pairings, density & radius scales, layered OKLCH shadows, and motion tokens (`deriveTheme`, `deriveSemanticVars`, `patchMeta`)
+- in-browser Image-to-Theme extraction (`extractPaletteFromPixels`, `extractPaletteFromImage`, `themeFromPalette`, plus 4 zero-dependency studio SVG product cards in `dmStyle.sampleImages`)
+- right-anchored floating Shadow DOM inspector (`dmStyle.panel(...)` / `dmStyle.pin(...)`) aligned directly above its right-anchored drawer on desktop and mobile
+- `examples/style-starter.html` studio workbench with drag-and-drop/upload/paste image extraction, clickable swatch anchors, live APCA scorecard, UI specimen, token ramps, and 1-click `:root` CSS export
+- `examples/m-ex-cel.html` dogfoods the same helper with light/dark support
 
 Still intentionally missing:
 

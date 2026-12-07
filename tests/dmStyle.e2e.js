@@ -161,6 +161,59 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   const shadowHit = window.dmEl('shadow-local', shadow)
   assert.strictEqual(shadowHit.id, 'shadow-local', 'dmEl resolves ids under shadow roots')
 
+  // Principled OKLCH / APCA / WCAG / theme derivation / image-to-theme tests
+  const hexBlue = window.dmStyle.oklchToHex('oklch(56% 0.175 257)')
+  assert.strictEqual(/^#[0-9a-f]{6}$/i.test(hexBlue), true, 'pure oklchToHex resolves valid hex without DOM probe')
+  const parsed = window.dmStyle.parseOklch(window.dmStyle.hexToOklch(hexBlue))
+  assert.strictEqual(Math.abs(parsed.H - 257) <= 3, true, 'hexToOklch roundtrips hue within 3 degrees')
+
+  const bwContrast = window.dmStyle.contrastInfo('#111111', '#fafafa')
+  assert.strictEqual(bwContrast.absLc >= 95, true, 'APCA reports high Lc for dark-on-light')
+  assert.strictEqual(bwContrast.ratio >= 15, true, 'WCAG ratio reports high contrast for dark-on-light')
+  assert.strictEqual(bwContrast.grade, 'AAA', 'contrastInfo classifies AAA grade')
+
+  const onDark = window.dmStyle.bestOn('oklch(16% 0.01 255)', 86, 255)
+  const onLight = window.dmStyle.bestOn('oklch(97% 0.01 255)', 86, 255)
+  assert.strictEqual(window.dmStyle.contrastInfo(onDark, 'oklch(16% 0.01 255)').absLc >= 80, true, 'bestOn dark surface meets APCA target')
+  assert.strictEqual(window.dmStyle.contrastInfo(onLight, 'oklch(97% 0.01 255)').absLc >= 80, true, 'bestOn light surface meets APCA target')
+
+  const lightTheme = window.dmStyle.deriveTheme({ seed: '#c96a4a', mode: 'light', harmony: 'triadic', density: 'compact', radiusPreset: 'sharp', fontPair: 'editorial' })
+  const darkTheme = window.dmStyle.deriveTheme({ seed: '#2563eb', mode: 'dark', harmony: 'complementary', density: 'spacious', radiusPreset: 'pill', fontPair: 'technical' })
+  assert.strictEqual(lightTheme.mode, 'light', 'deriveTheme sets light polarity')
+  assert.strictEqual(darkTheme.mode, 'dark', 'deriveTheme sets dark polarity')
+  assert.strictEqual(lightTheme.radius1, 0, 'sharp radius preset zeroes radii')
+  assert.strictEqual(darkTheme.space4 > lightTheme.space4, true, 'spacious density scales space above compact')
+
+  const darkVars = window.dmStyle.valsToVars(darkTheme)
+  assert.strictEqual(darkVars['color-scheme'], 'dark', 'dark theme emits dark color-scheme')
+  assert.strictEqual(typeof darkVars['--neutral-12'], 'string', 'valsToVars emits 12-step neutral ramp')
+  assert.strictEqual(typeof darkVars['--primary-12'], 'string', 'valsToVars emits 12-step primary ramp')
+  assert.strictEqual(typeof darkVars['--chart-6'], 'string', 'valsToVars emits harmonized chart palette')
+  assert.strictEqual(window.dmStyle.contrastInfo(darkVars['--ink'], darkVars['--bg']).absLc >= 85, true, 'dark theme body text meets high APCA contrast')
+  assert.strictEqual(window.dmStyle.contrastInfo(darkVars['--accent-on'], darkVars['--accent']).absLc >= 75, true, 'dark theme accent button clears APCA Lc >= 75')
+
+  // Deterministic OKLab k-means++ palette extraction from synthetic RGBA pixels
+  const w = 16, h = 16, rgba = new Uint8ClampedArray(w * h * 4)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4
+    if (x < 8) { rgba[i] = 16; rgba[i + 1] = 185; rgba[i + 2] = 129; rgba[i + 3] = 255 } // emerald
+    else if (y < 8) { rgba[i] = 245; rgba[i + 1] = 158; rgba[i + 2] = 11; rgba[i + 3] = 255 } // amber
+    else { rgba[i] = 15; rgba[i + 1] = 23; rgba[i + 2] = 42; rgba[i + 3] = 255 } // deep slate
+  }
+  const pal = window.dmStyle.extractPaletteFromPixels(rgba, w, h, 4)
+  assert.strictEqual(pal.swatches.length >= 2, true, 'extractPaletteFromPixels extracts distinct color clusters')
+  const derivedFromPal = window.dmStyle.themeFromPalette(pal, 0)
+  assert.strictEqual(/^oklch\(/.test(derivedFromPal.toneAccent), true, 'themeFromPalette produces valid OKLCH accent')
+  const altAnchor = window.dmStyle.themeFromPalette(pal, 1)
+  assert.notStrictEqual(altAnchor.toneAccent, derivedFromPal.toneAccent, 'selecting a different swatch index re-anchors the theme')
+
+  // Right-aligned floating panel CSS contract (prevents left-button / right-popup split)
+  const panelHost = document.querySelector('dm-style-panel')
+  const cssText = panelHost.shadowRoot.adoptedStyleSheets?.length
+    ? Array.from(panelHost.shadowRoot.adoptedStyleSheets[0].cssRules || []).map((r) => r.cssText).join('\n')
+    : (panelHost.shadowRoot.querySelector('style')?.textContent || '')
+  assert.strictEqual(/justify-items:\s*end/.test(cssText) && /right:\s*0/.test(cssText), true, 'panel CSS right-aligns trigger button with right-anchored drawer')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)
