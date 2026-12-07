@@ -588,6 +588,7 @@
     triggerLabel: opts.triggerLabel != null ? String(opts.triggerLabel) : '',
     icon: opts.icon != null ? String(opts.icon) : '◐',
     mount: opts.mount || null,
+    target: opts.target || null,
     persist: opts.persist ? String(opts.persist) : '',
     onChange: typeof opts.onChange === 'function' ? opts.onChange : null,
     title: opts.title,
@@ -688,46 +689,59 @@
       ignoreChildren: true,
       setup(host, { root }) {
         if (isInline && !host.hasAttribute('anchor')) host.setAttribute('anchor', 'inline')
-        if (!isStandard) return
-        const swBox = root.querySelector('[data-swatches]'), fileInp = root.querySelector('input[type=file]'), sigKey = pathCamel(signal)
-        const applyPalette = (pal) => {
-          if (!pal || !pal.swatches || !pal.swatches.length) return
-          const { mode: _m, ...keep } = readSig(signal) || {}
-          if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, themeFromPalette(pal, 0, keep))
-          if (!swBox) return
-          swBox.innerHTML = ''
-          pal.swatches.forEach((sw, idx) => {
-            const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sw-btn', title: `Anchor on ${sw.hex} (${sw.oklch})` })
-            b.style.background = sw.hex
-            b.setAttribute('aria-label', `Select swatch ${idx + 1} ${sw.hex}`)
-            b.addEventListener('click', () => typeof globalThis.dmSet === 'function' && globalThis.dmSet(sigKey, themeFromPalette(pal, idx, readSig(signal) || {})))
-            swBox.appendChild(b)
-          })
+        const drawer = root.querySelector('details.drawer'), openKey = pathCamel(open.toLowerCase())
+        const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
+        const onKey = (e) => { if (e.key === 'Escape' && drawer && drawer.open) { e.stopPropagation(); closeDrawer() } }
+        const onOutside = (e) => { if (isInline && drawer && drawer.open && !(e.composedPath ? e.composedPath().includes(host) : host.contains(e.target))) closeDrawer() }
+        document.addEventListener('keydown', onKey)
+        if (isInline) document.addEventListener('pointerdown', onOutside)
+        const cleanups = [() => { document.removeEventListener('keydown', onKey); if (isInline) document.removeEventListener('pointerdown', onOutside) }]
+        if (isStandard) {
+          const swBox = root.querySelector('[data-swatches]'), fileInp = root.querySelector('input[type=file]'), sigKey = pathCamel(signal.toLowerCase())
+          const applyPalette = (pal) => {
+            if (!pal || !pal.swatches || !pal.swatches.length) return
+            const { mode: _m, ...keep } = readSig(signal) || {}
+            if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, themeFromPalette(pal, 0, keep))
+            if (!swBox) return
+            swBox.innerHTML = ''
+            pal.swatches.forEach((sw, idx) => {
+              const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sw-btn', title: `Anchor on ${sw.hex} (${sw.oklch})` })
+              b.style.background = sw.hex
+              b.setAttribute('aria-label', `Select swatch ${idx + 1} ${sw.hex}`)
+              b.addEventListener('click', () => typeof globalThis.dmSet === 'function' && globalThis.dmSet(sigKey, themeFromPalette(pal, idx, readSig(signal) || {})))
+              swBox.appendChild(b)
+            })
+          }
+          const onFile = () => fileInp && fileInp.files && fileInp.files[0] && loadImageFile(fileInp.files[0], (_, pal) => pal && applyPalette(pal))
+          const onClick = (e) => {
+            const btn = e.target && e.target.closest && e.target.closest('[data-sample]')
+            const item = btn && sampleImages.find((s) => s.id === btn.getAttribute('data-sample'))
+            if (item) loadImageSrc(item.src, (_, pal) => pal && applyPalette(pal))
+          }
+          if (fileInp) fileInp.addEventListener('change', onFile)
+          root.addEventListener('click', onClick)
+          cleanups.push(() => { if (fileInp) fileInp.removeEventListener('change', onFile); root.removeEventListener('click', onClick) })
         }
-        const onFile = () => fileInp && fileInp.files && fileInp.files[0] && loadImageFile(fileInp.files[0], (_, pal) => pal && applyPalette(pal))
-        const onClick = (e) => {
-          const btn = e.target && e.target.closest && e.target.closest('[data-sample]')
-          const item = btn && sampleImages.find((s) => s.id === btn.getAttribute('data-sample'))
-          if (item) loadImageSrc(item.src, (_, pal) => pal && applyPalette(pal))
-        }
-        if (fileInp) fileInp.addEventListener('change', onFile)
-        root.addEventListener('click', onClick)
-        return () => { if (fileInp) fileInp.removeEventListener('change', onFile); root.removeEventListener('click', onClick) }
+        return () => cleanups.forEach((fn) => fn())
       }
     })
   }
 
   const pinExpr = (panelName) => `dmStyle.applyVars(el._dmStyleRoot,dmStyle.reconcileVars(el._dmStyleRoot,val,dmStyle.panels['${panelName}']),val,el)`
 
-  const ensurePinBinding = (root, signal, panelName) => {
+  const ensurePinBinding = (root, signal, panelName, target) => {
+    const varRoot = target || root
     let bindEl = root.querySelector('[data-dm-style-bind]')
-    if (bindEl && bindEl._dmStyleSignal === signal && bindEl._dmStylePanelName === panelName) return { bindEl, changed: false }
+    if (bindEl && bindEl._dmStyleSignal === signal && bindEl._dmStylePanelName === panelName) {
+      bindEl._dmStyleRoot = varRoot
+      return { bindEl, changed: false }
+    }
     if (bindEl) bindEl.remove()
     const box = document.createElement('div')
     box.innerHTML = `<i hidden data-dm-style-bind="1" data-m-ex:.text-content@${signal}="${pinExpr(panelName)}"></i>`
     bindEl = box.firstElementChild
     if (!bindEl) return { bindEl: null, changed: false }
-    Object.assign(bindEl, { _dmStyleRoot: root, _dmStyleSignal: signal, _dmStylePanelName: panelName })
+    Object.assign(bindEl, { _dmStyleRoot: varRoot, _dmStyleSignal: signal, _dmStylePanelName: panelName })
     root.appendChild(bindEl)
     return { bindEl, changed: true }
   }
@@ -735,7 +749,8 @@
   const pin = (root, opts = {}) => {
     if (!root) return
     const conf = resolveOpts(opts)
-    const { signal, open, help, panelName, anchor, mount, persist, onChange } = conf
+    const { signal, open, help, panelName, anchor, mount, target, persist, onChange } = conf
+    const varRoot = target || root
     if (!dmStyle.panels[panelName]) panel(panelName, conf.defs, conf)
     const activeDefs = dmStyle.panels[panelName] || conf.defs, hostContainer = mount || root
     let panelEl = (hostContainer && hostContainer.querySelector(panelName)) || root.querySelector(panelName)
@@ -746,7 +761,7 @@
     let stored = null
     if (persist) try { const raw = globalThis.localStorage && localStorage.getItem(persist); if (raw) stored = importVals({}, raw, activeDefs) } catch (_) {}
 
-    const { bindEl, changed: bindingChanged } = ensurePinBinding(root, signal, panelName)
+    const { bindEl, changed: bindingChanged } = ensurePinBinding(root, signal, panelName, varRoot)
     if (bindEl) Object.assign(bindEl, { _dmStylePersist: persist, _dmStyleOnChange: onChange, _dmStyleHydrating: !!(stored && Object.keys(stored).length) })
 
     const hydrate = () => {

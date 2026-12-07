@@ -328,6 +328,32 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.strictEqual(window.dm.viz2.style.heatLow, '#11aa55', 'persist hydrates stored appDefs values into fresh signal')
   assert.strictEqual(window.dm.viz2.style.heatHigh, '#0284c7', 'persist merges defaults with stored values')
 
+  // Separate CSS target from dmax signal scope root
+  const scopedRoot = document.createElement('div')
+  const varTarget = document.createElement('div')
+  document.body.appendChild(scopedRoot)
+  document.body.appendChild(varTarget)
+  window.dmStyle.pin(scopedRoot, {
+    signal: 'viz3.style',
+    open: 'viz3.open',
+    panelName: 'viz-style-panel-3',
+    target: varTarget,
+    appDefs
+  })
+  await waitFor(() => varTarget.style.getPropertyValue('--heat-low') === '#e0f2fe')
+  assert.strictEqual(scopedRoot.querySelector('[data-dm-style-bind]') !== null, true, 'bind element stays inside dmax signal root')
+  assert.strictEqual(scopedRoot.style.getPropertyValue('--heat-low'), '', 'CSS variables are written to target, not signal root')
+  assert.strictEqual(varTarget.style.getPropertyValue('--bg').length > 0, true, 'semantic variables apply to target element')
+
+  // Inline anchor auto-dismisses on outside pointerdown & Escape
+  const vizDrawer = vizShadow.querySelector('details.drawer')
+  vizDrawer.open = true
+  document.body.dispatchEvent(new window.Event('pointerdown', { bubbles: true }))
+  assert.strictEqual(vizDrawer.open, false, 'inline anchor closes on outside pointerdown')
+  vizDrawer.open = true
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  assert.strictEqual(vizDrawer.open, false, 'drawer closes on Escape key')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

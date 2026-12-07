@@ -88,8 +88,9 @@ dmStyle.pin(document.getElementById('b'), { signal: 'b.style', panelName: 'b-sty
 | `defs` | `dmStyle.defs` | Base token definitions |
 | `appDefs` | `[]` | Tier 1 app controls: `{ key, css, label, kind: 'color'\|'tone'\|'range', min?, max?, step?, unit?, def, format?: 'hex'\|'oklch' }` |
 | `appTitle` | `'App'` | Heading for the Tier 1 section |
-| `anchor` | `'floating'` | `'floating'` (fixed top-right FAB) or `'inline'` (compact toolbar button, right-aligned dropdown) |
+| `anchor` | `'floating'` | `'floating'` (fixed top-right FAB) or `'inline'` (compact toolbar button, right-aligned dropdown; auto-dismisses on outside click or `Escape`) |
 | `mount` | `root` | Container element where the panel custom element is appended when created |
+| `target` | `root` | Element receiving the generated CSS variables and `color-scheme` (useful when `data-m-si` lives on `#app` while CSS tokens should apply to `document.documentElement`) |
 | `triggerLabel` | `''` | Optional text label beside the icon on the trigger button |
 | `icon` | `'◐'` | Icon glyph inside the trigger button |
 | `persist` | `''` | `localStorage` key; hydrates merged defaults on `pin()` and saves on every change (`try/catch` guarded) |
