@@ -354,6 +354,37 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   assert.strictEqual(vizDrawer.open, false, 'drawer closes on Escape key')
 
+  // appPresets, promote: ['fontPair'], subtle .sw-pick swatches, and compact title-less header
+  const proRoot = document.createElement('div')
+  document.body.appendChild(proRoot)
+  window.dmStyle.pin(proRoot, {
+    signal: 'viz4.style',
+    open: 'viz4.open',
+    panelName: 'viz-style-panel-4',
+    anchor: 'inline',
+    triggerLabel: 'Style',
+    title: '',
+    note: '',
+    appTitle: 'Code Map',
+    persist: 'viz4.style.v1',
+    promote: ['fontPair'],
+    appPresets: [
+      { name: 'YlGnBu', vals: { heatLow: '#c7e9b4', heatHigh: '#0c2c84' } },
+      { name: 'Viridis', vals: { heatLow: '#fde725', heatHigh: '#440154' } }
+    ],
+    appDefs
+  })
+  const proShadow = proRoot.querySelector('viz-style-panel-4').shadowRoot
+  assert.strictEqual(proShadow.querySelector('h2'), null, 'empty title omits redundant h2 heading')
+  assert.strictEqual(proShadow.querySelector('.note'), null, 'empty note omits redundant subtitle')
+  assert.strictEqual(proShadow.querySelectorAll('.sw-pick').length >= 2, true, 'subtle .sw-pick swatch wrappers render for color inputs')
+  assert.strictEqual(proShadow.querySelector('[data-tier="1"] select[aria-label="Typography pairing"]') !== null, true, 'promote moves fontPair into Tier 1')
+  assert.strictEqual(proShadow.querySelector('[data-tier="2"] select[aria-label="Typography pairing"]'), null, 'promoted control is not duplicated in Tier 2')
+  const viridisBtn = [...proShadow.querySelectorAll('.pre-btn')].find((b) => b.textContent.includes('Viridis'))
+  assert(viridisBtn, 'appPresets renders preset buttons')
+  viridisBtn.click()
+  await waitFor(() => window.dm.viz4.style.heatLow === '#fde725' && window.dm.viz4.style.heatHigh === '#440154')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

@@ -584,6 +584,8 @@
     defs: opts.defs || dmStyle.defs,
     appDefs: Array.isArray(opts.appDefs) ? opts.appDefs.map(normDef) : [],
     appTitle: opts.appTitle || 'App',
+    appPresets: Array.isArray(opts.appPresets) ? opts.appPresets : [],
+    promote: Array.isArray(opts.promote) ? opts.promote : [],
     anchor: opts.anchor === 'inline' ? 'inline' : 'floating',
     triggerLabel: opts.triggerLabel != null ? String(opts.triggerLabel) : '',
     icon: opts.icon != null ? String(opts.icon) : '◐',
@@ -607,45 +609,56 @@
     .fab.inline,:host([anchor='inline']) .fab{display:inline-flex;align-items:center;justify-content:center;gap:5px;inline-size:auto;min-inline-size:32px;block-size:32px;padding:0 9px;border-radius:var(--radius-1,8px);box-shadow:var(--shadow-1,0 1px 2px #0001);font-size:12px;font-weight:550;white-space:nowrap}
     .fab:hover{transform:translateY(-1px);border-color:var(--_ac)}
     details.drawer[open] .fab{background:var(--_ac);color:var(--_acon);border-color:transparent}
-    .panel{position:absolute;top:calc(100% + 10px);right:0;inline-size:min(23.5rem,calc(100vw - 24px));max-block-size:min(82dvh,46rem);overflow:auto;padding:14px;border:1px solid var(--_ln);border-radius:16px;background:color-mix(in oklab,var(--_bg) 94%,transparent);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003);backdrop-filter:blur(18px)}
+    .panel{position:absolute;top:calc(100% + 8px);right:0;inline-size:min(22.5rem,calc(100vw - 24px));max-block-size:min(82dvh,46rem);overflow:auto;padding:12px;border:1px solid var(--_ln);border-radius:14px;background:color-mix(in oklab,var(--_bg) 95%,transparent);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003);backdrop-filter:blur(18px)}
     .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
     h2,h3,h4,p{margin:0}
-    h2{font-size:13.5px;font-weight:650;letter-spacing:-.01em}
-    .note{margin-top:4px;font-size:11.5px;color:var(--_dim)}
-    .contrast-bar{margin-top:8px;padding:6px 8px;border-radius:8px;background:var(--_bg2);border:1px solid var(--_ln);font:500 11px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);font-variant-numeric:tabular-nums}
-    .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-    .tools button,.mode-btn,.chip-btn{padding:5px 9px;border:1px solid var(--_ln);border-radius:8px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11.5px;font-weight:500;transition:border-color 120ms ease}
-    .tools button:hover,.mode-btn:hover,.chip-btn:hover{border-color:var(--_ac)}
-    .group,details.sec{margin-top:11px;padding-top:10px;border-top:1px solid var(--_ln)}
-    .group h3,.sub-group h4,details.sec>summary{font-size:10.5px;font-weight:650;color:var(--_dim);text-transform:uppercase;letter-spacing:.06em}
-    .group h3,.sub-group h4{margin-bottom:8px}
-    .sub-group{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in oklab,var(--_ln) 70%,transparent)}
+    h2{font-size:13px;font-weight:650;letter-spacing:-.01em}
+    .note{margin-top:4px;font-size:11px;color:var(--_dim)}
+    .contrast-bar{padding:4px 7px;border-radius:6px;background:var(--_bg2);border:1px solid var(--_ln);font:500 10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .contrast-bar.sub{margin-top:7px}
+    .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+    .tools button,.mode-btn,.chip-btn,.pre-btn{padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500;transition:border-color 120ms ease}
+    .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover{border-color:var(--_ac)}
+    .group,details.sec{margin-top:10px;padding-top:9px;border-top:1px solid var(--_ln)}
+    .group h3,.sub-group h4,details.sec>summary{font-size:10px;font-weight:650;color:var(--_dim);text-transform:uppercase;letter-spacing:.06em}
+    .group h3,.sub-group h4{margin-bottom:7px}
+    .sub-group{margin-top:9px;padding-top:8px;border-top:1px solid color-mix(in oklab,var(--_ln) 70%,transparent)}
     details.sec>summary{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 0;user-select:none}
     details.sec>summary::after{content:'▸';font-size:10px;transition:transform 140ms ease}
     details.sec[open]>summary::after{transform:rotate(90deg)}
-    details.sec[open]>summary{margin-bottom:9px;color:var(--_ink)}
+    details.sec[open]>summary{margin-bottom:8px;color:var(--_ink)}
     .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
     .ctl{display:grid;gap:3px;font-size:11px;color:var(--_dim)}
-    .ctl select{padding:5px 6px;border:1px solid var(--_ln);border-radius:8px;background:var(--_bg);color:var(--_ink)}
+    .ctl select{padding:4px 6px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg);color:var(--_ink);font-size:11.5px}
+    .promo{display:grid;gap:6px;margin-bottom:8px}
+    .presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;align-items:center}
+    .pre-btn{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;line-height:1.2}
+    .pre-btn.active{border-color:var(--_ac);box-shadow:0 0 0 1px var(--_ac)}
+    .pre-sw{display:inline-block;inline-size:16px;block-size:10px;border-radius:3px;border:1px solid color-mix(in oklab,var(--_ink) 20%,transparent);flex:none}
+    .pre-del{margin-left:1px;padding:0 2px;border:0;background:none;color:var(--_dim);font-size:11px;line-height:1;cursor:pointer}
+    .pre-del:hover{color:var(--_ink)}
+    .pre-add{padding:3px 7px;border-style:dashed;color:var(--_dim)}
     .img-row{display:grid;gap:6px;margin-top:8px}
-    .img-drop{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 9px;border:1px dashed var(--_lns);border-radius:8px;background:var(--_bg2);cursor:pointer;font-size:11.5px}
+    .img-drop{display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 9px;border:1px dashed var(--_lns);border-radius:7px;background:var(--_bg2);cursor:pointer;font-size:11px}
     .img-drop input{display:none}
     .sample-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-    .sample-chips .chip-btn{padding:5px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sample-chips .chip-btn{padding:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .swatches{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
-    .sw-btn{inline-size:24px;block-size:24px;border-radius:999px;border:2px solid var(--_bg);box-shadow:0 0 0 1px var(--_lns);cursor:pointer;padding:0}
-    .defs{display:grid;gap:6px;margin:0}
-    div.r{display:grid;grid-template-columns:minmax(5.6rem,max-content) minmax(0,1fr);gap:6px 8px;align-items:center;padding-top:6px;border-top:1px solid color-mix(in oklab,var(--_ln) 65%,transparent)}
+    .sw-btn{inline-size:20px;block-size:20px;border-radius:999px;border:2px solid var(--_bg);box-shadow:0 0 0 1px var(--_lns);cursor:pointer;padding:0}
+    .defs{display:grid;gap:5px;margin:0}
+    div.r{display:grid;grid-template-columns:minmax(5.2rem,max-content) minmax(0,1fr);gap:5px 8px;align-items:center;padding-top:5px;border-top:1px solid color-mix(in oklab,var(--_ln) 55%,transparent)}
     div.r:first-child{border-top:0;padding-top:0}
     dt,dd{min-inline-size:0;margin:0}
-    .app-lbl{font-size:11.5px;font-weight:550;color:var(--_ink)}
-    code{font:11px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim)}
-    .tone-row{display:grid;grid-template-columns:2.1rem minmax(0,1fr);gap:6px;align-items:center}
+    .app-lbl{font-size:11.5px;font-weight:500;color:var(--_ink)}
+    code{font:10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim)}
+    .tone-row{display:flex;gap:6px;align-items:center}
+    .sw-pick{position:relative;display:inline-block;inline-size:16px;block-size:16px;border-radius:4px;border:1px solid color-mix(in oklab,var(--_ink) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--_bg) 25%,transparent);cursor:pointer;flex:none;transition:box-shadow 120ms ease}
+    .sw-pick:hover,.sw-pick:has(:focus-visible){box-shadow:0 0 0 2px var(--_ac)}
+    .sw-pick input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
     .range-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
-    .range-val{min-inline-size:3rem;text-align:right;font-variant-numeric:tabular-nums}
+    .range-val{min-inline-size:2.6rem;text-align:right;font-variant-numeric:tabular-nums}
     input{inline-size:100%;font:inherit;color:inherit}
-    input[type='color']{inline-size:2.1rem;block-size:1.85rem;padding:0;border:1px solid var(--_lns);border-radius:7px;background:var(--_bg);cursor:pointer}
-    input[type='text']{padding:5px 7px;border:1px solid var(--_ln);border-radius:7px;background:var(--_bg);font:11.5px/1.3 var(--font-mono,ui-monospace,monospace)}
+    input[type='text']{padding:3px 6px;border:1px solid var(--_ln);border-radius:5px;background:var(--_bg);font:11px/1.3 var(--font-mono,ui-monospace,monospace)}
     input[type='range']{accent-color:var(--_ac)}
     input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--_ac);outline-offset:2px}
     @media(max-width:40rem){:host(:not([anchor='inline'])){top:10px;right:10px}.panel{position:fixed;top:58px;right:10px;left:10px;inline-size:auto;max-block-size:calc(100dvh - 72px)}}
@@ -654,8 +667,9 @@
   const panel = (name = defaults.panelName, list = dmStyle.defs, opts = {}) => {
     const signal = opts.signal || defaults.signal, open = opts.open || defaults.open, help = opts.help || defaults.help
     const appDefs = Array.isArray(opts.appDefs) ? opts.appDefs.map(normDef) : [], baseList = list || dmStyle.defs
+    const appPresets = Array.isArray(opts.appPresets) ? opts.appPresets : [], promote = Array.isArray(opts.promote) ? opts.promote : []
     const allDefs = appDefs.length ? [...appDefs, ...baseList] : baseList
-    const isStandard = hasStd(baseList), hasAppDefs = appDefs.length > 0, isInline = opts.anchor === 'inline'
+    const isStandard = hasStd(baseList), hasAppDefs = appDefs.length > 0 || appPresets.length > 0 || promote.length > 0, isInline = opts.anchor === 'inline'
     const sigJs = pathJs(signal), helpAttr = help ? ` data-m-ex:.title@${help}` : '', parts = partitionDefs(baseList)
     const hexExpr = "dmStyle.oklchToHex(val) || '#ffffff'"
     dmStyle.panels[name] = allDefs
@@ -668,36 +682,105 @@
         return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + '${unit}'"></code></div>` : inp}</dd></div>`
       }
       const isOklch = k === 'tone' || d.format === 'oklch', tip = isOklch ? helpAttr : ''
-      return `<div class="r"><dt>${term}</dt><dd><div class="tone"><div class="tone-row"><input type="color" aria-label="${d.label} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:${path}@.input="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}" data-m-ex:.style.background-color@${path}="${hexExpr}" data-m-ex:.style.border-color@${path}="dmStyle.oklchToHex(val) || '#cbd5e1'"${tip}><input type="text" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></div></dd></div>`
+      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background@${path}="${hexExpr}"${tip}><input type="color" aria-label="${d.label} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:${path}@.input="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"${tip}></label><input type="text" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></dd></div>`
     }
 
     const selHtml = (label, aria, key, fallback, options) =>
       `<label class="ctl">${label}<select aria-label="${aria}" data-m-ex:.value@${signal}="(val && val.${key}) || '${fallback}'" data-m-ex:${signal}@.change="dmStyle.patchMeta(${sigJs}, { ${key}: val })">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`
 
-    const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${opts.appTitle || 'App'}</h3><div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
-    const tier2 = isStandard ? `<details class="sec" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${selHtml('Harmony', 'Color harmony', 'harmony', 'auto', HARMONIES.map((h) => [h, h[0].toUpperCase() + h.slice(1)]))}${selHtml('Typography', 'Typography pairing', 'fontPair', 'studio', Object.entries(FONT_PAIRS).map(([k, v]) => [k, v.label]))}${selHtml('Density', 'Density', 'density', 'comfortable', [['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']])}${selHtml('Radius', 'Radius preset', 'radiusPreset', 'soft', [['sharp', 'Sharp'], ['refined', 'Refined'], ['soft', 'Soft'], ['pill', 'Pill']])}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label><div class="sample-chips">${sampleImages.map((s) => `<button type="button" class="chip-btn" data-sample="${s.id}" title="Derive theme from ${s.name}">${s.name.split(' ')[0]}</button>`).join('')}</div></div><div class="swatches" data-swatches></div></details>` : ''
+    const stdControls = {
+      harmony: () => selHtml('Harmony', 'Color harmony', 'harmony', 'auto', HARMONIES.map((h) => [h, h[0].toUpperCase() + h.slice(1)])),
+      fontPair: () => selHtml('Font', 'Typography pairing', 'fontPair', 'studio', Object.entries(FONT_PAIRS).map(([k, v]) => [k, v.label])),
+      density: () => selHtml('Density', 'Density', 'density', 'comfortable', [['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']]),
+      radiusPreset: () => selHtml('Radius', 'Radius preset', 'radiusPreset', 'soft', [['sharp', 'Sharp'], ['refined', 'Refined'], ['soft', 'Soft'], ['pill', 'Pill']])
+    }
+    const promotedKeys = isStandard ? promote.filter((k) => stdControls[k]) : []
+    const tier2Keys = Object.keys(stdControls).filter((k) => !promotedKeys.includes(k))
+    const promoHtml = promotedKeys.length ? `<div class="${promotedKeys.length > 1 ? 'grid-2 ' : ''}promo">${promotedKeys.map((k) => stdControls[k]()).join('')}</div>` : ''
+    const presetsHtml = appPresets.length ? `<div class="presets" data-app-presets></div>` : ''
+    const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${opts.appTitle || 'App'}</h3>${presetsHtml}${promoHtml}<div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
+    const tier2 = isStandard ? `<details class="sec" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label><div class="sample-chips">${sampleImages.map((s) => `<button type="button" class="chip-btn" data-sample="${s.id}" title="Derive theme from ${s.name}">${s.name.split(' ')[0]}</button>`).join('')}</div></div><div class="swatches" data-swatches></div></details>` : ''
     const toolsBar = `<div class="tools"><button type="button" data-m-ex:${signal}@.click="(dmStyle.copy(${sigJs}, dmStyle.panels['${name}']), ${sigJs})">copy styles</button><button type="button" data-m-ex:${signal}@.click="dmStyle.promptImport(${sigJs}, dmStyle.panels['${name}'])">import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
     const fineGrained = `${toolsBar}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
     const tier3 = isStandard ? `<details class="sec" data-tier="3"><summary>Fine-Grain Tokens &amp; Export</summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
     const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Toggle light or dark mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'light' : 'dark' })"></button>` : ''
-    const contrastHtml = isStandard ? `<div class="contrast-bar" data-m-ex:.@${signal}="dmStyle.contrastBadge(val)"></div>` : ''
+    const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
+    const noteTxt = opts.note !== undefined ? String(opts.note) : ''
+    const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.@${signal}="dmStyle.contrastBadge(val)"></div>` : ''
+    const headHtml = titleTxt ? `<div class="head"><h2>${titleTxt}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}`
     const icon = opts.icon != null ? String(opts.icon) : '◐', trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${opts.triggerLabel}</span>` : ''
-    const noteHtml = opts.note !== '' ? `<p class="note">${opts.note || 'OKLCH tokens with APCA contrast. Copy styles exports the live :root sheet.'}</p>` : ''
 
-    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${opts.title || 'Style inspector'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel"><div class="head"><h2>${opts.title || 'Style studio'}</h2>${modeBtn}</div>${noteHtml}${contrastHtml}${appSection}${tier2}${tier3}</section></details>`, {
+    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${titleTxt || opts.triggerLabel || 'Style'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
         if (isInline && !host.hasAttribute('anchor')) host.setAttribute('anchor', 'inline')
-        const drawer = root.querySelector('details.drawer'), openKey = pathCamel(open.toLowerCase())
+        const drawer = root.querySelector('details.drawer'), openKey = pathCamel(open.toLowerCase()), sigKey = pathCamel(signal.toLowerCase())
         const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
         const onKey = (e) => { if (e.key === 'Escape' && drawer && drawer.open) { e.stopPropagation(); closeDrawer() } }
         const onOutside = (e) => { if (isInline && drawer && drawer.open && !(e.composedPath ? e.composedPath().includes(host) : host.contains(e.target))) closeDrawer() }
         document.addEventListener('keydown', onKey)
         if (isInline) document.addEventListener('pointerdown', onOutside)
         const cleanups = [() => { document.removeEventListener('keydown', onKey); if (isInline) document.removeEventListener('pointerdown', onOutside) }]
+
+        const preBox = root.querySelector('[data-app-presets]')
+        if (preBox && appPresets.length) {
+          const storeKey = opts.persist ? `${opts.persist}.presets` : ''
+          let custom = []
+          if (storeKey) try { const raw = globalThis.localStorage && localStorage.getItem(storeKey); if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) custom = arr } } catch (_) {}
+          const saveCustom = () => { if (storeKey) try { globalThis.localStorage && localStorage.setItem(storeKey, JSON.stringify(custom)) } catch (_) {} }
+          const colorKeys = appDefs.filter((d) => defKind(d) === 'color' || defKind(d) === 'tone').map((d) => d.key)
+          const renderPresets = () => {
+            preBox.innerHTML = ''
+            const cur = readSig(signal) || {}
+            const all = [...appPresets.map((p) => ({ ...p, _c: false })), ...custom.map((p, i) => ({ ...p, _c: true, _i: i }))]
+            all.forEach((p) => {
+              const vals = p.vals || {}, keys = Object.keys(vals)
+              const colors = keys.map((k) => oklchToHex(vals[k]) || vals[k]).filter((v) => typeof v === 'string' && v.startsWith('#'))
+              const active = keys.length > 0 && keys.every((k) => String(cur[k] || '').toLowerCase() === String(vals[k] || '').toLowerCase())
+              const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn' + (active ? ' active' : ''), title: p.name })
+              if (colors.length) {
+                const sw = Object.assign(document.createElement('span'), { className: 'pre-sw' })
+                sw.style.background = colors.length > 1 ? `linear-gradient(90deg,${colors.join(',')})` : colors[0]
+                b.appendChild(sw)
+              }
+              b.appendChild(document.createTextNode(p.name))
+              b.addEventListener('click', () => {
+                if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, { ...(readSig(signal) || {}), ...vals })
+                renderPresets()
+              })
+              if (p._c) {
+                const del = Object.assign(document.createElement('span'), { className: 'pre-del', textContent: '×', title: `Remove ${p.name}` })
+                del.setAttribute('role', 'button')
+                del.setAttribute('aria-label', `Remove ${p.name}`)
+                del.addEventListener('click', (e) => { e.stopPropagation(); custom.splice(p._i, 1); saveCustom(); renderPresets() })
+                b.appendChild(del)
+              }
+              preBox.appendChild(b)
+            })
+            if (colorKeys.length) {
+              const add = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn pre-add', textContent: '+ New', title: 'Save current colors as a new scheme' })
+              add.addEventListener('click', () => {
+                const now = readSig(signal) || {}, vals = {}
+                colorKeys.forEach((k) => { if (now[k] != null) vals[k] = now[k] })
+                const nameInp = typeof globalThis.prompt === 'function' ? globalThis.prompt('Scheme name', `Custom ${custom.length + 1}`) : `Custom ${custom.length + 1}`
+                const lbl = nameInp && String(nameInp).trim()
+                if (!lbl) return
+                custom.push({ name: lbl, vals })
+                saveCustom()
+                renderPresets()
+              })
+              preBox.appendChild(add)
+            }
+          }
+          renderPresets()
+          const onInput = () => renderPresets()
+          root.addEventListener('input', onInput)
+          cleanups.push(() => root.removeEventListener('input', onInput))
+        }
+
         if (isStandard) {
-          const swBox = root.querySelector('[data-swatches]'), fileInp = root.querySelector('input[type=file]'), sigKey = pathCamel(signal.toLowerCase())
+          const swBox = root.querySelector('[data-swatches]'), fileInp = root.querySelector('input[type=file]')
           const applyPalette = (pal) => {
             if (!pal || !pal.swatches || !pal.swatches.length) return
             const { mode: _m, ...keep } = readSig(signal) || {}

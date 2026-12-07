@@ -88,6 +88,8 @@ dmStyle.pin(document.getElementById('b'), { signal: 'b.style', panelName: 'b-sty
 | `defs` | `dmStyle.defs` | Base token definitions |
 | `appDefs` | `[]` | Tier 1 app controls: `{ key, css, label, kind: 'color'\|'tone'\|'range', min?, max?, step?, unit?, def, format?: 'hex'\|'oklch' }` |
 | `appTitle` | `'App'` | Heading for the Tier 1 section |
+| `appPresets` | `[]` | Tier 1 quick-switch presets: `{ name, vals: { key: val, ... } }` rendered with dual/single gradient swatches plus a `+ New` custom preset button (saved under `${persist}.presets` when `persist` is set) |
+| `promote` | `[]` | Theme controls (`'fontPair'`, `'harmony'`, `'density'`, `'radiusPreset'`) promoted from Tier 2 into Tier 1 without duplication |
 | `anchor` | `'floating'` | `'floating'` (fixed top-right FAB) or `'inline'` (compact toolbar button, right-aligned dropdown; auto-dismisses on outside click or `Escape`) |
 | `mount` | `root` | Container element where the panel custom element is appended when created |
 | `target` | `root` | Element receiving the generated CSS variables and `color-scheme` (useful when `data-m-si` lives on `#app` while CSS tokens should apply to `document.documentElement`) |
@@ -95,8 +97,8 @@ dmStyle.pin(document.getElementById('b'), { signal: 'b.style', panelName: 'b-sty
 | `icon` | `'◐'` | Icon glyph inside the trigger button |
 | `persist` | `''` | `localStorage` key; hydrates merged defaults on `pin()` and saves on every change (`try/catch` guarded) |
 | `onChange` | `null` | `(vals, vars) => void` invoked whenever `applyVars` runs from `pin` |
-| `title` | `'Style studio'` | Drawer heading |
-| `note` | default note | Subtitle line (`''` hides it) |
+| `title` | `''` (inline) / `'Style studio'` | Drawer heading (`''` omits the heading and puts contrast badge + mode toggle on one compact row) |
+| `note` | `''` | Optional subtitle line (`''` hides it) |
 
 ---
 
