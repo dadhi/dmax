@@ -682,7 +682,7 @@
         return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + '${unit}'"></code></div>` : inp}</dd></div>`
       }
       const isOklch = k === 'tone' || d.format === 'oklch', tip = isOklch ? helpAttr : ''
-      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background@${path}="${hexExpr}"${tip}><input type="color" aria-label="${d.label} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:${path}@.input="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"${tip}></label><input type="text" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></dd></div>`
+      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background-color@${path}="${hexExpr}"${tip}><input type="color" aria-label="${d.label} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:.style.background-color@${path}="${hexExpr}" data-m-ex:${path}@.input="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"${tip}></label><input type="text" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></dd></div>`
     }
 
     const selHtml = (label, aria, key, fallback, options) =>
