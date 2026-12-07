@@ -558,6 +558,22 @@
     return `Text Lc ${body.absLc} (${body.ratio}:1 ${body.grade}) · Accent Lc ${btn.absLc}`
   }
 
+  const contrastHelp = (vals) => {
+    const v = vals || initVals(defs)
+    const body = contrastInfo(v.toneInk || 'oklch(24% .025 255)', v.toneBg || 'oklch(98% .008 250)')
+    const accStr = v.toneAccent || 'oklch(56% .175 257)', acc = parseOklch(accStr)
+    const btn = contrastInfo(bestOn(accStr, 84, acc ? acc.H : 257), accStr)
+    const bodyNote = body.absLc >= 75 ? 'Body text is crisp (target Lc >= 75).'
+      : body.absLc >= 60 ? 'Body text is acceptable for large/bold text, slightly low for small copy (target Lc >= 75).'
+      : 'Body text contrast is low: adjust Page background or Primary text in Fine-Grain Tokens, or toggle Light/Dark.'
+    const btnNote = btn.absLc >= 60 ? 'Accent label contrast is readable (target Lc >= 60).'
+      : 'Accent label contrast is low: adjust Accent lightness in Fine-Grain Tokens.'
+    return 'Live readability check (informational — nothing to do unless a score drops while customizing):\n'
+      + `• Text Lc ${body.absLc} (${body.ratio}:1 ${body.grade}): APCA lightness contrast (0–108, >= 75 for body text) and WCAG 2.1 ratio (AA >= 4.5:1, AAA >= 7:1) of Primary text on Page background.\n`
+      + `• Accent Lc ${btn.absLc}: APCA contrast (>= 60 target) of text/icons drawn on the Accent color.\n`
+      + `${bodyNote} ${btnNote}`
+  }
+
   const loadImageSrc = (src, cb) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
@@ -614,7 +630,7 @@
     h2,h3,h4,p{margin:0}
     h2{font-size:13px;font-weight:650;letter-spacing:-.01em}
     .note{margin-top:4px;font-size:11px;color:var(--_dim)}
-    .contrast-bar{padding:4px 7px;border-radius:6px;background:var(--_bg2);border:1px solid var(--_ln);font:500 10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .contrast-bar{padding:4px 7px;border-radius:6px;background:var(--_bg2);border:1px solid var(--_ln);font:500 10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
     .contrast-bar.sub{margin-top:7px}
     .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
     .tools button,.mode-btn,.chip-btn,.pre-btn{padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500;transition:border-color 120ms ease}
@@ -716,7 +732,7 @@
     const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Toggle light or dark mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'light' : 'dark' })"></button>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
-    const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.@${signal}="dmStyle.contrastBadge(val)"></div>` : ''
+    const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.@${signal}="dmStyle.contrastBadge(val)" data-m-ex:.title@${signal}="dmStyle.contrastHelp(val)"></div>` : ''
     const headHtml = titleTxt ? `<div class="head"><h2>${titleTxt}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}`
     const icon = opts.icon != null ? String(opts.icon) : '◐', trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${opts.triggerLabel}</span>` : ''
 
@@ -886,7 +902,7 @@
     defs, panels: {}, FONT_PAIRS, HARMONIES, sampleImages,
     initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
     oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, parseOklch, formatOklch,
-    apcaLc, wcagRatio, contrastInfo, bestOn, contrastBadge,
+    apcaLc, wcagRatio, contrastInfo, bestOn, contrastBadge, contrastHelp,
     deriveTheme, deriveSemanticVars, patchMeta,
     extractPaletteFromPixels, extractPaletteFromImage, themeFromPalette, loadImageSrc, loadImageFile,
     panel, pin
