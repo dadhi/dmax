@@ -396,6 +396,15 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.strictEqual(cPills.length, 2, 'contrast bar renders two color-coded pills (Text + Accent)')
   assert(cPills[0].getAttribute('data-level') === 'good' && cPills[1].getAttribute('data-level') === 'good', 'default light theme pills are green (good)')
   assert.strictEqual(window.dmStyle.contrastLevel({ toneBg: 'oklch(80% .01 250)', toneInk: 'oklch(70% .01 250)' }, 'text'), 'bad', 'low-contrast text reports bad')
+  assert(proShadow.querySelector('style').textContent.includes('details.drawer[open] .fab .fab-ico{transform:rotate(90deg)}'), 'drawer open rotates trigger icon by 90deg')
+
+  const iconOnlyHost = document.createElement('div')
+  document.body.appendChild(iconOnlyHost)
+  window.dmStyle.pin(iconOnlyHost, { signal: 'viz5.style', open: 'viz5.open', panelName: 'viz-style-panel-5', anchor: 'inline', triggerLabel: '', title: '' })
+  const iconFab = iconOnlyHost.querySelector('viz-style-panel-5').shadowRoot.querySelector('summary.fab')
+  assert(iconFab.classList.contains('inline') && iconFab.classList.contains('icon-only'), 'empty triggerLabel on inline anchor renders compact icon-only trigger')
+  assert.strictEqual(iconFab.querySelector('.fab-lbl'), null, 'icon-only trigger omits text label')
+  assert.strictEqual(iconFab.getAttribute('title'), 'Style', 'icon-only trigger keeps Style tooltip')
 
   console.log('dmStyle smoke test passed')
 })().catch((err) => {

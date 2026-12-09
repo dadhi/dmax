@@ -637,8 +637,11 @@
     summary::-webkit-details-marker{display:none}
     .fab{display:inline-grid;place-items:center;inline-size:40px;block-size:40px;border-radius:999px;border:1px solid var(--_lns);background:color-mix(in oklab,var(--_bg) 86%,transparent);color:var(--_ink);box-shadow:var(--shadow-2,0 8px 24px #0002);backdrop-filter:blur(12px);transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}
     .fab.inline,:host([anchor='inline']) .fab{display:inline-flex;align-items:center;justify-content:center;gap:5px;inline-size:auto;min-inline-size:32px;block-size:32px;padding:0 9px;border-radius:var(--radius-1,8px);box-shadow:var(--shadow-1,0 1px 2px #0001);font-size:12px;font-weight:550;white-space:nowrap}
+    .fab.inline.icon-only,:host([anchor='inline']) .fab.icon-only{min-inline-size:28px;block-size:28px;padding:0;font-size:14px}
+    .fab-ico{display:inline-block;line-height:1;transition:transform 180ms ease}
     .fab:hover{transform:translateY(-1px);border-color:var(--_ac)}
     details.drawer[open] .fab{background:var(--_ac);color:var(--_acon);border-color:transparent}
+    details.drawer[open] .fab .fab-ico{transform:rotate(90deg)}
     .panel{position:absolute;top:calc(100% + 8px);right:0;inline-size:min(22.5rem,calc(100vw - 24px));max-block-size:min(82dvh,46rem);overflow:auto;padding:12px;border:1px solid var(--_ln);border-radius:14px;background:color-mix(in oklab,var(--_bg) 95%,transparent);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003);backdrop-filter:blur(18px)}
     .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
     h2,h3,h4,p{margin:0}
@@ -758,7 +761,7 @@
     const headHtml = titleTxt ? `<div class="head"><h2>${titleTxt}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}`
     const icon = opts.icon != null ? String(opts.icon) : '◐', trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${opts.triggerLabel}</span>` : ''
 
-    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${titleTxt || opts.triggerLabel || 'Style'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
+    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${titleTxt || opts.triggerLabel || 'Style'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
