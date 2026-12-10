@@ -550,12 +550,17 @@
     }))
   }
 
+  // The pills, levels and tooltip each ask on every signal change: keyed by the tone strings, since the signal object mutates in place.
+  let lastKey, lastMetrics
   const contrastMetrics = (vals) => {
     const v = vals || initVals(defs)
-    const body = contrastInfo(v.toneInk || 'oklch(24% .025 255)', v.toneBg || 'oklch(98% .008 250)')
-    const accStr = v.toneAccent || 'oklch(56% .175 257)', acc = parseOklch(accStr)
+    const ink = v.toneInk || 'oklch(24% .025 255)', bg = v.toneBg || 'oklch(98% .008 250)', accStr = v.toneAccent || 'oklch(56% .175 257)'
+    const key = ink + '|' + bg + '|' + accStr
+    if (key === lastKey) return lastMetrics
+    const body = contrastInfo(ink, bg), acc = parseOklch(accStr)
     const btn = contrastInfo(bestOn(accStr, 84, acc ? acc.H : 257), accStr)
-    return {
+    lastKey = key
+    return lastMetrics = {
       body, btn,
       textLevel: body.absLc >= 75 ? 'good' : body.absLc >= 60 ? 'warn' : 'bad',
       accentLevel: btn.absLc >= 60 ? 'good' : btn.absLc >= 45 ? 'warn' : 'bad'
