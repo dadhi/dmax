@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — contacts: search, infinite scroll, bulk update</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
+    body { margin: 0 auto; max-width: 46rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    h1 { font-size: 1.4rem; margin: .25rem 0 }
+    p { margin: .4rem 0 }
+    code { font: 13px ui-monospace, Consolas, monospace }
+    table { width: 100%; border-collapse: collapse }
+    th, td { padding: .3rem .5rem; border-bottom: 1px solid var(--line); text-align: left }
+    caption { text-align: left; color: var(--muted) }
+    button, input, select { font: inherit }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+    search, form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 }
+    fieldset { display: contents }
+    output { color: var(--muted) }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"q":"","count":60}' data-m-get@_init+q="/api/contacts">
+    <p><a href="../index.html">← back to index.html</a></p>
+    <h1>Contacts: search, infinite scroll, bulk update</h1>
+    <p>One table does the jobs of Datastar's <a href="https://data-star.dev/examples/active_search">active search</a>, <a href="https://data-star.dev/examples/infinite_scroll">infinite scroll</a> and <a href="https://data-star.dev/examples/bulk_update">bulk update</a>. The search request carries only <code>q</code>, not every signal. Bulk update is a plain form, so it needs no array signal and no select-all effect: 22 lines of page markup.</p>
+    <p>Read <code>data-m-get^debounce.200^stat._s@.input+q="/api/contacts"</code> as: on <code>input</code>, wait 200 ms, GET <code>/api/contacts</code> with signal <code>q</code>, and keep the request status in <code>_s</code>.</p>
+
+    <!-- data-m-get^form sends no fields, so the search input is bound to the signal q and sent with +q -->
+    <search>
+      <input type="search" placeholder="Search contacts" aria-label="Search contacts"
+             data-m-ex@.input^rw@q
+             data-m-get^debounce.200^stat._s@.input+q="/api/contacts">
+      <output data-m-ex:.="dm._s.busy ? 'Searching…' : dm.count + ' matches'"></output>
+    </search>
+
+    <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". The form resets itself when the answer completes, so no tick outlives its request -->
+    <form id="bulk" data-m-put^form^stat._bulk@.submit^prevent="/api/contacts/status"
+          data-m-ex@_bulk.complete="val && el.reset()">
+      <fieldset data-m-ex:.disabled@_bulk.busy>
+        <select name="status" aria-label="New status"><option>active</option><option>inactive</option></select>
+        <button>Apply to selected</button>
+      </fieldset>
+    </form>
+
+    <table>
+      <caption>Contacts</caption>
+      <thead><tr><th>Select</th><th>Name</th><th>Email</th><th>Status</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+    </table>
+  </main>
+
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- fake server: exactly what a real backend would send ----
+    const sse = (event, ...lines) => 'event: ' + event + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+    const FIRST = 'Ada Ben Cleo Dev Eli Fay Gus Hana Ivo Jun Kit Lena'.split(' '), LAST = 'Park Ito Rossi Cole Nair'.split(' ')
+    const contacts = LAST.flatMap((l) => FIRST.map((f) => ({ name: f + ' ' + l, email: (f + '.' + l).toLowerCase() + '@example.test', status: 'active' })))
+    contacts.forEach((c, i) => (c.id = i + 1))
+    const row = (c) => `<tr id="c${c.id}"><td><input type="checkbox" name="ids" value="${c.id}" form="bulk" aria-label="Select ${esc(c.name)}"></td><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${c.status}</td></tr>`
+    // the sentinel: when it scrolls into view it fetches the next page
+    const more = (n) => `<tr id="more" data-page="${n}" data-m-get@_viewed+q="'/api/contacts?page=' + el.dataset.page"><td colspan="4">Loading…</td></tr>`
+
+    const routes = [
+      ['GET', /\/api\/contacts$/, ({ get }) => {
+        const n = +get.get('page') || 1, hits = contacts.filter((c) => c.name.toLowerCase().includes((get.get('q') || '').toLowerCase()))
+        const rows = hits.slice((n - 1) * 20, n * 20).map(row).join(''), next = hits.length > n * 20
+        // @_viewed fires on a change of visibility only, so the sentinel is replaced, not morphed
+        if (n > 1) return sse('dm-elements', 'selector #more', 'mode before', 'html ' + rows) + (next ? sse('dm-elements', 'selector #more', 'mode replace', 'html ' + more(n + 1)) : sse('dm-elements', 'selector #more', 'mode remove'))
+        return sse('dm-element', `<tbody id="rows">${rows || '<tr><td colspan="4">No matches</td></tr>'}${next ? more(2) : ''}</tbody>`) + sse('dm-signals', JSON.stringify({ count: hits.length }))
+      }],
+      ['PUT', /\/api\/contacts\/status$/, ({ form }) => {
+        const hit = contacts.filter((c) => form.getAll('ids').includes('' + c.id))
+        hit.forEach((c) => (c.status = form.get('status')))
+        return hit.length ? sse('dm-element', hit.map(row).join('')) : ''
+      }]
+    ]
+    const LAG = +new URLSearchParams(location.search).get('ms') || 60, realFetch = window.fetch && window.fetch.bind(window)
+    window.fakeServer = { contacts }
+    window.fetch = async (url, init = {}) => {
+      const u = new URL(url, location.href), hit = routes.find(([m, re]) => m === (init.method || 'GET') && re.test(u.pathname))
+      if (!hit) return realFetch(url, init)
+      await new Promise((go) => setTimeout(go, LAG))
+      const text = hit[2]({ get: u.searchParams, form: new URLSearchParams(init.body || '') })
+      return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => text }
+    }
+  </script>
+</body>
+</html>

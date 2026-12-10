@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — contacts: edit in a dialog</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257); --bad: oklch(55% .2 25) }
+    body { margin: 0 auto; max-width: 46rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    h1 { font-size: 1.4rem; margin: .25rem 0 }
+    h2 { font-size: 1.1rem; margin: 0 0 .5rem }
+    p { margin: .4rem 0 }
+    code { font: 13px ui-monospace, Consolas, monospace }
+    table { width: 100%; border-collapse: collapse }
+    th, td { padding: .3rem .5rem; border-bottom: 1px solid var(--line); text-align: left }
+    caption { text-align: left; color: var(--muted) }
+    button, input { font: inherit }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+    dialog { border: 1px solid var(--line); border-radius: .75rem; padding: 1rem 1.25rem }
+    dialog::backdrop { background: oklch(25% .03 255 / .4) }
+    dialog[open] { opacity: 1; transition: opacity .2s }
+    @starting-style { dialog[open] { opacity: 0 } }
+    label { display: grid; gap: .15rem; margin: .5rem 0 }
+    input:user-invalid { outline: 2px solid var(--bad) }
+    output { display: block; min-height: 1.5em; color: var(--bad) }
+    #toast { color: var(--muted); min-height: 1.5em }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"err":{}}' data-m-get@_init="/api/contacts">
+    <p><a href="../index.html">← back to index.html</a></p>
+    <h1>Contacts: edit in a dialog</h1>
+    <p>Edit and validation in one dialog, as in Datastar's <a href="https://data-star.dev/examples/click_to_edit">click to edit</a> and <a href="https://data-star.dev/examples/inline_validation">inline validation</a>. Opening, closing, focus and Esc belong to the platform (<code>&lt;dialog&gt;</code> with <code>commandfor</code>, available in all engines since Dec 2025), so dmax only fills the form and saves it. <code>required</code>, <code>type=email</code> and <code>minlength</code> are client rules with no request: the one rule only the server knows (a taken email) costs one request per pause, not one per keystroke. 14 lines of page markup plus a 7-line form fragment from the server, and none for the dialog logic.</p>
+    <p>Read <code>data-m-ex:.set-custom-validity@err.email="val || ''"</code> as: whenever signal <code>err.email</code> changes, call <code>setCustomValidity</code> on this input with its message, so the browser blocks Save and styles the field.</p>
+
+    <table>
+      <caption>Contacts</caption>
+      <thead><tr><th>Name</th><th>Email</th><th>Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="3">Loading…</td></tr></tbody>
+    </table>
+    <p id="toast" role="status"></p>
+
+    <!-- a morph strips an open attribute the browser set, so the server never patches the dialog itself, only the form inside it -->
+    <dialog id="edit" aria-labelledby="edit-title" closedby="any">
+      <p hidden data-m-sh^hidden@_load.busy>Loading…</p>
+      <div data-m-ex:.hidden@_load.busy><form id="edit-form" method="dialog"></form></div>
+    </dialog>
+  </main>
+
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- fake server: exactly what a real backend would send ----
+    const sse = (event, ...lines) => 'event: ' + event + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+    const contacts = [['Ada Park', 'ada.park'], ['Ben Ito', 'ben.ito'], ['Cleo Rossi', 'cleo.rossi'], ['Dev Cole', 'dev.cole'], ['Eli Nair', 'eli.nair']]
+      .map(([name, email], i) => ({ id: i + 1, name, email: email + '@example.test' }))
+    const row = (c) => `<tr id="c${c.id}"><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td><button aria-label="Edit ${esc(c.name)}" commandfor="edit" command="show-modal" data-m-get^stat._load@.click="/api/contacts/${c.id}/form">Edit</button></td></tr>`
+    const form = (c) => `<form id="edit-form" method="dialog" data-m-put^form@.submit="/api/contacts/${c.id}">
+      <h2 id="edit-title">Edit contact</h2>
+      <label>Name <input name="name" value="${esc(c.name)}" required minlength="2" data-m-ex@_load.busy="val || el.focus()"></label>
+      <label>Email <input name="email" type="email" value="${esc(c.email)}" required
+        data-m-post^form^debounce.300@.input="/api/contacts/${c.id}/check" data-m-ex:.set-custom-validity@err.email="val || ''"></label>
+      <output data-m-ex:.@err.email></output>
+      <button>Save</button> <button type="button" commandfor="edit" command="close">Cancel</button>
+    </form>`.replace(/\n\s*/g, ' ') // a dm-elements field is one line
+    const takenBy = (id, email) => contacts.find((c) => c.id !== id && c.email === email.toLowerCase())
+    const toast = (text) => sse('dm-element', `<p id="toast" role="status">${text}</p>`)
+
+    const routes = [
+      ['GET', /\/api\/contacts$/, () => sse('dm-element', `<tbody id="rows">${contacts.map(row).join('')}</tbody>`)],
+      // each contact gets a fresh form: replaced, not morphed into the last one
+      ['GET', /\/api\/contacts\/(\d+)\/form$/, (_, id) => sse('dm-elements', 'selector #edit-form', 'mode replace', 'html ' + form(contacts[id - 1])) + sse('dm-signals', '{"err":{"email":null}}')],
+      ['POST', /\/api\/contacts\/(\d+)\/check$/, ({ form: f }, id) => {
+        const other = takenBy(+id, f.get('email') || '')
+        return sse('dm-signals', JSON.stringify({ err: { email: other ? 'Already used by ' + other.name : null } }))
+      }],
+      ['PUT', /\/api\/contacts\/(\d+)$/, ({ form: f }, id) => {
+        const c = contacts[id - 1], name = (f.get('name') || '').trim(), email = f.get('email') || ''
+        if (name.length < 2 || takenBy(c.id, email)) return toast('Not saved: ' + (name.length < 2 ? 'name too short' : 'email already used'))
+        Object.assign(c, { name, email })
+        return sse('dm-element', row(c)) + toast('Saved')
+      }]
+    ]
+    const LAG = +new URLSearchParams(location.search).get('ms') || 60, realFetch = window.fetch && window.fetch.bind(window)
+    window.fakeServer = { contacts }
+    window.fetch = async (url, init = {}) => {
+      const u = new URL(url, location.href), hit = routes.find(([m, re]) => m === (init.method || 'GET') && re.test(u.pathname))
+      if (!hit) return realFetch(url, init)
+      await new Promise((go) => setTimeout(go, LAG))
+      const text = hit[2]({ get: u.searchParams, form: new URLSearchParams(init.body || '') }, ...hit[1].exec(u.pathname).slice(1))
+      return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => text }
+    }
+  </script>
+</body>
+</html>

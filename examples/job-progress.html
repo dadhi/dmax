@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — one POST, a stream of progress</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257); --bad: oklch(55% .2 25) }
+    body { margin: 0 auto; max-width: 36rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    h1 { font-size: 1.4rem; margin: .25rem 0 }
+    p { margin: .4rem 0 }
+    code { font: 13px ui-monospace, Consolas, monospace }
+    button, input { font: inherit }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+    form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 }
+    input[type=number] { width: 5rem }
+    progress { width: 100%; height: 1rem; accent-color: var(--accent) }
+    output { display: block; font-weight: 600 }
+    ol { padding-left: 1.25rem }
+    .err { color: var(--bad) }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"job":{"pct":0,"stage":"Idle"}}'>
+    <p><a href="../index.html">← back to index.html</a></p>
+    <h1>One POST, a stream of progress</h1>
+    <p>A long job that reports as it goes, like Datastar's <a href="https://data-star.dev/examples/progress_bar">progress bar</a>, where the server re-sends a whole SVG on every tick. Here a tick is one number (about 60 bytes with its framing) written into a native <code>&lt;progress&gt;</code>, and the log grows by <code>append</code>. A row can be rejected and the job still finishes. The Import button is busy exactly while the answer streams, and Cancel is <code>abort</code> on the same status: no indicator signal to declare. 12 lines of markup.</p>
+    <p>Read <code>data-m-post^form^stat._job@.submit^prevent="/api/import"</code> as: on submit, POST the form to <code>/api/import</code>, stop the page's own submit, and keep the request status (<code>busy</code>, <code>abort</code>, <code>open</code>) in <code>_job</code>.</p>
+
+    <form data-m-post^form^stat._job@.submit^prevent="/api/import">
+      <label>Rows <input name="rows" type="number" value="40" min="1" max="200" required></label>
+      <button data-m-ex:.disabled@_job.busy>Import</button>
+      <!-- stopping is the client's choice, so the client sets the stage -->
+      <button type="button" data-m-ex:.disabled@!_job.busy data-m-ex:job.stage@.click="(dm._job.abort(), 'Cancelled')">Cancel</button>
+    </form>
+    <progress max="100" value="0" aria-label="Import progress" data-m-ex:.value@job.pct></progress>
+    <output data-m-ex:.@job.stage></output>
+    <ol id="log" aria-live="polite"></ol>
+  </main>
+
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- fake server: exactly what a real backend would send ----
+    const sse = (event, ...lines) => 'event: ' + event + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+    const enc = new TextEncoder(), TICK = +new URLSearchParams(location.search).get('ms') || 150, realFetch = window.fetch && window.fetch.bind(window)
+    window.fakeServer = { live: 0 } // running jobs
+
+    // the answer to POST /api/import: one event every TICK ms, then the body ends
+    const importJob = (rows, signal) => {
+      const bad = rows >= 17 ? 1 : 0 // row 17 has no SKU
+      const stage = (pct, text) => sse('dm-signals', JSON.stringify({ job: { pct, stage: text } }))
+      const log = (html) => sse('dm-elements', 'selector #log', 'mode append', 'html ' + html)
+      const events = [sse('dm-element', '<ol id="log" aria-live="polite"></ol>'), stage(0, 'Validating'), log(`<li>Validated ${rows} rows</li>`), stage(45, 'Saving'),
+        bad && log('<li class="err">Row 17: missing SKU</li>'), stage(80, 'Indexing'), log('<li>Index rebuilt</li>'), stage(100, `Done: ${rows - bad} saved, ${bad} rejected`)].filter(Boolean)
+      let timer, over
+      const stop = () => over || (over = 1, clearTimeout(timer), fakeServer.live--)
+      return new ReadableStream({
+        start(c) {
+          fakeServer.live++
+          signal.addEventListener('abort', () => (stop(), c.error(new DOMException('aborted', 'AbortError'))))
+          const next = () => events.length ? (c.enqueue(enc.encode(events.shift())), timer = setTimeout(next, TICK)) : (stop(), c.close())
+          next()
+        },
+        cancel: stop
+      })
+    }
+    window.fetch = async (url, init = {}) => {
+      if (!/\/api\/import$/.test(new URL(url, location.href).pathname)) return realFetch(url, init)
+      const body = importJob(+new URLSearchParams(init.body).get('rows') || 0, init.signal)
+      return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, body }
+    }
+  </script>
+</body>
+</html>
