@@ -1493,6 +1493,8 @@
       if (ids) for (const id in ids) if (ids[id].parentNode === from) from.removeChild(ids[id])
     }
 
+    // The option the markup selects: the first with a selected attribute, else in a drop-down the first enabled one.
+    const markupSelIdx = (s, i = Array.prototype.findIndex.call(s.options, (o) => o.defaultSelected)) => i >= 0 || s.multiple || s.size > 1 ? i : Array.prototype.findIndex.call(s.options, (o) => !o.disabled)
     let _morphActiveEl = null
     const doneMorph = (root) => root && (_morphActiveEl = null)
     // Update from in place without disturbing matched-node listeners or cleanup state.
@@ -1521,7 +1523,7 @@
       let selStart = -1, selEnd = -1, selDir = 'none', selVal = null, selIdx = -1
       if (isFocused && (tag === 'INPUT' || tag === 'TEXTAREA')) {
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
-      } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
+      } else if (tag === 'SELECT' && (isFocused || !from.multiple && from.selectedIndex !== markupSelIdx(from))) selVal = from.value, selIdx = from.selectedIndex // a user's pick wins, as in an edited input
       const ch = fa || ta ? updateAttrs(from, to) : 0, skipKids = (fa && noChildren(from)) || (ta && noChildren(to)) || WC_NO_CHILDREN.has(from.constructor)
       if (!ch && (skipKids || (!fromFirst && !toFirst))) return doneMorph(root)
       if (!ch && !skipKids && textOnly && (!isFocused || fromFirst.nodeValue === toFirst.nodeValue)) {
@@ -1536,9 +1538,9 @@
       // the server markup lacks what bindings wrote (a bound class, title, style, textContent): replay the element's view bindings now, in this task
       if (ch) for (const sub of _cleanupBoundSubs.get(from) || NIL) if (sub.view) invokeBoundSub(sub)
       if (isFocused && selStart >= 0) { try { from.setSelectionRange(selStart, selEnd, selDir) } catch (_) {} }
-      else if (isFocused && tag === 'SELECT') {
-        from.value = selVal
-        if (from.value !== selVal && selIdx >= 0 && selIdx < from.options.length) from.selectedIndex = selIdx
+      else if (selVal !== null) {
+        from.value = selVal // gone from the new options: a focused select keeps its place, an unfocused one takes the markup's pick
+        if (from.value !== selVal) from.selectedIndex = isFocused && selIdx >= 0 && selIdx < from.options.length ? selIdx : markupSelIdx(from)
       }
       doneMorph(root)
     }

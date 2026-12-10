@@ -58,3 +58,23 @@ test('data-m-v skips unchanged subtrees (including empty stubs) and morphs when 
   assert.strictEqual(document.querySelector('#s p').textContent, 'plain')
   assert.strictEqual(document.getElementById('s').hasAttribute('data-m-v'), false)
 })
+
+test('a morph keeps the option the user picked in an unfocused select; an untouched one follows the server', async () => {
+  const sel = (id, on) => `<select id="${id}"><option value="a"${on === 'a' ? ' selected' : ''}>A</option><option value="b">B</option><option value="c"${on === 'c' ? ' selected' : ''}>C</option></select>`
+  const { window, document } = await page(`<form id="f">${sel('u', 'a')}${sel('t', 'a')}</form>`)
+  document.getElementById('u').value = 'b'
+  patch(window, `<form id="f">${sel('u', 'c')}${sel('t', 'c')}</form>`)
+  assert.strictEqual(document.getElementById('u').value, 'b')
+  assert.strictEqual(document.getElementById('t').value, 'c')
+})
+
+test('a picked option the server removed falls back to the markup pick; a disabled first option is not a pick', async () => {
+  const { window, document } = await page('<form id="f"><select id="u"><option value="a">A</option><option value="b">B</option></select>'
+    + '<select id="d"><option disabled>-</option><option value="x">X</option><option value="y">Y</option></select></form>')
+  document.getElementById('u').value = 'b'
+  assert.strictEqual(document.getElementById('d').value, 'x')
+  patch(window, '<form id="f"><select id="u"><option value="a">A</option><option value="c" selected>C</option></select>'
+    + '<select id="d"><option disabled>-</option><option value="x">X</option><option value="y" selected>Y</option></select></form>')
+  assert.strictEqual(document.getElementById('u').value, 'c')
+  assert.strictEqual(document.getElementById('d').value, 'y')
+})

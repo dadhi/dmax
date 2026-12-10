@@ -426,7 +426,7 @@ Method: `5` interleaved rounds (rotating framework order each round to cancel CP
 
 | Scenario | `dmax` p50 (p95) | Datastar `1.0.5` p50 (p95) | `fixi+paxi+ssexi` p50 (p95) | Notes |
 | --- | ---: | ---: | ---: | --- |
-| `full-morph-small` (32×32 grid, ~80 KB, 1 cell changed) | **3.8 (6.5) ms** | 6.3 (9.2) ms | 7.1 (10.6) ms | DOM-only p50: `2.2` vs `4.6` vs `5.8` ms; `dmax` keeps 3/4 unfocused form controls, Datastar keeps 1/4 |
+| `full-morph-small` (32×32 grid, ~80 KB, 1 cell changed) | **3.8 (6.5) ms** | 6.3 (9.2) ms | 7.1 (10.6) ms | DOM-only p50: `2.2` vs `4.6` vs `5.8` ms; `dmax` keeps 4/4 unfocused form controls, Datastar keeps 1/4 |
 | `full-morph-small` with `data-m-v` *(dmax opt-in)* | **3.2 (5.7) ms** | — | — | per-row `data-m-v` version token skips unchanged row subtrees (`1.7` ms DOM-only) |
 | `full-morph-large` (32×32 grid, ~80 KB, 220 cells changed) | **8.3 (14.8) ms** | 15.9 (24.8) ms | 10.8 (19.8) ms | DOM-only p50: `3.8` vs `11.1` vs `6.6` ms |
 | `keyed-prepend-100` (100-row keyed table, prepend 1) | **1.0 (2.1) ms** | 1.5 (3.0) ms | 1.7 (2.8) ms | O(1) prepend fast-path without allocating a key map (`0.7` vs `1.1` vs `1.3` ms DOM-only) |
