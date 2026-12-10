@@ -958,9 +958,9 @@
     }
     const hasOnce = (mods) => mods.some((m) => m.root === M_ONCE)
     const _cleanupBoundSubs = new WeakMap() // Track all event boundSubs and signal handlers for cleanup
-    // Bind fn to every trigger; the first immediate one also runs it now. Returns true when all bound.
-    // A signal trigger is immediate unless ^not-immediate; with siOptIn (actions) only with ^immediate, like event triggers.
-    const bindTrigs = (el, dKey, trigs, globMods, fn, elSubs, view, own, siOptIn) => {
+    // Bind fn to every trigger; the first immediate one also runs it now; true when all bound.
+    // imm: a signal trigger runs unless ^not-immediate; 1 (actions): only with ^immediate; 2 (dmSub): each one runs
+    const bindTrigs = (el, dKey, trigs, globMods, fn, elSubs, view, own, imm) => {
       elSubs ||= upsert(_cleanupBoundSubs, el)
       let ran = false
       for (const tr of trigs) {
@@ -968,7 +968,7 @@
         if (tr.isSi) {
           const sub = addTrSub(el, tr, mod, fn, elSubs)
           sub.view = view; if (own) sub.own = own
-          if (!ran && (siOptIn ? tr.isImmediate : tr.isImmediate != false)) ran = true, invokeBoundSub(sub)
+          if ((!ran || imm === 2) && (imm === 1 ? tr.isImmediate : tr.isImmediate != false)) ran ||= imm !== 2, invokeBoundSub(sub)
           continue
         }
         if (!tr.isEv && !sp) return logErr('bad trigger:', tr.kind, dKey)
@@ -995,7 +995,6 @@
         const readTrs = [], writePrTrs = [], writeSiTrs = []
         for (const tr of trigs) {
           const mod = compileTrMods(tr, globMods)
-          if (!mod) continue
           if (!(mod.f & MF_RW)) {
             readTrs.push(tr)
             if (tr.isSi) writeSiTrs.push([tr, getWriteMode(tr.mods)])
@@ -1158,7 +1157,7 @@
       return bindAddedSubs(el, (host, elSubs) => {
         const it = parseCached(dKey), trigs = it[TRIG]
         if (!trigs.length || it[TARG].length || it[ADD].length) return logErr('dmSub triggers/mods only:', dKey)
-        bindTrigs(host, dKey, trigs, it[MOD], (dm, _el, trig, trigVal, detail) => fn(trigVal, detail, trig, dm, host), elSubs)
+        bindTrigs(host, dKey, trigs, it[MOD], (dm, _el, trig, trigVal, detail) => fn(trigVal, detail, trig, dm, host), elSubs, 0, null, 2)
       })
     }
     const splitHostPath = (p) => String(p).split('.').map(s => RE_DIGITS.test(s) ? s : toName(s, 1))
@@ -1282,7 +1281,7 @@
         return [appendQuery(url, queryParams), hs, body, selector]
       }
       let cur = null // latest trigger wins
-      const doRequest = () => { if (!o.dead) cur?.abort(), (cur = runReq(o, build)).catch((e) => logErr('dmAct fail:', e)) }
+      const doRequest = () => { if (o.dead) return; cur?.abort(); (cur = runReq(o, build)).catch((e) => logErr('dmAct fail:', e)) }
       // a removed element stops retries and its ^sse stream; a one-shot command in flight still lands
       upsert(_cleanupBoundSubs, el).push({ off: () => { o.dead = 1; if (isSse) cur?.abort() } })
       if (!trigs.length) return doRequest()

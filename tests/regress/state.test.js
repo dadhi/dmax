@@ -36,3 +36,12 @@ test('a nested _wc scope keeps its own value when the outer host changes', async
   assert.strictEqual(o.title, '3')
   assert.strictEqual(i.textContent, 'inner')
 })
+
+test('dmSub on two signals reports both current values at once', async () => {
+  const { window } = await page('<div data-m-si=\'{"a":1,"b":2}\'></div>')
+  const seen = []
+  window.dmSub(window.document.body, '@a@b', (v) => seen.push(v))
+  assert.deepStrictEqual(seen, [1, 2])
+  window.dmSet('b', 3)
+  assert.deepStrictEqual(seen, [1, 2, 3])
+})
