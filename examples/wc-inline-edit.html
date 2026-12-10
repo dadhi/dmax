@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — inline edit component</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
+    body { margin: 0 auto; max-width: 36rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    h1 { font-size: 1.4rem; margin: .25rem 0 }
+    p { margin: .4rem 0 }
+    code { font: 13px ui-monospace, Consolas, monospace }
+    ul { list-style: none; margin: 0; padding: 0 }
+    li { padding: .3rem 0; border-bottom: 1px solid var(--line) }
+    li form { display: flex; justify-content: space-between; gap: 1rem; transition: opacity .2s }
+    li form[aria-busy=true] { opacity: .5 }
+    dm-inline-edit span { cursor: text }
+    dm-inline-edit input { font: inherit; field-sizing: content; min-width: 6rem }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+    #toast { min-height: 1.5em; color: var(--muted) }
+  </style>
+</head>
+<body>
+  <template data-m-wc^no-children="dm-inline-edit" data-m-wc-props="value name">
+    <span role="button" tabindex="0" data-m-sh^hidden="!wc.editing" data-m-ex:.="wc.value"
+          data-m-ex:_wc.editing@.dblclick^true
+          data-m-ex:_wc.editing@.keydown="detail.key === 'Enter' ? (detail.preventDefault(), true) : wc.editing"></span>
+    <input hidden aria-label="Name" data-m-sh^hidden="wc.editing" data-m-ex:.name="wc.name"
+           data-m-ex:.value@_wc.editing="wc.value"
+           data-m-ex@_wc.editing="val && queueMicrotask(() => el.focus())"
+           data-m-ex@.keydown="detail.key === 'Escape' && (el.value = wc.value), /^(Enter|Escape)$/.test(detail.key) && (detail.preventDefault(), el.blur(), el.previousElementSibling.focus())"
+           data-m-ex:_wc.editing@.blur^false>
+  </template>
+
+  <main data-m-get@_init="/api/items">
+    <p><a href="../index.html">← back to index.html</a></p>
+    <h1>Inline edit as a component</h1>
+    <p>The inline-edit pattern of <a href="https://github.com/derekr/pd-rockets/tree/main/rocket/inline-edit">pd-rockets</a> and Datastar's <a href="https://data-star.dev/examples/click_to_edit">click to edit</a>: double-click a name (or press Enter on it), type, then Enter or click away to save, Escape to cancel. The row dims while the server saves, and the name changes only when it confirms. The component is the <code>&lt;template&gt;</code> above, 10 lines and no script, inside dmax's own bundle; the Rocket one is 67 lines of TypeScript plus a contract file and page wiring, and needs the 25.8 KB Datastar+Rocket bundle.</p>
+    <p>Read <code>data-m-ex:_wc.editing@.dblclick^true</code> as: on <code>dblclick</code>, set the component's own <code>editing</code> state to the constant <code>true</code>. Its input's native <code>change</code> event bubbles out of the component, so the form around it needs nothing more than <code>@.change</code>.</p>
+
+    <ul id="items"></ul>
+    <p id="toast" role="status"></p>
+  </main>
+
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- fake server: exactly what a real backend would send ----
+    const sse = (event, ...lines) => 'event: ' + event + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+    const items = [['Blue mug', 12], ['Wool scarf', 5], ['Desk lamp', 8], ['Notebook', 30]].map(([title, qty], i) => ({ id: i + 7, title, qty }))
+    // the host element has no children: ^no-children keeps the ones the template made
+    const li = (it) => `<li id="item-${it.id}"><form data-m-si:_wc='{}' data-m-patch^form^stat._wc.save@.change="/api/items/${it.id}" data-m-ex:.aria-busy="wc.save?.busy ? 'true' : null"><dm-inline-edit name="title" value="${esc(it.title)}"></dm-inline-edit><span>${it.qty} in stock</span></form></li>`
+
+    const routes = [
+      ['GET', /\/api\/items$/, () => sse('dm-element', `<ul id="items">${items.map(li).join('')}</ul>`)],
+      ['PATCH', /\/api\/items\/(\d+)$/, ({ form }, id) => {
+        const it = items.find((x) => x.id === +id), title = (form.get('title') || '').trim()
+        if (!title) return sse('dm-element', `<p id="toast" role="status">Name can't be empty</p>`)
+        it.title = title
+        return sse('dm-element', li(it)) + sse('dm-element', '<p id="toast" role="status">Saved</p>')
+      }]
+    ]
+    const LAG = +new URLSearchParams(location.search).get('ms') || 300, realFetch = window.fetch && window.fetch.bind(window)
+    window.fakeServer = { items }
+    window.fetch = async (url, init = {}) => {
+      const u = new URL(url, location.href), hit = routes.find(([m, re]) => m === (init.method || 'GET') && re.test(u.pathname))
+      if (!hit) return realFetch(url, init)
+      await new Promise((go) => setTimeout(go, LAG))
+      const text = hit[2]({ form: new URLSearchParams(init.body || '') }, ...hit[1].exec(u.pathname).slice(1))
+      return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => text }
+    }
+  </script>
+</body>
+</html>

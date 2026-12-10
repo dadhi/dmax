@@ -12,6 +12,12 @@ Links:
 - `style-starter` example: <https://dadhi.github.io/dmax/examples/style-starter.html>
 - `wc-standalone` example: <https://dadhi.github.io/dmax/examples/wc-standalone.html>
 - `wc-synergy` example: <https://dadhi.github.io/dmax/examples/wc-synergy.html>
+- `contacts-list` example (search, infinite scroll and bulk update): <https://dadhi.github.io/dmax/examples/contacts-list.html>
+- `contact-edit` example (edit in a dialog with native and server validation): <https://dadhi.github.io/dmax/examples/contact-edit.html>
+- `todos-live` example (todos live for every viewer over one stream): <https://dadhi.github.io/dmax/examples/todos-live.html>
+- `job-progress` example (one POST, a stream of progress): <https://dadhi.github.io/dmax/examples/job-progress.html>
+- `metrics-live` example (live metrics with a template chart): <https://dadhi.github.io/dmax/examples/metrics-live.html>
+- `wc-inline-edit` example (inline edit as a template component): <https://dadhi.github.io/dmax/examples/wc-inline-edit.html>
 
 ## Design
 
@@ -449,6 +455,7 @@ npm run bench:morph-sse                          # jsdom micro-bench (no browser
 | `dist/dmax.min.js` | minified build |
 | `index.html` | notebook + live examples |
 | `examples/m-ex-cel.html` | single-file SSE/grid example |
+| `examples/*.html` (six pattern samples) | contacts, edit dialog, live todos, job progress, live metrics, inline-edit component, each with an in-page fake SSE server; `tests/examples.e2e.js` runs them |
 | `examples/style-starter.html` | style-panel starter |
 | `dm-style.js` | style helper + generic style panel |
 | `asserts.js` | inline assert helpers for notebook tests |
