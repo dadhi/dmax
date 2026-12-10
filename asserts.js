@@ -1,5 +1,6 @@
 // @js-check
 (function () {
+  const mkEv = (nam) => new Event(nam, { bubbles: true })
   const __savedDm = new Map(_dm)
   const __savedSubs = new Map(Array.from(_subs, ([root, handlers]) => [root, handlers.slice()]))
   const __savedCleanupBoundSubs = new Map(Array.from(_cleanupBoundSubs, ([node, handlers]) => [node, handlers.slice()]))
@@ -182,18 +183,18 @@
     __assert(() => compileMods(__ev(), [{ root: M_JSOS, path: '4' }]).j, [], '4', 'compileMods jsos keeps raw arg')
     __assert(() => {
       const el = document.createElement('input')
-      const prTa = getTrPrTa(el, 'XXX', __ev('', ['value']), compileMods(__ev('', ['value']), NIL), E_TRIG_EL, E_TRIG_EV, false)
+      const prTa = getTrPrTa(el, 'XXX', __ev('', ['value']), compileMods(__ev('', ['value']), NIL), false)
       return { ev: prTa.ev, prPath: prTa.prPath, readPath: prTa.readPath, tar: prTa.tar }
     }, [], { ev: 'change', prPath: ['value'], readPath: ['value'], tar: { kind: EP, not: null, root: '', path: ['value'] } }, 'getTrPrTa default prop path')
     __assert(() => {
       const el = document.createElement('input')
       const mods = compileMods(__ev('', ['value']), [{ root: M_UNIV, path: __si('style', ['color']) }])
-      const prTa = getTrPrTa(el, 'XXX', __ev('', ['value']), mods, E_TRIG_EL, E_TRIG_EV, false)
+      const prTa = getTrPrTa(el, 'XXX', __ev('', ['value']), mods, false)
       return { ev: prTa.ev, prPath: prTa.prPath, readPath: prTa.readPath, tar: prTa.tar }
     }, [], { ev: 'change', prPath: ['value'], readPath: ['style', 'color'], tar: { kind: EP, not: null, root: '', path: ['value'] } }, 'getTrPrTa keeps prop path but changes read path')
     __assert(() => {
       const el = document.createElement('input')
-      const prTa = getTrPrTa(el, 'XXX', __ev('', ['value']), compileMods(__ev('', ['value']), [{ root: M_UNIV, path: __si('style', ['color']) }]), E_TRIG_EL, E_TRIG_EV)
+      const prTa = getTrPrTa(el, 'XXX', __ev('', ['value']), compileMods(__ev('', ['value']), [{ root: M_UNIV, path: __si('style', ['color']) }]))
       return { ev: prTa.ev, prPath: prTa.prPath, readPath: prTa.readPath, tar: prTa.tar }
     }, [], { ev: 'change', prPath: ['style', 'color'], readPath: ['style', 'color'], tar: { kind: EP, not: null, root: '', path: ['style', 'color'] } }, 'getTrPrTa applies pr path when enabled')
     __assert(__sign, ['data-m-si', '{foo: {bar: "hey"}, baz: 1}'], { "baz": 1, "foo": { "bar": "hey" } }, '2 value signals')
@@ -233,10 +234,10 @@
     __assert(mkOrStatSi, [{ path: 'complete' }, 'busy'], { kind: SI, not: null, root: 'complete', path: null }, 'status signal root string')
     __assert(mkOrStatSi, [{ path: __si('user', ['name']) }, 'busy'], { kind: SI, not: null, root: 'user', path: ['name'] }, 'status signal parsed path')
     __assert(mkOrStatSi, [{ path: null }, 'busy'], { kind: SI, not: null, root: 'busy', path: null }, 'status signal fallback')
-    __assert(buildItItemRef, ['threads', ['replies'], 3], 'threads.replies.3', 'dmIt item ref helper')
-    __assert(buildItItemRef, ['posts', null, 2], 'posts.2', 'dmIt item ref helper root only')
-    __assert(buildItItemExpr, ['grid', ['0', 'items'], 2], 'dm.grid[0].items[2]', 'dmIt item expr helper')
-    __assert(buildItItemExpr, ['posts', null, 2], 'dm.posts[2]', 'dmIt item expr helper root only')
+    __assert(buildItRefBase, ['threads', ['replies']], 'threads.replies', 'dmIt item ref helper')
+    __assert(buildItRefBase, ['posts', null], 'posts', 'dmIt item ref helper root only')
+    __assert(buildItExprBase, ['grid', ['0', 'items']], 'dm.grid[0].items', 'dmIt item expr helper')
+    __assert(buildItExprBase, ['posts', null], 'dm.posts', 'dmIt item expr helper root only')
     __assert(replaceItTokens, ['data-m-it@$it.replies+$ix', 'threads.0', '0'], 'data-m-it@threads.0.replies+0', 'dmIt token rewrite helper')
     __assert(replaceItTokens, ['plain-text', 'threads.0', '0'], 'plain-text', 'dmIt token rewrite helper no-op')
     function __testRewriteItBindings() {
@@ -319,9 +320,6 @@
     __assert(getElPrVal, [null, ['value']], null, 'null element nested prop')
     __assert(getElPrVal, [getElById('foo', 'xxx'), null], 'good', 'default text prop')
     __assert(getElPrVal, [{ tagName: 'DIV', textContent: { nested: 7 } }, ['textContent', 'nested']], 7, 'nested text prop')
-    __assert(getPrValAndDepth, [getElById('foo', 'xxx'), ['textContent']], ['good', 1], 'depth 1')
-    __assert(getPrValAndDepth, [{ foo: { bar: { baz: 42 } } }, ['foo', 'bar', 'baz']], [42, 3], '42')
-    __assert(getPrValAndDepth, [{ foo: { bar: null } }, ['foo', 'bar', 'baz']], [null, 2], 'null')
     __assert(valChangedDeep, ['foo', 'bar'], true, '2 diff strings')
     __assert(valChangedDeep, [null, []], true, 'null vs empty arr')
     __assert(valChangedDeep, [[], []], false, '2 empty arrays')

@@ -390,7 +390,7 @@ const FETCH_FAILURE_RE = /dmAct fail/;
     const initialInlineCount = Array.from(inlineUl.children).length;
     if (initialDumpCount === 3) pass('Section9 data-m-it renders existing items immediately by default'); else fail('Section9 data-m-it rendered wrong number');
     if (initialInlineCount === initialDumpCount) pass('Section9 inline data-m-it matches primary list'); else fail('Section9 inline data-m-it wrong');
-    if (!pageLogs.some((l) => /dmCl requires at least one trigger in: data-m-cl\+zebra-even\+!zebra-odd/.test(l))) pass('Section9 zebra classes wire without dmCl errors'); else fail('Section9 zebra classes still log missing-trigger errors');
+    if (!pageLogs.some((l) => /dmCl needs a trigger: data-m-cl\+zebra-even\+!zebra-odd/.test(l))) pass('Section9 zebra classes wire without dmCl errors'); else fail('Section9 zebra classes still log missing-trigger errors');
     if (hasZebraClasses(Array.from(iterUl.children)) && hasZebraClasses(Array.from(inlineUl.children))) pass('Section9 zebra classes render immediately'); else fail('Section9 zebra classes missing on initial render');
     fire(doc.getElementById('addPost'), 'click');
     await sleep(80);

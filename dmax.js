@@ -50,7 +50,6 @@
     const ACT_HS_NO_CACHE = { [H_CACHE_CONTROL]: 'no-cache', [H_PRAGMA]: 'no-cache' }
     const ACT_HS_SSE = { [H_ACCEPT]: 'text/event-stream', [H_CACHE_CONTROL]: 'no-cache', [H_PRAGMA]: 'no-cache' }
     const SP_WIN = 'window', SP_DOC = 'document', SP_HISTORY = 'history', SP_FORM = 'form', SP_INTERVAL = 'interval', SP_TIMEOUT = 'timeout', SP_VIEWED = 'viewed', SP_INIT = 'init', SP_MEDIA = 'media'
-    const SPS = [SP_WIN, SP_DOC, SP_HISTORY, SP_FORM, SP_INTERVAL, SP_TIMEOUT, SP_VIEWED, SP_INIT, SP_MEDIA]
     const SP_WIN_EV = 'resize', SP_DOC_EV = 'visibilitychange', SP_INTERVAL_MS = 500, SP_TIMEOUT_MS = 500
     const SP_TA_WIN = 1, SP_TA_DOC = 2, SP_TA_FORM = 3
     const SP_DEFS = assign(noProto(), {
@@ -67,10 +66,6 @@
     const ACT_METHODS = { get: 'GET', post: 'POST', put: 'PUT', patch: 'PATCH', delete: 'DELETE' }, DM_KEY = 'data-m-'
     const DM_NO = DM_KEY + 'no', DM_NO_SCAN = DM_NO + '^scan', DM_NO_MORPH = DM_NO + '^morph', DM_NO_CHILDREN = DM_NO + '^children', NO_SCAN_SEL = '[data-m-no],[data-m-no\\^scan]'
     const inNoScan = (el) => !!el?.closest?.(NO_SCAN_SEL)
-    const E_RW_REQ = `dmEx ${MOD}${M_RW} requires an element/property trigger in:`
-    const E_RW_EL = `dmEx ${MOD}${M_RW} source element is not found in trigger:`
-    const E_RW_EV = `dmEx ${MOD}${M_RW} event is not found in trigger:`
-    const E_TRIG_EL = 'Element is not found in trigger:', E_TRIG_EV = 'Event is not found in trigger:', E_FORM_EL = 'Form element is not found for trigger:'
     const IT_STATES = new WeakMap(), IT_ATTRS = new WeakMap()
     const isSp = (n) => n.startsWith(SP) && hasOwn(SP_DEFS, n.slice(1))
     const mkIt = (kind, not, root, path, mods = NIL) => ({ kind, not, root, path, mods, sp: kind === SP ? SP_DEFS[root] || null : null, isSi: kind === SI, isEv: kind === EP, isSp: kind === SP, isImmediate: null })
@@ -131,7 +126,7 @@
       if (root) root = toName(root, 1)
       const tail = d < 0 || d + 1 >= l ? '' : name.slice(d + 1)
       if (root === M_CONST || root === M_PERSIST || root === M_SEL || root === M_SEL_ALL) return mkMod(not, root, tail)
-      if (root === 'pr') return logErr('legacy ^pr removed, use ^ / ^ev / ^el / ^si:', name, dKey), null
+      if (root === 'pr') return logErr('^pr removed, use ^ ^ev ^el ^si:', name, dKey), null
       if (root === M_ATTRS) {
         if (!tail || tail[0] !== ID) return mkMod(not, root, { r: '', v: tail })
         const d2 = tail.indexOf(DOT, 1), r = tail.slice(1, d2 < 0 ? tail.length : d2)
@@ -368,9 +363,7 @@
     }
 
     const isDefaultPrName = (el, prop) => prop === getDefaultPr(el) || prop === 'value' || prop === 'checked' || prop === 'textContent'
-    const mkEv = (nam) => new Event(nam, { bubbles: true })
     const isNil = (v) => v === null || v === undefined
-    const getPrValAndDepth = (obj, path, depth = -1, off = 0) => { let v = obj; if (isNil(v) || !path) return [v, 0]; const n = depth == -1 || depth > path.length - off ? path.length - off : depth; for (let i = 0; i < n; ++i) if (isNil(v = v[path[i + off]])) return [v, i + 1]; return [v, n] }
 
     const getPrVal = (obj, path, depth = -1, off = 0) => {
       if (isNil(obj) || !path) return obj
@@ -382,7 +375,7 @@
     const VAL_CHANGE_DEPTH_MAX = 32
     const valChangedDeep = (before, after, depth = 0) => {
       if (before === after) return false
-      if (depth >= VAL_CHANGE_DEPTH_MAX) { console.warn('[dmax] Warning: too deep to compare for signal value change, consider it changed, stopped at:', VAL_CHANGE_DEPTH_MAX); return true }
+      if (depth >= VAL_CHANGE_DEPTH_MAX) { warn('too deep to diff, treated as changed at depth', depth); return true }
       const b = before, a = after
       if (isArr(b)) { // means b is also an array
         if (!isArr(a) || b.length != a.length) return true
@@ -403,7 +396,7 @@
       let obj = tar._el || (tar.isSp ? spTarget(tar.root) : tar.root ? getElById(tar.root, dKey) : el)
       const path = tar.path; let prop = !path ? getDefaultPr(obj) : null
       if (path && path.length) (obj = getPrVal(obj, path, path.length - 1), prop = path.at(-1))
-      if (!obj || !prop) return logErr('Error setting non existing property for:', tar, 'in', dKey)
+      if (!obj || !prop) return logErr('no property:', tar, dKey)
       try {
         if (prop === 'textContent') {
           const s = val == null ? '' : '' + val, fc = obj.firstChild
@@ -420,7 +413,7 @@
           const cssVar = prop[0] === '-' ? prop : '--' + toName(prop, 0)
           if (obj.getPropertyValue(cssVar) !== '' + val) obj.setProperty(cssVar, val)
         } else if (valChangedDeep(cur, val)) obj[prop] = val
-      } catch (e) { logErr('Error: Failed to set property:', e.message, '>>>', tar, 'on', el) }
+      } catch (e) { logErr('set property:', e.message, tar, el) }
       return obj[prop]
     }
 
@@ -497,26 +490,17 @@
       }
       return { f, d, t, p, rm, c, j }
     }
-    const getTrPrTa = (el, dKey, tr, mod, missElMsg, missEvMsg, usePrPath = true) => {
+    const getTrPrTa = (el, dKey, tr, mod, usePrPath = true) => {
       const taEl = tr.root ? getElById(tr.root, dKey) : el
-      if (!taEl) return logErr('Error:', missElMsg, tr, 'in:', dKey), null
+      if (!taEl) return null
       let ev = tr.path ? tr.path[0] : null, prPath = null
       if (ev && isDefaultPrName(taEl, ev)) prPath = tr.path, ev = getDefaultEv(taEl)
       const elRm = mod.rm.find(r => r.s === MV_EL && r.r), readEl = elRm ? (getElById(elRm.r, dKey) || taEl) : taEl
       const valRm = mod.rm.find(r => r.s === MV_UNIV && r.v.length), attrsRm = mod.rm.find(r => r.s === MV_ATTRS), selRm = mod.rm.find(r => r.s === MV_SEL || r.s === MV_SEL_ALL)
       const readPath = valRm ? valRm.v : attrsRm ? attrsRm.v : selRm ? selRm.v : prPath
       if (usePrPath && valRm && !elRm && valRm.v.length) prPath = valRm.v
-      ev = ev ?? getDefaultEv(taEl)
-      if (!ev) return logErr('Error:', missEvMsg, tr, 'in:', dKey), null
-      return readEl ? { taEl, readEl, ev, prPath, readPath, tar: mkIt(EP, null, tr.root, prPath, NIL) } : logErr('Error:', missElMsg, tr, 'in:', dKey)
-    }
-    const addNonSiTrSub = (el, tr, mod, fn, elSubs, ran, prTa = null) => {
-      const sp = tr.sp, isSp = !!sp
-      if (!isSp && !expected(prTa, 'Expected non-SP trigger target in addNonSiTrSub:', tr, 'on:', el)) return null
-      const modded = addTrSub(el, tr, mod, fn, elSubs, isSp ? null : prTa.taEl, isSp ? (tr.path?.[0] || sp?.ev || null) : prTa.ev, isSp ? null : prTa.prPath, isSp ? null : prTa.readPath, isSp ? null : prTa.readEl)
-      if (sp?.init) return modded && !ran && invokeSub(modded, { type: SP_INIT }, mod.rm.length ? getReadVal(el, mod, null) : SP_INIT, el, tr), true
-      if (modded && !ran && tr.isImmediate && (!sp || sp.immediate)) return invokeSub(modded, null, isSp ? null : getReadVal(prTa.readEl, mod, prTa.readPath), el, tr), true
-      return ran
+      // getDefaultEv always names an event, so the element is the only thing that can be missing
+      return { taEl, readEl, ev: ev ?? getDefaultEv(taEl), prPath, readPath, tar: mkIt(EP, null, tr.root, prPath, NIL) }
     }
 
     const PERMIT_MODS = assign(noProto(), { [M_AND]: 1, [M_EQ]: 1, [M_NE]: 1, [M_LT]: 1, [M_GT]: 1, [M_LE]: 1, [M_GE]: 1 })
@@ -590,8 +574,6 @@
     const isDigitsOnly = (s) => typeof s == 'string' && RE_DIGITS.test(s)
     const buildItRefBase = (siRoot, siPath) => siPath ? siRoot + '.' + siPath.join('.') : siRoot
     const buildItExprBase = (siRoot, siPath) => { let out = isWcRoot(siRoot) ? 'wc' : 'dm.' + siRoot; if (siPath) for (const p of siPath) out += isDigitsOnly(p) ? '[' + p + ']' : '.' + p; return out }
-    const buildItItemRef = (r, p, i) => buildItRefBase(r, p) + '.' + i
-    const buildItItemExpr = (r, p, i) => buildItExprBase(r, p) + '[' + i + ']'
 
     const replaceItTokens = (s, itemToken, indexToken) => {
       if (typeof s !== 'string') return s
@@ -659,7 +641,7 @@
 
     const renderItState = (el, tr, itState, tplFirst, itemRefBase, itemExprBase) => {
       const val = getSiValOrIt(tr, el)
-      if (!expected(isArr(val), 'dmIt expected array value from:', tr, 'on:', el)) return
+      if (!expected(isArr(val), 'dmIt needs an array:', tr, el)) return
       const newLen = val.length, oldLen = itState.count || 0
       if (newLen < oldLen) {
         for (let i = 0; i < oldLen - newLen; i++) {
@@ -747,7 +729,7 @@
     const ELEMENT_NODE = 1
     const invokeSub = (fn, detail, trVal, el, tr, host) => fn(DM, el, tr, tr.isSi ? getSiVal(tr, host || el) : trVal, detail, getWcObj(host || el))
     const invokeBoundSub = (sub, detail = null, host, val = NIL) => sub.fn(DM, sub.el, sub.trig, val !== NIL ? val : sub.trig?.isSi ? getSiVal(sub.trig, host || sub.el) : null, detail, getWcObj(host || sub.el))
-    const onIntervalSub = (sub) => { try { invokeSub(sub.fn, { tick: sub.tick++, ms: sub.ms, type: SP_INTERVAL }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`Error: interval handler (${sub.ms}ms) failed:`, e?.message ?? e) } }
+    const onIntervalSub = (sub) => { try { invokeSub(sub.fn, { tick: sub.tick++, ms: sub.ms, type: SP_INTERVAL }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`interval ${sub.ms}ms:`, e?.message ?? e) } }
     const onTimeoutSub = (sub) => { try { invokeSub(sub.fn, { tick: 0, ms: sub.ms, type: SP_TIMEOUT }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`timeout ${sub.ms}ms:`, e?.message ?? e) } }
     const getAttrs = (el, pre = '') => { const out = []; for (const a of el?.attributes || NIL) if (a.name.indexOf(pre) === 0) out.push({ name: a.name, value: a.value }); return out }
     const getQueryRoot = (el) => { let r = el?.getRootNode?.(); if (!r || r === el) r = el?.ownerDocument || doc; return r && typeof r.querySelectorAll === 'function' ? r : doc }
@@ -774,7 +756,6 @@
       }
       return val
     }
-    const getReadVal = (readEl, mod, readPath) => mod.rm.length ? runRm(readEl, readEl, mod, null) : getElPrVal(readEl, readPath)
     const getTrVal = (detail, readEl, mod, readPath) => mod.rm.length ? runRm(readEl, readEl, mod, detail) : getElPrVal(readEl, readPath)
     const addSpSub = (el, tr, sp, mod, fn, elSubs, evName) => {
       if (sp.ms != null) {
@@ -808,8 +789,8 @@
       if (sp.init) return applyTrMs(fn, tr, mod, null, el)
       const taEl = sp.ta === SP_TA_WIN ? win : sp.ta === SP_TA_DOC ? doc : sp.ta === SP_TA_FORM ? el?.closest?.('form') : null
       const ev = tr.path?.[0] || sp.ev || null
-      if (sp.ta === SP_TA_FORM && !taEl) return logErr('Error:', E_FORM_EL, tr, 'on:', el), null
-      if (!expected(taEl && ev, 'Expected event target/name in addSpSub:', tr, 'on:', el)) return null
+      if (sp.ta === SP_TA_FORM && !taEl) return logErr('no form:', tr, el), null
+      if (!expected(taEl && ev, 'no event target:', tr, el)) return null
       const opts = listenerOpts(mod, ev), sub = mkSub(el, tr, null, null, { taEl, evName: ev, opts })
       const modded = applyTrMs(fn, tr, mod, sub, taEl)
       sub.fn = (detail) => invokeSub(modded, detail, mod.rm.length ? getTrVal(detail, taEl, mod, null) : detail?.type ?? null, el, tr)
@@ -829,7 +810,7 @@
         return sub
       }
       if (tr.sp) return addSpSub(el, tr, tr.sp, mod, fn, elSubs, evName)
-      if (!expected(taEl && evName, 'Expected event target/name in addTrSub:', tr, 'on:', el)) return null
+      if (!expected(taEl && evName, 'no event target:', tr, el)) return null
       const ev = taEl?.tagName?.indexOf('-') >= 0 ? toName(evName, 0) : evName, opts = listenerOpts(mod, ev)
       const sub = mkSub(el, tr, null, null, { taEl, evName: ev, opts }), modded = applyTrMs(fn, tr, mod, sub, taEl)
       sub.fn = (detail) => invokeSub(modded, detail, getTrVal(detail, readEl, mod, readPath), el, tr)
@@ -909,7 +890,7 @@
 
     let syncDepth=0,MAX_SYNC_DEPTH=32;
     const setSiAndNotifySubsNDeep = (dKey, tar, val, host) => {
-      if (syncDepth > MAX_SYNC_DEPTH) return logErr(`Error: Infinite loop detected for signal: ${tar?.root} (depth > ${MAX_SYNC_DEPTH}) in ${dKey}`)
+      if (syncDepth > MAX_SYNC_DEPTH) return logErr('signal loop:', tar?.root, dKey)
       try { ++syncDepth; return setSiAndNotifySubs(dKey, tar, val, host) } finally { syncDepth-- }
     }
 
@@ -977,9 +958,28 @@
     }
     const hasOnce = (mods) => mods.some((m) => m.root === M_ONCE)
     const _cleanupBoundSubs = new WeakMap() // Track all event boundSubs and signal handlers for cleanup
-    const wireNonSiTr = (el, dKey, tr, mod, fn, elSubs, ran, missEl = E_TRIG_EL, missEv = E_TRIG_EV) => {
-      const prTa = tr.isEv ? getTrPrTa(el, dKey, tr, mod, missEl, missEv, false) : null
-      return tr.isEv && !prTa ? null : addNonSiTrSub(el, tr, mod, fn, elSubs, ran, prTa)
+    // Bind fn to every trigger; the first immediate one also runs it now. Returns true when all bound.
+    // A signal trigger is immediate unless ^not-immediate; with siOptIn (actions) only with ^immediate, like event triggers.
+    const bindTrigs = (el, dKey, trigs, globMods, fn, elSubs, view, own, siOptIn) => {
+      elSubs ||= upsert(_cleanupBoundSubs, el)
+      let ran = false
+      for (const tr of trigs) {
+        const mod = compileTrMods(tr, globMods), sp = tr.sp
+        if (tr.isSi) {
+          const sub = addTrSub(el, tr, mod, fn, elSubs)
+          sub.view = view; if (own) sub.own = own
+          if (!ran && (siOptIn ? tr.isImmediate : tr.isImmediate != false)) ran = true, invokeBoundSub(sub)
+          continue
+        }
+        if (!tr.isEv && !sp) return logErr('bad trigger:', tr.kind, dKey)
+        const p = sp ? null : getTrPrTa(el, dKey, tr, mod, false)
+        if (!sp && !p) return
+        const modded = sp ? addTrSub(el, tr, mod, fn, elSubs, null, tr.path?.[0] || sp.ev || null) : addTrSub(el, tr, mod, fn, elSubs, p.taEl, p.ev, p.prPath, p.readPath, p.readEl)
+        if (!modded || ran) continue
+        if (sp?.init) ran = true, invokeSub(modded, { type: SP_INIT }, mod.rm.length ? getTrVal(null, el, mod, null) : SP_INIT, el, tr)
+        else if (tr.isImmediate && (!sp || sp.immediate)) ran = true, invokeSub(modded, null, sp ? null : getTrVal(null, p.readEl, mod, p.readPath), el, tr)
+      }
+      return true
     }
     // - data-m-ex:.@user.name
     // - data-m-ex:user.name@.input="val"
@@ -996,40 +996,28 @@
         for (const tr of trigs) {
           const mod = compileTrMods(tr, globMods)
           if (!mod) continue
-          if(!(mod.f&MF_RW)){
-            readTrs.push({ tr, mod })
+          if (!(mod.f & MF_RW)) {
+            readTrs.push(tr)
             if (tr.isSi) writeSiTrs.push([tr, getWriteMode(tr.mods)])
             continue
           }
-          if (!tr.isEv) return logErr('Error:', E_RW_REQ, dKey)
-          const prTa = getTrPrTa(el, dKey, tr, mod, E_RW_EL, E_RW_EV)
+          if (!tr.isEv) return logErr('^rw needs an element trigger:', dKey)
+          const prTa = getTrPrTa(el, dKey, tr, mod)
           if (!prTa) return
-          writePrTrs.push({ tr, mod, w: getWriteMode(tr.mods), taEl: prTa.taEl, readEl: prTa.readEl, ev: prTa.ev, prPath: prTa.prPath, readPath: prTa.readPath, tar: prTa.tar }) }
+          writePrTrs.push({ ...prTa, tr, mod, w: getWriteMode(tr.mods) })
+        }
         if (writePrTrs.length && readTrs.length) {
-          let ran = false
-          const syncPrTas = (dm, syncTr, trigVal, detail, wc) => {
+          if (!bindTrigs(el, dKey, readTrs, globMods, (dm, _el, syncTr, trigVal, detail, wc) => {
             const exprVal = fn(dm, el, syncTr, trigVal, detail, wc)
             for (const prTr of writePrTrs) setPr(el, dKey, prTr.tar, prTr.w === M_REPLACE ? exprVal : combineActResult(getElPrVal(prTr.taEl, prTr.prPath), exprVal, prTr.w))
+          }, elSubs, 1)) return
+          const writeSi = (dm, _el, syncTr, trigVal, detail, wc) => {
+            const exprVal = fn(dm, el, syncTr, trigVal, detail, wc)
+            for (const siTr of writeSiTrs) setSiAndNotifySubsNDeep(dKey, siTr[0], combineActResult(getSiVal(siTr[0], el), exprVal, siTr[1]), el)
           }
-          for (const readTr of readTrs) {
-            const tr = readTr.tr, mod = readTr.mod
-            if (tr.isSi) {
-              const sub = addTrSub(el, tr, mod, (dm, _el, syncTr, trigVal, detail, wc) => syncPrTas(dm, syncTr, trigVal, detail, wc), elSubs)
-              sub.view = 1
-              if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
-            } else if (tr.isEv || tr.isSp) {
-              if ((ran = wireNonSiTr(el, dKey, tr, mod, (dm, _el, syncTr, trigVal, detail, wc) => syncPrTas(dm, syncTr, trigVal, detail, wc), elSubs, ran, E_RW_EL, E_RW_EV)) == null) return
-            } else return logErr('Error: unsupported trigger kind', tr.kind, 'in', dKey)
-          }
-          if (writeSiTrs.length) {
-            for (const prTr of writePrTrs) {
-              const writeSi = (dm, _el, syncTr, trigVal, detail, wc) => {
-                const exprVal = fn(dm, el, syncTr, trigVal, detail, wc)
-                for (const siTr of writeSiTrs) setSiAndNotifySubsNDeep(dKey, siTr[0], combineActResult(getSiVal(siTr[0], el), exprVal, siTr[1]), el)
-              }
-              const moddedHandler = addTrSub(el, prTr.tr, prTr.mod, writeSi, elSubs, prTr.taEl, prTr.ev, prTr.prPath, prTr.readPath, prTr.readEl)
-              if (prTr.tr.isImmediate != false) invokeSub(moddedHandler, null, getReadVal(prTr.readEl, prTr.mod, prTr.readPath), el, prTr.tr)
-            }
+          if (writeSiTrs.length) for (const prTr of writePrTrs) {
+            const moddedHandler = addTrSub(el, prTr.tr, prTr.mod, writeSi, elSubs, prTr.taEl, prTr.ev, prTr.prPath, prTr.readPath, prTr.readEl)
+            if (prTr.tr.isImmediate != false) invokeSub(moddedHandler, null, getTrVal(null, prTr.readEl, prTr.mod, prTr.readPath), el, prTr.tr)
           }
           return
         }
@@ -1052,7 +1040,7 @@
               if (tar.isSi) setSiAndNotifySubsNDeep(dKey, tar, nextVal, el)
               else setPr(el, dKey, tar, nextVal)
             }
-          } catch (e) { logErr('Error: setting target', failedTa, 'in', dKey, 'ended with ex:', e) }
+          } catch (e) { logErr('set target:', failedTa, dKey, e) }
         }
       }
       const ownAttr = tars.length === 1 && tars[0].isEv && !tars[0].root ? ownedAttrOf(tars[0].path) : null
@@ -1062,55 +1050,32 @@
         fn(DM, el, null, null, null, getWcObj(el))
         return
       }
-      let ran = false
-      for (const tr of trigs) {
-        const mod = compileTrMods(tr, globMods)
-        if (!mod) continue
-        if (tr.isSi) {
-          const sub = addTrSub(el, tr, mod, fn, elSubs)
-          sub.view = tars.length && tars.every((t) => t.isEv) // element props only: never replay history/window/document calls
-          if (ownAttr) sub.own = ownAttr
-          if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
-          continue
-        }
-        if (!tr.isEv && !tr.isSp) return logErr('Error: unsupported trigger kind', tr.kind, 'in', dKey)
-        if ((ran = wireNonSiTr(el, dKey, tr, mod, fn, elSubs, ran)) == null) return
-      }
+      // element props only: never replay history/window/document calls
+      bindTrigs(el, dKey, trigs, globMods, fn, elSubs, tars.length && tars.every((t) => t.isEv), ownAttr)
     }
     const ownedAttrOf = (p) => !p ? null : p[0] === 'style' ? 'style' : p.length === 1 && (p[0] === 'disabled' || p[0] === 'hidden' || p[0] === 'inert' || p[0] === 'title' || p[0].startsWith('aria')) ? toName(p[0], 0) : p.length === 2 && p[0] === 'dataset' ? 'data-' + toName(p[1], 0) : null
     const bindViewTrigs = (el, dKey, dVal, trigs, globMods, apply, own = null) => {
       const fn = dVal ? compileFn(dVal, dKey) : null
-      if (dVal && !fn) return
-      const elSubs = upsert(_cleanupBoundSubs, el)
-      let ran = false
-      for (const tr of trigs) {
-        const mod = compileTrMods(tr, globMods)
-        if (tr.isSi) {
-          const sub = addTrSub(el, tr, mod, (dm, siEl, siTr, trigVal, detail, wc) => apply(fn ? fn(dm, siEl, siTr, trigVal, detail, wc) : trigVal), elSubs)
-          sub.view = 1
-          if (own) sub.own = own
-          if (!ran && tr.isImmediate != false) ran = true, invokeBoundSub(sub)
-        } else if ((ran = wireNonSiTr(el, dKey, tr, mod, (dm, _el, _trig, trigVal, detail, wc) => apply(fn ? fn(dm, el, tr, trigVal, detail, wc) : tr.sp?.mq ? trigVal : true), elSubs, ran)) == null) return
-      }
+      if (!dVal || fn) bindTrigs(el, dKey, trigs, globMods, (dm, e, t, v, d, wc) => apply(fn ? fn(dm, e, t, v, d, wc) : t.isSi || t.sp?.mq ? v : true), null, 1, own)
     }
     const runOnceView = (el, dKey, dVal, apply) => { const fn = compileFn(dVal, dKey); if (fn) apply(fn(DM, el, null, null, null, getWcObj(el))) }
     // - data-m-cl+active@is-active / data-m-cl+active+!inactive="dm.isActive"
     const dmCl = (el, dKey, dVal) => {
       const it = parseCached(dKey), adds = it[ADD], mods = it[MOD], taEl = getTaFromTars(el, dKey, it[TARG])
-      if (!adds.length) return logErr('Error: dmCl requires class names via + syntax in:', dKey)
-      if (!taEl) return logErr('Error: dmCl target element not found in:', dKey)
+      if (!adds.length) return logErr('dmCl needs +class:', dKey)
+      if (!taEl) return // getElById logged it
       const trigs = it[TRIG].length || !dVal || hasOnce(mods) ? it[TRIG] : inferSiTrigs(dVal)
-      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyClVal(adds, taEl, v)) : logErr('Error: dmCl requires at least one trigger in:', dKey)
+      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyClVal(adds, taEl, v)) : logErr('dmCl needs a trigger:', dKey)
       bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyClVal(adds, taEl, v))
     }
     // - data-m-sh@is-visible / data-m-sh^hidden="wc.open" / data-m-sh^until-found="wc.open"
     const dmSh = (el, dKey, dVal) => {
       const it = parseCached(dKey), mods = it[MOD], taEl = getTaFromTars(el, dKey, it[TARG])
-      if (!taEl) return logErr('Error: dmSh target element not found in:', dKey)
+      if (!taEl) return // getElById logged it
       const trigs = it[TRIG].length || !dVal || hasOnce(mods) ? it[TRIG] : inferSiTrigs(dVal)
       const mode = mods.some((m) => m.root === 'untilFound') ? 'untilFound' : mods.some((m) => m.root === 'hidden') ? 'hidden' : null
       const inline = mode ? '' : (taEl.style.display !== 'none' && taEl.style.display || '') // an inline 'none' is the hidden state, not the one to restore
-      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyDisplayValue(taEl, inline, v, mode)) : logErr('Error: dmSh requires at least one trigger in:', dKey)
+      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyDisplayValue(taEl, inline, v, mode)) : logErr('dmSh needs a trigger:', dKey)
       bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyDisplayValue(taEl, inline, v, mode), taEl === el ? (mode ? 'hidden' : 'style') : null)
     }
     const dataM = {}
@@ -1176,13 +1141,13 @@
         for (const k in tar) if (hasOwn(tar, k)) dmSet(k, tar[k], dKey)
         return tar
       }
-      if (tar?.kind) { if (tar.kind !== SI) return logErr('dmSet signal target expected:', tar, dKey), null }
+      if (tar?.kind) { if (tar.kind !== SI) return logErr('dmSet needs a signal:', tar, dKey), null }
       else {
-        if (typeof tar !== 'string' || !tar) return logErr('dmSet signal target expected:', tar, dKey), null
+        if (typeof tar !== 'string' || !tar) return logErr('dmSet needs a signal:', tar, dKey), null
         tar = parseCached(getApiDKey(tar, tar[0] === ':' ? 'si' : 'si:'))[TARG][0]
-        if (tar?.kind !== SI) return logErr('dmSet signal target expected:', tar, dKey), null
+        if (tar?.kind !== SI) return logErr('dmSet needs a signal:', tar, dKey), null
       }
-      if (isWcRoot(tar.root)) return logErr('dmSet cannot target _wc (per-host) signal; use dmSetHost(host, path, val) in:', dKey), null
+      if (isWcRoot(tar.root)) return logErr('dmSet: use dmSetHost for _wc:', dKey), null
       setSiAndNotifySubsNDeep(dKey, tar, val)
       return val
     }
@@ -1191,18 +1156,9 @@
     const dmSub = (a, b, c, isStr = typeof a === 'string', el = isStr ? doc.body : a, dKey = getApiDKey(isStr ? a : b, 'ex@'), fn = isStr ? b : c) => {
       if (typeof fn !== 'function') return logErr('dmSub function expected:', dKey), noOp
       return bindAddedSubs(el, (host, elSubs) => {
-        const it = parseCached(dKey), trigs = it[TRIG], globMods = it[MOD]
+        const it = parseCached(dKey), trigs = it[TRIG]
         if (!trigs.length || it[TARG].length || it[ADD].length) return logErr('dmSub triggers/mods only:', dKey)
-        let ran = false
-        for (const tr of trigs) {
-          const mod = compileTrMods(tr, globMods)
-          if (!mod) continue
-          const cb = (dm, _el, trig, trigVal, detail) => fn(trigVal, detail, trig, dm, host)
-          if (tr.isSi) {
-            const sub = addTrSub(host, tr, mod, cb, elSubs)
-            if (tr.isImmediate != false) invokeBoundSub(sub)
-          } else if ((ran = wireNonSiTr(host, dKey, tr, mod, cb, elSubs, ran)) == null) return
-        }
+        bindTrigs(host, dKey, trigs, it[MOD], (dm, _el, trig, trigVal, detail) => fn(trigVal, detail, trig, dm, host), elSubs)
       })
     }
     const splitHostPath = (p) => String(p).split('.').map(s => RE_DIGITS.test(s) ? s : toName(s, 1))
@@ -1226,17 +1182,16 @@
     // - data-m-it+#tpl-post@posts
     const dmIt = (el, dKey) => {
       const it = parseCached(dKey), trigs = it[TRIG], adds = it[ADD], globMods = it[MOD]
-      if (!trigs.length) return logErr('Error: dmIt requires a signal trigger in:', dKey)
       const tr = trigs[0]
-      if (!tr.isSi) return logErr('Error: dmIt trigger must be a signal in:', dKey)
+      if (!tr?.isSi) return logErr('dmIt needs a signal trigger:', dKey)
       const mod = compileTrMods(tr, globMods)
       let tpl = null
       if (adds.length && adds[0].isEv && adds[0].root) tpl = getElById(adds[0].root, dKey)
       if (!tpl) tpl = el.querySelector('template')
       if (tpl && tpl.parentNode === el) tpl.parentNode.removeChild(tpl)
-      if (!tpl) return logErr('Error: dmIt template not found for:', dKey)
+      if (!tpl) return logErr('dmIt: no template:', dKey)
       const tplFirst = tpl.content && tpl.content.firstElementChild
-      if (!tplFirst) return logErr('Error: dmIt template root not found for:', dKey)
+      if (!tplFirst) return logErr('dmIt: empty template:', dKey)
       let itState = IT_STATES.get(el)
       if (!itState) IT_STATES.set(el, itState = { nodes: [], count: 0 })
       const itemRefBase = buildItRefBase(tr.root, tr.path)
@@ -1251,21 +1206,10 @@
       for (const k in obj) out += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(typeof obj[k] === 'object' && obj[k] ? JSON.stringify(obj[k]) : '' + (obj[k] ?? '')), hasQ = true
       return out
     }
-    const isRetryableHttp = (st) => !(st >= 400 && st < 500 && st !== 408 && st !== 429)
-    const readSseRes = async (res, dKey, actStats, sseHooks, host, isSse, ss) => {
-      if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
-      return res.body?.getReader ? await consumeSseStream(res.body, dKey, actStats, sseHooks, host) : (ss(M_SSE_OPEN, true), applySse(await res.text(), dKey, sseHooks), ss(M_SSE_OPEN, false), ss(M_SSE_CLOSE, true))
-    }
-    const bindSseVis = (fn) => {
-      if (typeof doc === 'undefined') return null
-      doc.addEventListener('visibilitychange', fn)
-      return () => doc.removeEventListener('visibilitychange', fn)
-    }
-
     const dmAct = (el, dKey, dVal) => {
       const afterData = dKey.slice(DM_KEY.length), methodEnd = indexFirst(afterData, ALL, 0)
       const method = ACT_METHODS[methodEnd >= 0 ? afterData.slice(0, methodEnd) : afterData]
-      if (!method) return logErr('Error: dmAct: unrecognised method prefix in:', dKey)
+      if (!method) return logErr('unknown method:', dKey)
       const it = parseCached(dKey), tars = it[TARG], trigs = it[TRIG], adds = it[ADD], globMods = it[MOD]
       const urlFn = !dVal ? null : isLitUrl(dVal) ? () => dVal : compileFn(dVal, dKey)
       if (dVal && !urlFn) return
@@ -1286,124 +1230,63 @@
           else if (p?.isSi) actHdrMods.push([toName(p.path ? p.path.at(-1) : p.root, 0), null, p])
         } else if (mr in ACT_MODES) (resultMode = mr, mr !== M_MERGE && (htmlDomMod = m))
       }
-      const isJson = !!f[M_JSON], isHtml = !!f[M_HTML], isForm = !!f[M_FORM], isSse = !!f[M_SSE], useVt = !!f[M_VT], openHidden = !!f[M_OPEN_HIDDEN], hsNoKebab = !!f[M_HS_RAW], sendAll = !!(f[M_SYNC_ALL] || f[M_SEND_ALL]), patchAll = !!(f[M_SYNC_ALL] || f[M_PATCH_ALL])
+      const isJson = !!f[M_JSON], isHtml = !!f[M_HTML], isForm = !!f[M_FORM], isSse = !!f[M_SSE], hsNoKebab = !!f[M_HS_RAW], sendAll = !!(f[M_SYNC_ALL] || f[M_SEND_ALL]), patchAll = !!(f[M_SYNC_ALL] || f[M_PATCH_ALL])
       if (resultTa?.mods) resultMode = getWriteMode(resultTa.mods)
-      const actStats = mkActStats(statMod, el), hdrsPath = hdrsMod?.path, authPath = authMod?.path
-      let retryDelay = retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0, lastEvId = '', closedByServer = false, closeReason = ''
-      const sseHooks = isSse || retryMod || useVt ? { onRetry: (ms) => { if (isSse || retryMod) retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: useVt } : null
+      const hdrsPath = hdrsMod?.path, authPath = authMod?.path, isGetOrDelete = method === 'GET' || method === 'DELETE'
       const baseHs = buildActBaseHs(isJson, !!f[M_TEXT], isHtml, isForm, isSse, !!(f[M_NO_CACHE] || isSse))
-      const isGetOrDelete = method === 'GET' || method === 'DELETE'
-      let activeAbort = null, gen = 0, retryTm = 0, dead = false // gen: latest request wins; dead: element removed
+      const mode = htmlDomMod?.root || M_OUTER, hp = htmlDomMod?.path, elTaRoot = hp ? '' : (findFirstKind(tars, EP)?.root ?? '')
       for (const add of adds) {
         add.key = (add.path ? add.path.at(-1) : add.root) || 'value'
         if (add.isEv && add.root) add.taEl = getElById(add.root, dKey)
         if (add.mods.some((m) => m.root === M_SPREAD)) add.spread = true
       }
-      const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v, el)
-      const schedRetry = () => { retryTm = setTimeout(doRequest, retryDelay * (0.5 + Math.random())) }
-      const doRequest = async () => {
-        if (dead || (isSse && !openHidden && typeof doc !== 'undefined' && doc.hidden)) return
-        closedByServer = false, closeReason = ''
+      // one request plan per element: retry (also a server `retry:`) carries over to the next trigger
+      const o = {
+        method, dKey, host: el, stat: mkActStats(statMod, el), sse: isSse, openHidden: !!f[M_OPEN_HIDDEN], vt: !!f[M_VT], mode, html: isHtml || (isSse && !resultTa),
+        retry: retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0,
+        onData: (p) => { applyActPayload(dKey, resultTa, p, resultMode, el); if (patchAll) patchMatchingSis(dKey, p, resultMode) }
+      }
+      const build = () => {
         const url = urlFn ? urlFn(DM, el, null, null, null, getWcObj(el)) : ''
-        if (!url) return logErr('Error: dmAct: URL is empty in:', dKey)
-        const my = ++gen; clearTimeout(retryTm); activeAbort?.()
-        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null
-        const prevAbort = actStats && getSiVal(actStats[M_ABORT], el)
-        if (prevAbort && prevAbort !== activeAbort) prevAbort()
-        activeAbort = ac ? () => ac.abort() : null
-        const stale = () => my !== gen || (actStats && activeAbort && getSiVal(actStats[M_ABORT], el) !== activeAbort)
-        ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null), ss(M_ABORT, activeAbort)
-        try {
-          const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
-          if (sendAll) for (const [siName, siVal] of _dm.entries()) if (siName[0] !== SP) addDst[siName] = siVal
-          for (const add of adds) {
-            const val = add.isEv ? getElPrVal(add.taEl || el, add.path) : getSiValOrIt(add, el)
-            if (add.spread) {
-              if (val && typeof val === 'object') for (const k in val) if (hasOwn(val, k)) addDst[k] = val[k]
-              else addDst.value = val
-            } else addDst[add.key] = val
-          }
-          for (const [isBody, key, path, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = ref ? getSiValOrIt(ref, el) : _dm.get(path)
-          const finalUrl = appendQuery(url, queryParams)
-          let hs = ACT_HS_EMPTY, sharedHs = 1
-          const setH = (k, v) => (sharedHs && (hs = cloneOwnProps(hs), sharedHs = 0), hs[k] = v)
-          if (hdrsPath) {
-            const hdrObj = resolveMPathVal(hdrsPath)
-            if (isPlainObj(hdrObj)) { hs = noProto(), sharedHs = 0; for (const hk in hdrObj) if (hasOwn(hdrObj, hk)) hs[hsNoKebab ? hk : toName(hk, 0)] = '' + hdrObj[hk] }
-          }
-          if (baseHs !== ACT_HS_EMPTY) { if (hs === ACT_HS_EMPTY) hs = baseHs; else for (const hk in baseHs) hs[hk] = baseHs[hk] }
-          if (authPath != null) { const v = resolveMPathVal(authPath); if (v != null) setH(H_AUTHORIZATION, '' + v) }
-          for (const [kebabKey, path, ref] of actHdrMods) { const v = ref ? getSiValOrIt(ref, el) : _dm.get(path); setH(kebabKey, v != null ? '' + v : '') }
-          if (isSameOrigin(finalUrl) && !hasHdr(hs, H_DM_REQUEST)) setH(H_DM_REQUEST, '1')
-          if (isSse && lastEvId) setH('Last-Event-ID', lastEvId)
-          const bKeys = Object.keys(bodyFields)
-          let body = null
-          if (bKeys.length) {
-            const raw = bKeys.length === 1 ? bodyFields[bKeys[0]] : bodyFields
-            if (isForm && (isPlainObj(raw) || isArr(raw))) {
-              const p = new URLSearchParams()
-              if (isArr(raw)) for (let i = 0; i < raw.length; i++) p.append('' + i, '' + (raw[i] ?? ''))
-              else for (const k in raw) if (hasOwn(raw, k)) p.append(k, '' + (raw[k] ?? ''))
-              body = p.toString()
-            } else body = isJson || isPlainObj(raw) || isArr(raw) ? JSON.stringify(raw) : '' + raw
-          } else if (isForm && !isGetOrDelete && typeof FormData !== 'undefined') {
-            const form = el.tagName === 'FORM' ? el : el.closest?.('form')
-            if (form) { const p = new URLSearchParams(); for (const [k, v] of new FormData(form)) if (typeof v === 'string') p.append(k, v); body = p.toString() }
-          }
-          const init = { method, headers: hs }; if (body != null) init.body = body; if (ac) init.signal = ac.signal
-          const res = await win.fetch(finalUrl, init)
-          if (stale()) return
-          if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status })
-          const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
-          let payload
-          if (isSseCt) payload = await readSseRes(res, dKey, actStats, sseHooks, el, isSse, ss)
-          else if ((isHtml || (isSse && !resultTa)) && ct.includes('text/html')) {
-            payload = await res.text()
-            if (stale()) return
-            const mode = htmlDomMod?.root || M_OUTER, hp = htmlDomMod?.path, elTaRoot = hp ? '' : (findFirstKind(tars, EP)?.root ?? '')
-            const selector = hp ? resolveHtmlSelector(hp) : (mode === M_BEFORE || mode === M_AFTER) ? (el.id ? '#' + el.id : '') : (mode === M_APPEND || mode === M_PREPEND) ? (elTaRoot ? '#' + elTaRoot : '') : ''
-            applyPatchEls({ [SSE_ELS]: payload, selector, mode, vt: useVt })
-          } else {
-            payload = isJsonContentType(ct) ? await res.json() : await res.text()
-            if (stale()) return
-            applyActPayload(dKey, resultTa, payload, resultMode, el)
-            if (patchAll) patchMatchingSis(dKey, payload, resultMode)
-          }
-          if (stale()) return
-          ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, closedByServer ? (closeReason || null) : null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
-          activeAbort = null
-          if (isSse && retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) schedRetry()
-        } catch (err) {
-          if (stale()) return
-          activeAbort = null
-          ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false), ss(M_COMPLETE, true)
-          if (!err || err.name !== 'AbortError') {
-            const st = err?.status
-            ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null), logErr('dmAct fail:', err)
-            if (retryDelay > 0 && isRetryableHttp(st)) schedRetry()
-          }
+        if (!url) return logErr('empty URL:', dKey)
+        const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
+        if (sendAll) for (const [siName, siVal] of _dm.entries()) if (siName[0] !== SP) addDst[siName] = siVal
+        for (const add of adds) {
+          const val = add.isEv ? getElPrVal(add.taEl || el, add.path) : getSiValOrIt(add, el)
+          if (add.spread) {
+            if (val && typeof val === 'object') for (const k in val) if (hasOwn(val, k)) addDst[k] = val[k]
+            else addDst.value = val
+          } else addDst[add.key] = val
         }
+        for (const [isBody, key, path, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = ref ? getSiValOrIt(ref, el) : _dm.get(path)
+        const hs = noProto(), hdrObj = hdrsPath ? resolveMPathVal(hdrsPath) : null, auth = authPath != null ? resolveMPathVal(authPath) : null
+        if (isPlainObj(hdrObj)) for (const hk in hdrObj) if (hasOwn(hdrObj, hk)) hs[hsNoKebab ? hk : toName(hk, 0)] = '' + hdrObj[hk]
+        assign(hs, baseHs)
+        if (auth != null) hs[H_AUTHORIZATION] = '' + auth
+        for (const [kebabKey, path, ref] of actHdrMods) { const v = ref ? getSiValOrIt(ref, el) : _dm.get(path); hs[kebabKey] = v != null ? '' + v : '' }
+        const bKeys = Object.keys(bodyFields)
+        let body = null
+        if (bKeys.length) {
+          const raw = bKeys.length === 1 ? bodyFields[bKeys[0]] : bodyFields
+          if (isForm && (isPlainObj(raw) || isArr(raw))) {
+            const p = new URLSearchParams()
+            if (isArr(raw)) for (let i = 0; i < raw.length; i++) p.append('' + i, '' + (raw[i] ?? ''))
+            else for (const k in raw) if (hasOwn(raw, k)) p.append(k, '' + (raw[k] ?? ''))
+            body = p.toString()
+          } else body = isJson || isPlainObj(raw) || isArr(raw) ? JSON.stringify(raw) : '' + raw
+        } else if (isForm && !isGetOrDelete) {
+          const form = el.tagName === 'FORM' ? el : el.closest?.('form')
+          if (form) { const p = new URLSearchParams(); for (const [k, v] of new FormData(form)) if (typeof v === 'string') p.append(k, v); body = p.toString() }
+        }
+        const selector = hp ? resolveHtmlSelector(hp) : (mode === M_BEFORE || mode === M_AFTER) ? (el.id ? '#' + el.id : '') : (mode === M_APPEND || mode === M_PREPEND) ? (elTaRoot ? '#' + elTaRoot : '') : ''
+        return [appendQuery(url, queryParams), hs, body, selector]
       }
-      const elSubs = upsert(_cleanupBoundSubs, el)
-      elSubs.push({ off: () => { dead = true, clearTimeout(retryTm), isSse && (++gen, activeAbort?.()) } })
-      if (isSse && !openHidden) {
-        const off = bindSseVis(() => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null) : !activeAbort && doRequest() })
-        if (off) elSubs.push({ off })
-      }
+      let cur = null // latest trigger wins
+      const doRequest = () => { if (!o.dead) cur?.abort(), (cur = runReq(o, build)).catch((e) => logErr('dmAct fail:', e)) }
+      // a removed element stops retries and its ^sse stream; a one-shot command in flight still lands
+      upsert(_cleanupBoundSubs, el).push({ off: () => { o.dead = 1; if (isSse) cur?.abort() } })
       if (!trigs.length) return doRequest()
-      let ran = false
-      for (const tr of trigs) {
-        if (!tr.isSi && !tr.isEv && !tr.isSp) return logErr('dmAct bad trigger:', tr.kind, dKey)
-        if (tr.isSp) { if (!tr.sp?.act) return logErr('Error: dmAct unsupported SP trigger', tr.root, 'in', dKey); if (!ran) ran = true, doRequest(); continue }
-        const mod = compileTrMods(tr, globMods)
-        if (tr.isSi) { addTrSub(el, tr, mod, doRequest, elSubs); if (!ran && tr.isImmediate) ran = true, doRequest(); continue }
-        const evTaEl = tr.root ? getElById(tr.root, dKey) : el
-        if (!evTaEl) return logErr('Error: dmAct element not found in trigger:', tr, 'in:', dKey)
-        const ev = tr.path?.[0] ?? getDefaultEv(evTaEl)
-        if (!ev) return logErr('Error: dmAct event not found in trigger:', tr, 'in:', dKey)
-        const moddedHandler = addTrSub(el, tr, mod, doRequest, elSubs, evTaEl, ev, null, null, evTaEl)
-        if (!ran && tr.isImmediate) ran = true, invokeSub(moddedHandler, null, getElPrVal(evTaEl, null), el, tr)
-      }
+      bindTrigs(el, dKey, trigs, globMods, doRequest, null, 0, null, 1)
     }
     // - const off = dmAct(btn, 'get^stat.req:data@go^not-immediate', "'/api/data'")
     // - dmSet('go', 1)
@@ -1433,7 +1316,7 @@
       }
     }
     const defWc = (tpl, name, mods, opts = null) => {
-      if (!name || name.indexOf('-') < 0) return logErr('dmWc template expects custom-element name value:', name)
+      if (!name || name.indexOf('-') < 0) return logErr('dmWc needs a custom-element name:', name)
       if (customElements.get(name) || WC_TMPLS.has(tpl)) return tpl
       WC_TMPLS.add(tpl)
       const rawProps = opts?.props != null ? (isArr(opts.props) ? opts.props.join(' ') : '' + opts.props) : (tpl.getAttribute(DM_KEY + 'wc-props') || '')
@@ -1511,8 +1394,8 @@
     const toWcTpl = (html, props, tpl = doc.createElement('template')) => (props != null && tpl.setAttribute(DM_KEY + 'wc-props', isArr(props) ? props.join(' ') : '' + props), tpl.innerHTML = html, tpl)
     const dmWc = (a, b, c, d) => a?.tagName === 'TEMPLATE' ? defWc(a, b?.trim(), isPlainObj(c) ? d : c, isPlainObj(c) ? c : null)
       : typeof b === 'string' ? (c = isPlainObj(c) ? c : { props: c }, defWc(typeof a === 'string' ? toWcTpl(b, c.props) : a, a?.trim(), d, c))
-      : logErr('dmWc expects (name, html[, props|opts, mods]) or (templateEl, name[, mods|opts]):', a)
-    const dmWcAttr = (el, dKey, dVal) => el.tagName !== 'TEMPLATE' ? logErr('Error: dmWc is template-only; use data-m-ex for WC host props in:', dKey) : dmWc(el, dVal, parseCached(dKey)[MOD])
+      : logErr('dmWc args: (name, html, opts) or (template, name, opts):', a)
+    const dmWcAttr = (el, dKey, dVal) => el.tagName !== 'TEMPLATE' ? logErr('data-m-wc goes on a <template>:', dKey) : dmWc(el, dVal, parseCached(dKey)[MOD])
     const dmNo = () => {}
     dataM.si = dmSi; dataM.ex = dmEx; dataM.it = dmIt; dataM.wc = dmWcAttr; dataM.cl = dmCl; dataM.sh = dmSh; dataM.dbg = dmDbg; dataM.no = dmNo
     dataM.get = dataM.post = dataM.put = dataM.patch = dataM.delete = dmAct
@@ -1664,7 +1547,7 @@
     const JSON_MERGE_DELETE = Symbol('json_merge_delete')
     const SSE_EVT_EL = 'dm-element', SSE_EVT_ELS = 'dm-elements', SSE_EVT_SIS = 'dm-signals', SSE_EVT_CLOSE = 'dm-close'
     const SSE_EL = 'dmElement', SSE_ELS = 'dmElements', SSE_SIS = 'dmSignals'
-    const HTML_ID_RE = /^\s*<[^>]*\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/i, ERR_NO_ID = 'patch-elements needs ids without selector'
+    const HTML_ID_RE = /^\s*<[^>]*\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/i, ERR_NO_ID = 'patch needs element ids or a selector'
 
     const parseSseEls = (html, ns) => {
       if (!html) return NIL
@@ -1706,7 +1589,7 @@
           const m = !userSel && ns === 'html' && rawEls && HTML_ID_RE.exec(rawEls), sel = userSel || (m ? '#' + (m[1] || m[2] || '') : '')
           if (mode === M_REMOVE) {
             if (sel) for (const t of doc.querySelectorAll(sel)) t.remove()
-            else for (const src of srcEls) src.id ? byId(src.id)?.remove() : warn('patch-elements remove needs ids without selector')
+            else for (const src of srcEls) src.id ? byId(src.id)?.remove() : warn(ERR_NO_ID)
             return
           }
           if (!sel || !srcEls.length) return
@@ -1755,7 +1638,7 @@
       const raw = args[SSE_SIS]
       if (!raw) return
       let patchObj = null
-      try { patchObj = JSON.parse(raw) } catch (_) { return logErr('Error: patch sigs in', dKey, 'expect JSON but found invalid format') }
+      try { patchObj = JSON.parse(raw) } catch (_) { return logErr('bad dm-signals JSON:', dKey) }
       if (!isPlainObj(patchObj)) return
       const onlyIfMissing = (args.onlyIfMissing || '').toLowerCase() === 'true'
       for (const root in patchObj) if (hasOwn(patchObj, root)) {
@@ -1853,64 +1736,65 @@
     }
     const mkFetchRes = (ok, status, payload, aborted = false, timedOut = false, closed = false, error) =>
       error ? { ok, status, payload, aborted, timedOut, closed, error } : { ok, status, payload, aborted, timedOut, closed }
-    const dmFetch = (url, opts) => {
-      opts = opts || {}
-      const method = (opts.method || 'GET').toUpperCase(), isSse = !!opts.sse, openHidden = !!opts.openHidden
-      const isGetOrDelete = method === 'GET' || method === 'DELETE', key = opts.key || '', dKey = key ? 'dmFetch:' + key : 'dmFetch'
-      const actStats = opts.stat ? mkActStats(mkMod(null, M_STAT, typeof opts.stat === 'string' ? opts.stat : null), opts.host) : null
-      const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v, opts.host)
+    // The one request lifecycle of dmAct and dmFetch: latest run wins, stat signals, SSE/HTML/JSON/text answers,
+    // retry with jitter, pause while hidden, key/signal/timeout. build() makes [url, headers, body, selector] per run, so a retry re-reads signals.
+    const runReq = (o, build) => {
+      const isSse = !!o.sse, key = o.key || '', dKey = o.dKey, stat = o.stat, host = o.host
+      const ss = (k, v) => stat && setSiAndNotifySubsNDeep(dKey, stat[k], v, host)
       const settleStat = (done) => { ss(M_ABORT, null), ss(M_SSE_OPEN, false), ss(M_BUSY, false); if (done) ss(M_COMPLETE, true) }
       if (key) abortFetchKey(key)
-      let activeAbort = null, retryTm = 0, dead = false, gen = 0, retryDelay = +opts.retry || 0, lastEvId = '', closedByServer = false, closeReason = '', visOff = null
-      const cleanup = () => { visOff?.(), visOff = null, opts.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
+      o.retry = +o.retry || 0
+      let activeAbort = null, retryTm = 0, dead = false, gen = 0, lastEvId = '', closedByServer = false, closeReason = ''
+      const onVis = () => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null, ss(M_SSE_OPEN, false), ss(M_BUSY, false)) : !activeAbort && run().catch(noOp) }
+      const cleanup = () => { doc.removeEventListener('visibilitychange', onVis), o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
       const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), activeAbort?.(), activeAbort = null, cleanup(), settleStat(0) }
       if (key) _fetchKeys.set(key, stop)
-      if (opts.signal) {
-        if (opts.signal.aborted) { stop(); const r = Promise.resolve(mkFetchRes(false, 0, undefined, true)); r.abort = stop; return r }
-        opts.signal.addEventListener('abort', stop, { once: true })
+      if (o.signal) {
+        if (o.signal.aborted) { stop(); const r = Promise.resolve(mkFetchRes(false, 0, undefined, true)); r.abort = stop; return r }
+        o.signal.addEventListener('abort', stop, { once: true })
       }
-      const sseHooks = isSse || retryDelay > 0 || opts.vt ? { onRetry: (ms) => { if (isSse || opts.retry > 0) retryDelay = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: !!opts.vt } : null
-      const schedRetry = () => { if (!dead && retryDelay > 0) retryTm = setTimeout(() => { run().catch(noOp) }, retryDelay * (0.5 + Math.random())) }
+      const sseHooks = isSse || o.retry > 0 || o.vt ? { onRetry: (ms) => { if (isSse || o.retry > 0) o.retry = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: !!o.vt } : null
+      const schedRetry = () => { if (!dead && !o.dead && o.retry > 0) retryTm = setTimeout(() => { run().catch(noOp) }, o.retry * (0.5 + Math.random())) }
       const run = async () => {
-        if (dead || (isSse && !openHidden && typeof doc !== 'undefined' && doc.hidden)) return mkFetchRes(false, 0, undefined)
+        if (dead || o.dead || (isSse && !o.openHidden && doc.hidden)) return mkFetchRes(false, 0)
         closedByServer = false, closeReason = ''
-        const my = ++gen; clearTimeout(retryTm); activeAbort?.()
-        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null
+        const my = ++gen, stale = () => dead || my !== gen, ac = new AbortController()
+        clearTimeout(retryTm), activeAbort?.()
         let toTm = 0, timedOut = false
-        if (ac && opts.timeout > 0) toTm = setTimeout(() => { timedOut = true; ac.abort() }, opts.timeout)
-        activeAbort = ac ? () => { clearTimeout(toTm); ac.abort() } : null
-        const stale = () => dead || my !== gen
-        ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null), ss(M_ABORT, stop)
+        activeAbort = () => { clearTimeout(toTm); ac.abort() }
         try {
-          const data = collectSend(opts.send)
-          let finalUrl = typeof url === 'function' ? url(DM) : '' + url, body = null
-          const hs = noProto()
-          if (opts.headers) for (const hk in opts.headers) if (hasOwn(opts.headers, hk) && opts.headers[hk] != null) hs[hk] = '' + opts.headers[hk]
-          if (isSse && !hasHdr(hs, 'accept')) assign(hs, ACT_HS_SSE)
-          if (isSameOrigin(finalUrl) && !hasHdr(hs, H_DM_REQUEST)) hs[H_DM_REQUEST] = '1'
+          const r = build()
+          if (!r) return activeAbort = null, mkFetchRes(false, 0)
+          const [url, hs, body, selector] = r, prev = stat && getSiVal(stat[M_ABORT], host)
+          if (typeof prev === 'function' && prev !== stop) prev() // one stat, one request in flight
+          if (o.timeout > 0) toTm = setTimeout(() => { timedOut = true; ac.abort() }, o.timeout)
+          ss(M_BUSY, true), ss(M_COMPLETE, false), ss(M_ERR, null), ss(M_CODE, null), ss(M_ABORT, stop)
+          if (isSse && !hasHdr(hs, H_ACCEPT)) assign(hs, ACT_HS_SSE)
+          if (isSameOrigin(url) && !hasHdr(hs, H_DM_REQUEST)) hs[H_DM_REQUEST] = '1'
           if (isSse && lastEvId) hs['Last-Event-ID'] = lastEvId
-          if (data) {
-            if (isGetOrDelete) finalUrl = appendQuery(finalUrl, data)
-            else { if (!hasHdr(hs, H_CONTENT_TYPE)) hs[H_CONTENT_TYPE] = 'application/json'; body = JSON.stringify(data) }
-          } else if (opts.body != null && !isGetOrDelete) body = opts.body
-          const init = { method, headers: hs }; if (body != null) init.body = body; if (ac) init.signal = ac.signal
-          const res = await win.fetch(finalUrl, init)
+          const init = { method: o.method, headers: hs, signal: ac.signal }; if (body != null) init.body = body
+          const res = await win.fetch(url, init)
           if (isSse || stale()) clearTimeout(toTm)
           if (stale()) return mkFetchRes(false, res.status || 0, undefined, true, timedOut)
           if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
-          if (isSseCt) payload = await readSseRes(res, dKey, actStats, sseHooks, opts.host, isSse, ss)
-          else if (ct.includes('text/html')) {
+          if (isSseCt) {
+            if (isSse) ss(M_BUSY, false) // an open ^sse stream is not pending; a command's SSE answer stays busy until it ends
+            payload = res.body?.getReader ? await consumeSseStream(res.body, dKey, stat, sseHooks, host) : (ss(M_SSE_OPEN, true), applySse(await res.text(), dKey, sseHooks), ss(M_SSE_OPEN, false), ss(M_SSE_CLOSE, true))
+          } else if (o.html !== false && ct.includes('text/html')) {
             payload = await res.text()
-            if (!stale()) applyPatchEls({ [SSE_ELS]: payload, mode: opts.mode || M_OUTER, selector: opts.selector || '', vt: !!opts.vt })
-          } else payload = isJsonContentType(ct) ? await res.json() : await res.text()
+            if (!stale()) applyPatchEls({ [SSE_ELS]: payload, mode: o.mode || M_OUTER, selector: selector || '', vt: !!o.vt })
+          } else {
+            payload = isJsonContentType(ct) ? await res.json() : await res.text()
+            if (!stale()) o.onData?.(payload)
+          }
           clearTimeout(toTm)
           if (stale()) return mkFetchRes(false, res.status || 0, payload, true, timedOut, closedByServer)
           activeAbort = null
           ss(M_BUSY, false), ss(M_COMPLETE, true), ss(M_ERR, closedByServer ? (closeReason || null) : null), ss(M_CODE, Number.isFinite(res.status) ? res.status : null), ss(M_ABORT, null)
-          if (isSse && retryDelay > 0 && isSseCt && !closedByServer && !(ac && ac.signal.aborted)) schedRetry()
-          else if (closedByServer || !isSse || retryDelay <= 0 || !isSseCt) cleanup()
+          if (isSse && isSseCt && !closedByServer && o.retry > 0) schedRetry()
+          else cleanup()
           return mkFetchRes(true, res.status || 200, payload, false, false, closedByServer)
         } catch (err) {
           clearTimeout(toTm)
@@ -1922,15 +1806,31 @@
           activeAbort = null
           const st = err?.status
           settleStat(1), ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null)
-          if (retryDelay > 0 && isRetryableHttp(st)) { schedRetry(); return mkFetchRes(false, st || 0, undefined, false, false, false, err) }
+          // 4xx other than 408/429 will fail the same way again
+          if (o.retry > 0 && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) { schedRetry(); return mkFetchRes(false, st || 0, undefined, false, false, false, err) }
           cleanup()
           throw err
         }
       }
-      if (isSse && !openHidden) visOff = bindSseVis(() => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null, ss(M_SSE_OPEN, false), ss(M_BUSY, false)) : !activeAbort && run().catch(noOp) })
+      if (isSse && !o.openHidden) doc.addEventListener('visibilitychange', onVis)
       const p = run()
       p.abort = stop
       return p
+    }
+    const dmFetch = (url, opts) => {
+      opts ||= {}
+      const method = (opts.method || 'GET').toUpperCase(), isGetOrDelete = method === 'GET' || method === 'DELETE', key = opts.key || ''
+      const stat = opts.stat ? mkActStats(mkMod(null, M_STAT, typeof opts.stat === 'string' ? opts.stat : null), opts.host) : null
+      return runReq({ ...opts, method, dKey: key ? 'dmFetch:' + key : 'dmFetch', stat }, () => {
+        const data = collectSend(opts.send), hs = noProto()
+        let finalUrl = typeof url === 'function' ? url(DM) : '' + url, body = null
+        if (opts.headers) for (const hk in opts.headers) if (hasOwn(opts.headers, hk) && opts.headers[hk] != null) hs[hk] = '' + opts.headers[hk]
+        if (data) {
+          if (isGetOrDelete) finalUrl = appendQuery(finalUrl, data)
+          else { if (!hasHdr(hs, H_CONTENT_TYPE)) hs[H_CONTENT_TYPE] = 'application/json'; body = JSON.stringify(data) }
+        } else if (opts.body != null && !isGetOrDelete) body = opts.body
+        return [finalUrl, hs, body, opts.selector]
+      })
     }
     dmFetch.abort = abortFetchKey
 
