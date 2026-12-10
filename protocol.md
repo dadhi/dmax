@@ -156,6 +156,17 @@ data: <main id="app-shell">...full new page body...</main>
 
 Use this when the server already knows the next full page shape and you want one coarse morph instead of many small patches.
 
+### Form state belongs to the server
+
+When a morph ends, every form control it covered shows what the server's markup states: an input's `value`, a checkbox's or radio's `checked`, a textarea's text and an option's `selected` (a drop-down with no `selected` option shows its first enabled one). That includes a field the user edited, so a value the user still needs must reach the server first (post it on `change`) or live in a signal. The exceptions:
+
+- the focused control keeps what the user is typing, and its caret;
+- a control bound to a signal (`data-m-ex@.input^rw@q`) shows the signal, which the server sets with `dm-signals`;
+- controls under `data-m-no^morph`, or among a component's client-owned children (`^no-children`), are left to the client;
+- file inputs are never touched.
+
+A subtree skipped by `data-m-v` still gets this reset, against the markup the server sent before.
+
 ### Skipping unchanged subtrees (`data-m-v`)
 
 Stamp a non-empty `data-m-v` token on any element whose subtree only changes with that token (for example `data-m-v="16-high"`). When `morph` sees the same tag and the same `data-m-v` value on both live and incoming elements, it skips diffing that subtree — so the server may even send an empty stub (`<section id="board-slots" data-m-v="16-high"></section>`) until the token changes.

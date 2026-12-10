@@ -1493,8 +1493,23 @@
       if (ids) for (const id in ids) if (ids[id].parentNode === from) from.removeChild(ids[id])
     }
 
+    // The server owns form state: once a morph ends, each unfocused control in the morphed tree shows what its markup states,
+    // and a signal-bound one replays its binding. Controls under a morph island or client-owned children are left alone.
+    const syncCtls = (root, active) => {
+      for (const c of root.matches('input,select,textarea') ? [root] : root.querySelectorAll('input,select,textarea')) {
+        const t = c.type, isSel = c.tagName === 'SELECT', isBox = t === 'checkbox' || t === 'radio'
+        if (c === active || t === 'file' || (isSel ? !Array.prototype.some.call(c.options, (o) => o.selected !== o.defaultSelected) : isBox ? c.checked === c.defaultChecked : c.value === c.defaultValue)) continue
+        let own = !noMorph(c)
+        for (let a = c === root ? null : c.parentNode; own && a; a = a === root ? null : a.parentNode) own = !noMorph(a) && !noChildren(a) && !WC_NO_CHILDREN.has(a.constructor)
+        if (!own) continue
+        if (isSel) { for (const o of c.options) o.selected = o.defaultSelected } // none left selected: a drop-down falls back to its first enabled option
+        else if (isBox) c.checked = c.defaultChecked
+        else c.value = c.defaultValue
+        for (const sub of _cleanupBoundSubs.get(c) || NIL) if (sub.view) invokeBoundSub(sub)
+      }
+    }
     let _morphActiveEl = null
-    const doneMorph = (root) => root && (_morphActiveEl = null)
+    const doneMorph = (root, el) => { if (root) { if (el) syncCtls(el, _morphActiveEl); _morphActiveEl = null } }
     // Update from in place without disturbing matched-node listeners or cleanup state.
     // Preserve caret, selection, and scroll across streamed updates.
     const morph = (from, to, reuse = false, skipScan) => {
@@ -1513,8 +1528,8 @@
         if (from.parentNode) insertScanned(from.parentNode, reuse ? to : to.cloneNode(true), from, skipScan), from.remove()
         return doneMorph(root)
       }
-      if (fa && ta) { const fv = from.getAttribute('data-m-v'); if (fv && fv === to.getAttribute('data-m-v')) return doneMorph(root) }
-      if (tag !== 'TEMPLATE' && from.isEqualNode(to)) return doneMorph(root)
+      if (fa && ta) { const fv = from.getAttribute('data-m-v'); if (fv && fv === to.getAttribute('data-m-v')) return doneMorph(root, from) }
+      if (tag !== 'TEMPLATE' && from.isEqualNode(to)) return doneMorph(root, from)
       if (skipScan === undefined) skipScan = inNoScan(from.parentNode)
       const fromFirst = from.firstChild, toFirst = to.firstChild, textOnly = fromFirst && toFirst && !fromFirst.nextSibling && !toFirst.nextSibling && fromFirst.nodeType === TEXT_NODE && toFirst.nodeType === TEXT_NODE
       const isFocused = from === _morphActiveEl // no scroll capture: a scrollTop read per node forces layout
@@ -1523,10 +1538,10 @@
         try { selStart = from.selectionStart; selEnd = from.selectionEnd; selDir = from.selectionDirection || 'none' } catch (_) {}
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
       const ch = fa || ta ? updateAttrs(from, to) : 0, skipKids = (fa && noChildren(from)) || (ta && noChildren(to)) || WC_NO_CHILDREN.has(from.constructor)
-      if (!ch && (skipKids || (!fromFirst && !toFirst))) return doneMorph(root)
+      if (!ch && (skipKids || (!fromFirst && !toFirst))) return doneMorph(root, from)
       if (!ch && !skipKids && textOnly && (!isFocused || fromFirst.nodeValue === toFirst.nodeValue)) {
         if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
-        return doneMorph(root)
+        return doneMorph(root, from)
       }
       if (ch & 2) rewire(from)
       if (!skipKids) {
@@ -1540,7 +1555,7 @@
         from.value = selVal
         if (from.value !== selVal && selIdx >= 0 && selIdx < from.options.length) from.selectedIndex = selIdx
       }
-      doneMorph(root)
+      doneMorph(root, from)
     }
 
     const JSON_MERGE_DELETE = Symbol('json_merge_delete')
