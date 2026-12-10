@@ -86,7 +86,7 @@ dmStyle.pin(document.getElementById('b'), { signal: 'b.style', panelName: 'b-sty
 | `help` | `'oklch-help'` | Tooltip signal path for OKLCH inputs |
 | `panelName` (`panel`) | `'dm-style-panel'` | Custom element tag name |
 | `defs` | `dmStyle.defs` | Base token definitions |
-| `appDefs` | `[]` | Tier 1 app controls: `{ key, css, label, kind: 'color'\|'tone'\|'range', min?, max?, step?, unit?, def, format?: 'hex'\|'oklch' }` |
+| `appDefs` | `[]` | Tier 1 app controls: `{ key, css, label, kind: 'color'\|'tone'\|'range'\|'select', min?, max?, step?, options?, unit?, def, format?: 'hex'\|'oklch' }` |
 | `appTitle` | `'App'` | Heading for the Tier 1 section |
 | `appPresets` | `[]` | Tier 1 quick-switch presets: `{ name, vals: { key: val, ... } }` rendered with dual/single gradient swatches plus a `+ New` custom preset button (saved under `${persist}.presets` when `persist` is set) |
 | `promote` | `[]` | Theme controls (`'fontPair'`, `'harmony'`, `'density'`, `'radiusPreset'`) promoted from Tier 2 into Tier 1 without duplication |

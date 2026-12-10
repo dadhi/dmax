@@ -505,7 +505,7 @@
   const applyImported = (next, d, raw) => {
     if (!d) return
     const k = defKind(d)
-    if (k === 'tone' || k === 'color') { const txt = String(raw == null ? '' : raw).trim(); if (txt) next[d.key] = txt; return }
+    if (k === 'tone' || k === 'color' || (k === 'select' && typeof defVal(d) !== 'number')) { const txt = String(raw == null ? '' : raw).trim(); if (txt) next[d.key] = txt; return }
     const n = asFiniteNum(raw)
     if (n != null) next[d.key] = n
   }
@@ -550,12 +550,47 @@
     }))
   }
 
-  const contrastBadge = (vals) => {
+  // The pills, levels and tooltip each ask on every signal change: keyed by the tone strings, since the signal object mutates in place.
+  let lastKey, lastMetrics
+  const contrastMetrics = (vals) => {
     const v = vals || initVals(defs)
-    const body = contrastInfo(v.toneInk || 'oklch(24% .025 255)', v.toneBg || 'oklch(98% .008 250)')
-    const accStr = v.toneAccent || 'oklch(56% .175 257)', acc = parseOklch(accStr)
+    const ink = v.toneInk || 'oklch(24% .025 255)', bg = v.toneBg || 'oklch(98% .008 250)', accStr = v.toneAccent || 'oklch(56% .175 257)'
+    const key = ink + '|' + bg + '|' + accStr
+    if (key === lastKey) return lastMetrics
+    const body = contrastInfo(ink, bg), acc = parseOklch(accStr)
     const btn = contrastInfo(bestOn(accStr, 84, acc ? acc.H : 257), accStr)
-    return `Text Lc ${body.absLc} (${body.ratio}:1 ${body.grade}) · Accent Lc ${btn.absLc}`
+    lastKey = key
+    return lastMetrics = {
+      body, btn,
+      textLevel: body.absLc >= 75 ? 'good' : body.absLc >= 60 ? 'warn' : 'bad',
+      accentLevel: btn.absLc >= 60 ? 'good' : btn.absLc >= 45 ? 'warn' : 'bad'
+    }
+  }
+
+  const contrastPart = (vals, which) => {
+    const { body, btn } = contrastMetrics(vals)
+    return which === 'accent' ? `Accent Lc ${btn.absLc}` : `Text Lc ${body.absLc} (${body.ratio}:1 ${body.grade})`
+  }
+
+  const contrastLevel = (vals, which) => {
+    const m = contrastMetrics(vals)
+    return which === 'accent' ? m.accentLevel : m.textLevel
+  }
+
+  const contrastBadge = (vals) => `${contrastPart(vals, 'text')} · ${contrastPart(vals, 'accent')}`
+
+  const contrastHelp = (vals) => {
+    const { body, btn, textLevel, accentLevel } = contrastMetrics(vals)
+    const bodyNote = textLevel === 'good' ? 'Body text is crisp (green, target Lc >= 75).'
+      : textLevel === 'warn' ? 'Body text is borderline (amber, 60–74): fine for large/bold text, slightly low for small copy (target Lc >= 75).'
+      : 'Body text contrast is low (red, < 60): adjust Page background or Primary text in Fine-Grain Tokens, or toggle Light/Dark.'
+    const btnNote = accentLevel === 'good' ? 'Accent label contrast is readable (green, target Lc >= 60).'
+      : accentLevel === 'warn' ? 'Accent label contrast is borderline (amber, 45–59): consider nudging Accent lightness in Fine-Grain Tokens.'
+      : 'Accent label contrast is low (red, < 45): adjust Accent lightness in Fine-Grain Tokens.'
+    return 'Live readability check (green = healthy, amber = borderline, red = fix contrast):\n'
+      + `• Text Lc ${body.absLc} (${body.ratio}:1 ${body.grade}): APCA lightness contrast (0–108, >= 75 for body text) and WCAG 2.1 ratio (AA >= 4.5:1, AAA >= 7:1) of Primary text on Page background.\n`
+      + `• Accent Lc ${btn.absLc}: APCA contrast (>= 60 target) of text/icons drawn on the Accent color.\n`
+      + `${bodyNote} ${btnNote}`
   }
 
   const loadImageSrc = (src, cb) => {
@@ -607,15 +642,26 @@
     summary::-webkit-details-marker{display:none}
     .fab{display:inline-grid;place-items:center;inline-size:40px;block-size:40px;border-radius:999px;border:1px solid var(--_lns);background:color-mix(in oklab,var(--_bg) 86%,transparent);color:var(--_ink);box-shadow:var(--shadow-2,0 8px 24px #0002);backdrop-filter:blur(12px);transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}
     .fab.inline,:host([anchor='inline']) .fab{display:inline-flex;align-items:center;justify-content:center;gap:5px;inline-size:auto;min-inline-size:32px;block-size:32px;padding:0 9px;border-radius:var(--radius-1,8px);box-shadow:var(--shadow-1,0 1px 2px #0001);font-size:12px;font-weight:550;white-space:nowrap}
+    .fab.inline.icon-only,:host([anchor='inline']) .fab.icon-only{min-inline-size:28px;block-size:28px;padding:0;font-size:14px}
+    .fab-ico{display:inline-block;line-height:1;transition:transform 180ms ease}
     .fab:hover{transform:translateY(-1px);border-color:var(--_ac)}
     details.drawer[open] .fab{background:var(--_ac);color:var(--_acon);border-color:transparent}
+    details.drawer[open] .fab .fab-ico{transform:rotate(90deg)}
     .panel{position:absolute;top:calc(100% + 8px);right:0;inline-size:min(22.5rem,calc(100vw - 24px));max-block-size:min(82dvh,46rem);overflow:auto;padding:12px;border:1px solid var(--_ln);border-radius:14px;background:color-mix(in oklab,var(--_bg) 95%,transparent);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003);backdrop-filter:blur(18px)}
     .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
     h2,h3,h4,p{margin:0}
     h2{font-size:13px;font-weight:650;letter-spacing:-.01em}
     .note{margin-top:4px;font-size:11px;color:var(--_dim)}
-    .contrast-bar{padding:4px 7px;border-radius:6px;background:var(--_bg2);border:1px solid var(--_ln);font:500 10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .contrast-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font:500 10.5px/1.25 var(--font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;cursor:help}
     .contrast-bar.sub{margin-top:7px}
+    .c-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:6px;border:1px solid var(--_ln);background:var(--_bg2);color:var(--_dim);white-space:nowrap}
+    .c-pill::before{font-size:9px;line-height:1}
+    .c-pill[data-level="good"]{color:var(--good,#15803d);background:color-mix(in oklab,var(--good,#15803d) 12%,var(--_bg));border-color:color-mix(in oklab,var(--good,#15803d) 38%,var(--_ln))}
+    .c-pill[data-level="good"]::before{content:"✓"}
+    .c-pill[data-level="warn"]{color:var(--warn,#b45309);background:color-mix(in oklab,var(--warn,#b45309) 14%,var(--_bg));border-color:color-mix(in oklab,var(--warn,#b45309) 48%,var(--_ln))}
+    .c-pill[data-level="warn"]::before{content:"▲"}
+    .c-pill[data-level="bad"]{color:var(--bad,#b91c1c);background:color-mix(in oklab,var(--bad,#b91c1c) 15%,var(--_bg));border-color:color-mix(in oklab,var(--bad,#b91c1c) 55%,var(--_ln));font-weight:650}
+    .c-pill[data-level="bad"]::before{content:"✕"}
     .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
     .tools button,.mode-btn,.chip-btn,.pre-btn{padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500;transition:border-color 120ms ease}
     .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover{border-color:var(--_ac)}
@@ -629,7 +675,8 @@
     details.sec[open]>summary{margin-bottom:8px;color:var(--_ink)}
     .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
     .ctl{display:grid;gap:3px;font-size:11px;color:var(--_dim)}
-    .ctl select{padding:4px 6px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg);color:var(--_ink);font-size:11.5px}
+    .ctl select,.app-sel{padding:4px 6px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg);color:var(--_ink);font-size:11.5px}
+    .app-sel{inline-size:100%}
     .promo{display:grid;gap:6px;margin-bottom:8px}
     .presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;align-items:center}
     .pre-btn{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;line-height:1.2}
@@ -677,6 +724,15 @@
     const renderDef = (d, isApp) => {
       const k = defKind(d), path = signal + '.' + kebab(d.key), unit = d.unit || ''
       const term = isApp ? `<span class="app-lbl" title="${d.css}">${d.label}</span>` : `<code title="${d.label}">${d.css}</code>`
+      if (k === 'select') {
+        const isNum = typeof defVal(d) === 'number'
+        const optsHtml = (Array.isArray(d.options) ? d.options : []).map((o) => {
+          const v = (o && typeof o === 'object') ? o.value : o
+          const t = (o && typeof o === 'object') ? (o.label != null ? o.label : o.value) : (String(o) + unit)
+          return `<option value="${v}">${t}</option>`
+        }).join('')
+        return `<div class="r"><dt>${term}</dt><dd><select class="app-sel" aria-label="${d.label}" data-m-ex:.value@${path}="String(val)" data-m-ex:${path}@.change="${isNum ? 'Number(val)' : 'val'}">${optsHtml}</select></dd></div>`
+      }
       if (k === 'range') {
         const inp = `<input type="range" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input^num data-m-ex:.title@${path}="'${d.label}: ' + val + '${unit}'">`
         return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + '${unit}'"></code></div>` : inp}</dd></div>`
@@ -706,11 +762,11 @@
     const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Toggle light or dark mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'light' : 'dark' })"></button>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
-    const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.@${signal}="dmStyle.contrastBadge(val)"></div>` : ''
+    const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.title@${signal}="dmStyle.contrastHelp(val)"><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'text')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'text')"></span><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'accent')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'accent')"></span></div>` : ''
     const headHtml = titleTxt ? `<div class="head"><h2>${titleTxt}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}`
     const icon = opts.icon != null ? String(opts.icon) : '◐', trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${opts.triggerLabel}</span>` : ''
 
-    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${titleTxt || opts.triggerLabel || 'Style'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
+    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${titleTxt || opts.triggerLabel || 'Style'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
@@ -876,7 +932,7 @@
     defs, panels: {}, FONT_PAIRS, HARMONIES, sampleImages,
     initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
     oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, parseOklch, formatOklch,
-    apcaLc, wcagRatio, contrastInfo, bestOn, contrastBadge,
+    apcaLc, wcagRatio, contrastInfo, bestOn, contrastBadge, contrastPart, contrastLevel, contrastHelp,
     deriveTheme, deriveSemanticVars, patchMeta,
     extractPaletteFromPixels, extractPaletteFromImage, themeFromPalette, loadImageSrc, loadImageFile,
     panel, pin
