@@ -88,7 +88,7 @@ function gridSums(cells) {
   return { rowSums, colSums, total }
 }
 
-function renderGridHtml(cells, seq, variant, withVersionTokens = false) {
+function renderGridHtml(cells, seq, variant, vMode = null, baseCells = null, prevCells = null) {
   const { rowSums, colSums, total } = gridSums(cells)
   const rows = cells.length, cols = cells[0].length
   const parts = []
@@ -106,7 +106,12 @@ function renderGridHtml(cells, seq, variant, withVersionTokens = false) {
   for (let c = 0; c < cols; c++) parts.push(`<th>C${c}</th>`)
   parts.push(`<th>Row</th></tr></thead><tbody>`)
   for (let r = 0; r < rows; r++) {
-    const ver = withVersionTokens ? ` data-m-v="${rowSums[r]}:${cells[r].join(',')}"` : ''
+    const rev = !baseCells || cells[r].every((v, c) => v === baseCells[r][c]) ? 0 : 1
+    const ver = vMode ? ` data-m-v="${r}-${rev}"` : ''
+    if (vMode === 'stub' && prevCells && cells[r].every((v, c) => v === prevCells[r][c])) {
+      parts.push(`<tr id="row-${r}"${ver}></tr>`)
+      continue
+    }
     parts.push(`<tr id="row-${r}"${ver}><th>R${r}</th>`)
     for (let c = 0; c < cols; c++) {
       const v = cells[r][c]
@@ -698,8 +703,8 @@ async function main() {
   const smallCells = mutateGrid(baseCells, 17, 1)
   const largeCells = mutateGrid(baseCells, 29, 220)
 
-  const initialGrid = renderGridHtml(baseCells, 0, 'base', false).html
-  const initialGridVer = renderGridHtml(baseCells, 0, 'base', true).html
+  const initialGrid = renderGridHtml(baseCells, 0, 'base').html
+  const initialGridVer = renderGridHtml(baseCells, 0, 'base', 'short', baseCells).html
   const initialFeed = `<table id="feed-table"><thead><tr><th>ID</th><th>Label</th><th>Val</th></tr></thead>${renderFeedTbody(1000, 100, 0).html}</table>`
 
   const scenarios = [
@@ -710,7 +715,7 @@ async function main() {
       waitSelector: '#bench-app',
       checkForm: true,
       frameworks: ['dmax', 'datastar', 'fixi'],
-      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? smallCells : baseCells, seq, i % 2 === 0 ? 'small' : 'base', false)
+      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? smallCells : baseCells, seq, i % 2 === 0 ? 'small' : 'base')
     },
     {
       name: 'full-morph-large',
@@ -719,7 +724,7 @@ async function main() {
       waitSelector: '#bench-app',
       checkForm: true,
       frameworks: ['dmax', 'datastar', 'fixi'],
-      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? largeCells : baseCells, seq, i % 2 === 0 ? 'large' : 'base', false)
+      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? largeCells : baseCells, seq, i % 2 === 0 ? 'large' : 'base')
     },
     {
       name: 'keyed-prepend-100',
@@ -753,7 +758,16 @@ async function main() {
       waitSelector: '#bench-app',
       checkForm: true,
       frameworks: ['dmax'],
-      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? smallCells : baseCells, seq, i % 2 === 0 ? 'small' : 'base', true)
+      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? smallCells : baseCells, seq, i % 2 === 0 ? 'small' : 'base', 'short', baseCells)
+    },
+    {
+      name: 'full-morph-small (data-m-v stubs)',
+      mode: 'grid-v',
+      kind: 'grid',
+      waitSelector: '#bench-app',
+      checkForm: true,
+      frameworks: ['dmax'],
+      stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? smallCells : baseCells, seq, i % 2 === 0 ? 'small' : 'base', 'stub', baseCells, i % 2 === 0 ? baseCells : smallCells)
     }
   ]
 
@@ -811,12 +825,12 @@ async function main() {
     console.log('')
     console.log('Latency (DOM + layout p50/p95, DOM-only p50):')
     const dmaxBase = new Map(results.filter(r => r.framework === 'dmax').map(r => [r.scenario, r.p50]))
-    console.log(`${pad('Scenario', 28)} ${pad('Framework', 16)} ${pad('p50 ms', 8, true)} ${pad('p95 ms', 8, true)} ${pad('dom p50', 8, true)} ${pad('vs dmax', 8, true)}  Form state`)
+    console.log(`${pad('Scenario', 34)} ${pad('Framework', 16)} ${pad('p50 ms', 8, true)} ${pad('p95 ms', 8, true)} ${pad('dom p50', 8, true)} ${pad('vs dmax', 8, true)}  Form state`)
     for (const r of results) {
       const label = r.framework === 'datastar' ? `datastar ${bundleInfo.versions.datastar}` : r.framework === 'fixi' ? 'fixi+paxi+ssexi' : r.framework
       const base = dmaxBase.get(r.scenario)
       const rel = base ? `${(r.p50 / base).toFixed(2)}x` : '-'
-      console.log(`${pad(r.scenario, 28)} ${pad(label, 16)} ${pad(r.p50.toFixed(2), 8, true)} ${pad(r.p95.toFixed(2), 8, true)} ${pad(r.domP50.toFixed(2), 8, true)} ${pad(rel, 8, true)}  ${r.formState}`)
+      console.log(`${pad(r.scenario, 34)} ${pad(label, 16)} ${pad(r.p50.toFixed(2), 8, true)} ${pad(r.p95.toFixed(2), 8, true)} ${pad(r.domP50.toFixed(2), 8, true)} ${pad(rel, 8, true)}  ${r.formState}`)
     }
   } finally {
     await browser.close()

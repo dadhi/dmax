@@ -106,3 +106,40 @@ test('a subtree skipped by data-m-v still drops an edit, against the markup the 
   patch(window, '<li id="r1" data-m-v="1"></li>') // the skipped element is the patch root
   assert.strictEqual(document.getElementById('x').checked, false)
 })
+
+test('an untouched select with no selected attribute is not re-synced on later morphs', async () => {
+  const { window, document } = await page('<form id="f" data-m-si=\'{"n":0}\'><select id="d" data-m-ex:.title@n="(window.hits=(window.hits||0)+1, String(val))"><option disabled>-</option><option>x</option><option>y</option></select></form>')
+  assert.strictEqual(window.hits, 1)
+  document.getElementById('d').value = 'y'
+  patch(window, '<form id="f" data-m-si=\'{"n":0}\'><select id="d" data-m-ex:.title@n="(window.hits=(window.hits||0)+1, String(val))"><option disabled>-</option><option>x</option><option>y</option></select></form>')
+  assert.strictEqual(document.getElementById('d').value, 'x')
+  const afterReset = window.hits
+  patch(window, '<form id="f" data-m-si=\'{"n":0}\'><select id="d" data-m-ex:.title@n="(window.hits=(window.hits||0)+1, String(val))"><option disabled>-</option><option>x</option><option>y</option></select></form>')
+  assert.strictEqual(window.hits, afterReset)
+})
+
+test('mode inner resets unfocused edited controls and preserves the focused one', async () => {
+  const { window, document } = await page('<form id="f"><input id="a" value="1"><input id="b" value="2"></form>')
+  document.getElementById('a').value = 'typed-a'
+  document.getElementById('b').value = 'typed-b'
+  document.getElementById('b').focus()
+  window.applyDmaxPatchElements({ selector: '#f', mode: 'inner', html: '<div><input id="a" value="1"><input id="b" value="2"></div>' })
+  assert.strictEqual(document.getElementById('a').value, '1')
+  assert.strictEqual(document.getElementById('b').value, 'typed-b')
+})
+
+test('changing data-m-v does not rewire unrelated bindings on the same element', async () => {
+  const { window, document } = await page('<div id="r" data-m-v="1" data-m-ex@_init="window.inits=(window.inits||0)+1">a</div>')
+  assert.strictEqual(window.inits, 1)
+  patch(window, '<div id="r" data-m-v="2" data-m-ex@_init="window.inits=(window.inits||0)+1">b</div>')
+  assert.strictEqual(document.getElementById('r').textContent, 'b')
+  assert.strictEqual(window.inits, 1)
+})
+
+test('replacing a #target element does not leave a stale cached target in dmEx', async () => {
+  const { window, document } = await page('<div data-m-si=\'{"v":"a"}\'></div><span id="out">0</span><button id="b" data-m-ex:#out@v></button>')
+  assert.strictEqual(document.getElementById('out').textContent, 'a')
+  window.applyDmaxPatchElements({ selector: '#out', mode: 'replace', html: '<span id="out">fresh</span>' })
+  window.dmSet('v', 'b')
+  assert.strictEqual(document.getElementById('out').textContent, 'b')
+})

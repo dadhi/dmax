@@ -32,7 +32,7 @@
       <input type="search" placeholder="Search contacts" aria-label="Search contacts"
              data-m-ex@.input^rw@q
              data-m-get^debounce.200^stat._s@.input+q="/api/contacts">
-      <output data-m-ex:.="dm._s.busy ? 'Searching…' : dm.count + ' matches'"></output>
+      <output data-m-ex:.="dm._s?.busy ? 'Searching…' : dm.count + ' matches'"></output>
     </search>
 
     <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". The form resets itself when the answer completes, so no tick outlives its request -->
@@ -61,7 +61,7 @@
     contacts.forEach((c, i) => (c.id = i + 1))
     const row = (c) => `<tr id="c${c.id}"><td><input type="checkbox" name="ids" value="${c.id}" form="bulk" aria-label="Select ${esc(c.name)}"></td><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${c.status}</td></tr>`
     // the sentinel: when it scrolls into view it fetches the next page
-    const more = (n) => `<tr id="more" data-page="${n}" data-m-get@_viewed+q="'/api/contacts?page=' + el.dataset.page"><td colspan="4">Loading…</td></tr>`
+    const more = (n) => `<tr id="more" data-m-get@_viewed+q="/api/contacts?page=${n}"><td colspan="4">Loading…</td></tr>`
 
     const routes = [
       ['GET', /\/api\/contacts$/, ({ get }) => {

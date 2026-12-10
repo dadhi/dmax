@@ -118,3 +118,12 @@ test('an action polls on an _interval trigger', async () => {
   await tick(40)
   assert.strictEqual(window.calls.length, n, 'stops with the element')
 })
+
+test('a retryable action failure logs dmAct fail on initial failure and terminal retry failure', async () => {
+  const { window, errors } = await withFetch(`(url, init, n) => Promise.resolve({ ok: false, status: n === 1 ? 503 : 400, headers: { get: () => 'text/plain' } })`,
+    '<div data-m-get^retry.10^stat.req@_init="/fail"></div>')
+  await tick(60)
+  assert.strictEqual(window.calls.length, 2)
+  assert.strictEqual(window.dm.req.code, 400)
+  assert.ok(errors.filter((e) => e.includes('dmAct fail')).length >= 2, 'expected both failures logged: ' + JSON.stringify(errors))
+})

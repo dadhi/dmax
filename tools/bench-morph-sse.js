@@ -192,18 +192,19 @@ function readGridSnapshot(host, row, col) {
   }
 }
 
-function expectedFormState(variant, preserveUserState) {
+function expectedFormState(variant, mode) {
+  const keepAll = mode === 'keep', keepFocused = keepAll || mode === 'morph'
   return {
-    inputValue: preserveUserState ? USER_FORM_STATE.inputValue : variant.inputValueAttr,
+    inputValue: keepAll ? USER_FORM_STATE.inputValue : variant.inputValueAttr,
     inputAttrValue: variant.inputValueAttr,
     inputPlaceholder: variant.inputPlaceholder,
-    textareaValue: preserveUserState ? USER_FORM_STATE.textareaValue : variant.textareaText,
+    textareaValue: keepAll ? USER_FORM_STATE.textareaValue : variant.textareaText,
     textareaRows: variant.textareaRows,
-    checkboxChecked: preserveUserState ? USER_FORM_STATE.checkboxChecked : variant.checkboxChecked,
+    checkboxChecked: keepAll ? USER_FORM_STATE.checkboxChecked : variant.checkboxChecked,
     checkboxClass: variant.checkboxClass,
-    selectValue: preserveUserState ? USER_FORM_STATE.selectValue : variant.selectSelected,
+    selectValue: keepFocused ? USER_FORM_STATE.selectValue : variant.selectSelected,
     selectClass: variant.selectClass,
-    selectFocused: preserveUserState
+    selectFocused: keepFocused
   }
 }
 
@@ -522,12 +523,13 @@ function makePayloads() {
     expectedBase: expectedGridSnapshot(baseCells, focusRow, focusCol),
     expectedSmall: expectedGridSnapshot(smallDiffCells, focusRow, focusCol),
     expectedLarge: expectedGridSnapshot(largeDiffCells, focusRow, focusCol),
-    expectedFormBaseMorph: expectedFormState(CONTROL_VARIANTS.base, true),
-    expectedFormSmallMorph: expectedFormState(CONTROL_VARIANTS.small, true),
-    expectedFormLargeMorph: expectedFormState(CONTROL_VARIANTS.large, true),
-    expectedFormBaseReplace: expectedFormState(CONTROL_VARIANTS.base, false),
-    expectedFormSmallReplace: expectedFormState(CONTROL_VARIANTS.small, false),
-    expectedFormLargeReplace: expectedFormState(CONTROL_VARIANTS.large, false),
+    expectedFormBaseKeep: expectedFormState(CONTROL_VARIANTS.base, 'keep'),
+    expectedFormBaseMorph: expectedFormState(CONTROL_VARIANTS.base, 'morph'),
+    expectedFormSmallMorph: expectedFormState(CONTROL_VARIANTS.small, 'morph'),
+    expectedFormLargeMorph: expectedFormState(CONTROL_VARIANTS.large, 'morph'),
+    expectedFormBaseReplace: expectedFormState(CONTROL_VARIANTS.base, 'replace'),
+    expectedFormSmallReplace: expectedFormState(CONTROL_VARIANTS.small, 'replace'),
+    expectedFormLargeReplace: expectedFormState(CONTROL_VARIANTS.large, 'replace'),
     baseSse: makeSseOuter(basePointed),
     smallSse: makeSseOuter(smallPointed),
     baseSseHtml: makeSseOuter(baseHtml, '#bench-app'),
@@ -576,8 +578,8 @@ async function runDmaxScenarios(payloads) {
       document.body.appendChild(host)
       const mountBase = () => { host.innerHTML = payloads.baseHtml; seedUserFormState(host) }
       const v = makeValidators(host, () => document.activeElement, payloads, 'dmax')
-      const validateBase = () => v.assertState(payloads.expectedBase, payloads.expectedFormBaseMorph, 'base')
-      const validateSmallUnchangedControls = () => v.assertState(payloads.expectedSmall, payloads.expectedFormBaseMorph, 'small-unchanged-controls')
+      const validateBase = () => v.assertState(payloads.expectedBase, payloads.expectedFormBaseKeep, 'base')
+      const validateSmallUnchangedControls = () => v.assertState(payloads.expectedSmall, payloads.expectedFormBaseKeep, 'small-unchanged-controls')
       return runScenario('resp-sse-els_pointed_dom-patch_outer_small-diff', bmIters(500), mountBase, () => applyDmaxSse(payloads.smallSse, 'bench'), () => applyDmaxSse(payloads.baseSse, 'bench'), v.cellText, validateSmallUnchangedControls, validateBase, () => inspectBenchState(document, host))
     }),
     await withSampledWindow('dmax', 'resp-sse-els_oob_dom-patch_outer_small-diff', loadDmaxWindow, async (window) => {
@@ -587,8 +589,8 @@ async function runDmaxScenarios(payloads) {
       document.body.appendChild(host)
       const mountBase = () => { host.innerHTML = payloads.baseHtml; seedUserFormState(host) }
       const v = makeValidators(host, () => document.activeElement, payloads, 'dmax')
-      const validateBase = () => v.assertState(payloads.expectedBase, payloads.expectedFormBaseMorph, 'base')
-      const validateSmallUnchangedControls = () => v.assertState(payloads.expectedSmall, payloads.expectedFormBaseMorph, 'small-unchanged-controls')
+      const validateBase = () => v.assertState(payloads.expectedBase, payloads.expectedFormBaseKeep, 'base')
+      const validateSmallUnchangedControls = () => v.assertState(payloads.expectedSmall, payloads.expectedFormBaseKeep, 'small-unchanged-controls')
       return runScenario('resp-sse-els_oob_dom-patch_outer_small-diff', bmIters(500), mountBase, () => applyDmaxPatchElements({ mode: 'outer', dmElements: payloads.smallOob }), () => applyDmaxPatchElements({ mode: 'outer', dmElements: payloads.baseOob }), v.cellText, validateSmallUnchangedControls, validateBase, () => inspectBenchState(document, host))
     }),
     await withSampledWindow('dmax', 'resp-sse-html_full_dom-morph_morph_small-diff', loadDmaxWindow, async (window) => {

@@ -71,7 +71,7 @@ const pages = {
     const rows = () => $$('#rows tr[id^=c]'), names = () => rows().map((r) => r.children[1].textContent)
     // 1. first page: 20 rows and the sentinel for page 2
     await until(() => rows().length === 20)
-    assert.strictEqual($('#more').dataset.page, '2')
+    assert.strictEqual($('#more').getAttribute('data-m-get@_viewed+q'), '/api/contacts?page=2')
     assert.deepStrictEqual(calls[0].slice(0, 2), ['GET', '/api/contacts?q='])
 
     // 2. three quick keystrokes make one request that carries q and nothing else
@@ -93,7 +93,7 @@ const pages = {
     io.fire(sentinel)
     await until(() => rows().length === 40)
     assert.deepStrictEqual(calls.at(-1).slice(0, 2), ['GET', '/api/contacts?page=2&q='])
-    assert.strictEqual($('#more').dataset.page, '3')
+    assert.strictEqual($('#more').getAttribute('data-m-get@_viewed+q'), '/api/contacts?page=3')
     assert.notStrictEqual($('#more'), sentinel, 'old sentinel is gone')
     assert.strictEqual(rows()[20].id, 'c21')
     const io3 = ios.find((i) => i.els.has($('#more')))

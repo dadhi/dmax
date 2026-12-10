@@ -60,7 +60,7 @@
       [SP_INTERVAL]: { ms: SP_INTERVAL_MS, repeat: 1 },
       [SP_TIMEOUT]: { ms: SP_TIMEOUT_MS },
       [SP_VIEWED]: { io: 1 },
-      [SP_INIT]: { init: 1, act: 1 },
+      [SP_INIT]: { init: 1 },
       [SP_MEDIA]: { mq: 1 }
     })
     const ACT_METHODS = { get: 'GET', post: 'POST', put: 'PUT', patch: 'PATCH', delete: 'DELETE' }, DM_KEY = 'data-m-'
@@ -391,9 +391,10 @@
       return false
     }
 
+    const getTarObj = (tar, el, dKey) => tar.isSp ? spTarget(tar.root) : tar.root ? getElById(tar.root, dKey) : el
     const setPr = (el, dKey, tar, val) => {
       if (!(tar.isEv || tar.isSp)) return null
-      let obj = tar._el || (tar.isSp ? spTarget(tar.root) : tar.root ? getElById(tar.root, dKey) : el)
+      let obj = getTarObj(tar, el, dKey)
       const path = tar.path; let prop = !path ? getDefaultPr(obj) : null
       if (path && path.length) (obj = getPrVal(obj, path, path.length - 1), prop = path.at(-1))
       if (!obj || !prop) return logErr('no property:', tar, dKey)
@@ -546,7 +547,7 @@
       if (!stat) return null
       const wc = isWcRoot(stat.root), h = wc ? resolveWcHost(host) : null
       if (wc && !h) return null
-      let parent = wc ? ensureWcObj(h) : (_dm.get(stat.root) && typeof _dm.get(stat.root) === 'object' ? _dm.get(stat.root) : (_dm.set(stat.root, noProto()), _dm.get(stat.root)))
+      let cur = wc ? ensureWcObj(h) : _dm.get(stat.root), parent = cur && typeof cur === 'object' ? cur : (_dm.set(stat.root, cur = noProto()), cur)
       for (const seg of stat.path || NIL) parent = parent[seg] && typeof parent[seg] === 'object' ? parent[seg] : (parent[seg] = noProto())
       for (let i = 0; i < STAT_KEYS.length; ++i) if (!hasOwn(parent, STAT_KEYS[i])) parent[STAT_KEYS[i]] = i < 4 ? false : null
       return stat
@@ -727,10 +728,9 @@
     const isScrollEv = (ev) => ev === 'touchstart' || ev === 'touchmove' || ev === 'wheel' || ev === 'mousewheel'
     const listenerOpts = (mod, ev) => !(mod.f & MF_PREVENT) && isScrollEv(ev) ? PASSIVE_LISTENER_OPTS : false
     const ELEMENT_NODE = 1
-    const invokeSub = (fn, detail, trVal, el, tr, host) => fn(DM, el, tr, tr.isSi ? getSiVal(tr, host || el) : trVal, detail, getWcObj(host || el))
-    const invokeBoundSub = (sub, detail = null, host, val = NIL) => sub.fn(DM, sub.el, sub.trig, val !== NIL ? val : sub.trig?.isSi ? getSiVal(sub.trig, host || sub.el) : null, detail, getWcObj(host || sub.el))
-    const onIntervalSub = (sub) => { try { invokeSub(sub.fn, { tick: sub.tick++, ms: sub.ms, type: SP_INTERVAL }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`interval ${sub.ms}ms:`, e?.message ?? e) } }
-    const onTimeoutSub = (sub) => { try { invokeSub(sub.fn, { tick: 0, ms: sub.ms, type: SP_TIMEOUT }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`timeout ${sub.ms}ms:`, e?.message ?? e) } }
+    const invokeSub = (fn, detail, trVal, el, tr, host) => fn(DM, el, tr, tr.isSi ? getSiVal(tr, host || el) : trVal, detail, host ? host._wc : getWcObj(el))
+    const invokeBoundSub = (sub, detail = null, host, val = NIL) => sub.fn(DM, sub.el, sub.trig, val !== NIL ? val : sub.trig?.isSi ? getSiVal(sub.trig, host || sub.el) : null, detail, host ? host._wc : sub.view & 2 ? getWcObj(sub.el) : null)
+    const onTimerSub = (sub) => { const t = sub.trig.root; try { invokeSub(sub.fn, { tick: sub.tick++, ms: sub.ms, type: t }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`${t} ${sub.ms}ms:`, e?.message ?? e) } }
     const getAttrs = (el, pre = '') => { const out = []; for (const a of el?.attributes || NIL) if (a.name.indexOf(pre) === 0) out.push({ name: a.name, value: a.value }); return out }
     const getQueryRoot = (el) => { let r = el?.getRootNode?.(); if (!r || r === el) r = el?.ownerDocument || doc; return r && typeof r.querySelectorAll === 'function' ? r : doc }
     const escIdSel = (id, s = String(id || '')) => !s ? '' : typeof CSS !== 'undefined' && CSS?.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&')
@@ -761,7 +761,7 @@
       if (sp.ms != null) {
         const ms = +evName || sp.ms, sub = mkSub(el, tr)
         sub.ms = ms, sub.tick = 0, sub.fn = applyTrMs(fn, tr, mod, sub, el)
-        sub.clearId = (sp.repeat ? setInterval : setTimeout)(sp.repeat ? onIntervalSub : onTimeoutSub, ms, sub)
+        sub.clearId = (sp.repeat ? setInterval : setTimeout)(onTimerSub, ms, sub)
         elSubs.push(sub)
         return sub.fn
       }
@@ -849,22 +849,24 @@
       const handlers = wc ? getWcSubsFor(actualHost) : _subs.get(root) || NIL
       const writeVal = () => { if (!path) { if (wc) actualHost._wc = val && typeof val === 'object' ? val : noProto(); else _dm.set(root, val) } else parent[last] = val }
       if (!handlers || !handlers.length) return writeVal()
+      if (!path && handlers.length === 1 && !handlers[0].trig.path && handlers[0].siChangeM === SI_CHANGED_ANY) return writeVal(), invokeBoundSub(handlers[0], null, actualHost, val), updateDebug()
 
-      let collected = [], colDiffs = null, colVals = null, diffed = false, diff = null, pathDiffs = null
-      const collectExact = (h) => {
-        const cm = h.siChangeM
-        if (!diffed && cm !== SI_CHANGED_ANY) diffed = true, diff = diffShapeShallow(curVal, val)
-        if (cm !== SI_CHANGED_SHAPE_ONLY || diff) { if (diff && cm !== SI_CHANGED_ANY) (colDiffs ??= [])[collected.length] = diff; collected.push(h) }
-      }
+      const collected = []; let colDiffs = null, colVals = null, diffed = false, diff = null, pathDiffs = null
       for (const h of handlers) {
         const hp = h.trig.path, cm = h.siChangeM
-        if (!hp) { if (path) collected.push(h); else collectExact(h); continue }
-        if (path) {
+        let exact = false
+        if (!hp) { if (path) { collected.push(h); continue } exact = true }
+        else if (path) {
           const pl = path.length, hl = hp.length, minLen = hl < pl ? hl : pl
           let i = 0; for (; i < minLen && path[i] == hp[i]; ++i);
           if (i < minLen) continue
           if (hl < pl) { collected.push(h); continue }
-          if (pl == hl) { collectExact(h); continue }
+          if (pl == hl) exact = true
+        }
+        if (exact) {
+          if (!diffed && cm !== SI_CHANGED_ANY) diffed = true, diff = diffShapeShallow(curVal, val)
+          if (cm !== SI_CHANGED_SHAPE_ONLY || diff) { if (diff && cm !== SI_CHANGED_ANY) (colDiffs ??= [])[collected.length] = diff; collected.push(h) }
+          continue
         }
         const pathCur = getPrVal(siVal, hp)
         let pathVal = undefined, pathDiff = null
@@ -935,7 +937,7 @@
         if (trIt.not) trVal = !trVal
         if (permitMods && !modsPermitVal(permitMods, trVal)) return
         if (jsos != null) trVal = dmJsos(trVal, jsos)
-        try { fn(dm, el, trIt, trVal, detail, wc ?? getWcObj(el)) } catch (e) { logErr('handler:', e) }
+        try { fn(dm, el, trIt, trVal, detail, wc === undefined ? getWcObj(el) : wc) } catch (e) { logErr('handler:', e) }
         if (once) removeSubOrClearId(removeSub)
       }
       return h
@@ -957,6 +959,7 @@
       return out.length ? out : NIL
     }
     const hasOnce = (mods) => mods.some((m) => m.root === M_ONCE)
+    const getTrigs = (it, dVal) => it[TRIG].length || !dVal || hasOnce(it[MOD]) ? it[TRIG] : inferSiTrigs(dVal)
     const _cleanupBoundSubs = new WeakMap() // Track all event boundSubs and signal handlers for cleanup
     // Bind fn to every trigger; the first immediate one also runs it now; true when all bound.
     // imm: a signal trigger runs unless ^not-immediate; 1 (actions): only with ^immediate; 2 (dmSub): each one runs
@@ -968,7 +971,7 @@
         if (tr.isSi) {
           const sub = addTrSub(el, tr, mod, fn, elSubs)
           sub.view = view; if (own) sub.own = own
-          if ((!ran || imm === 2) && (imm === 1 ? tr.isImmediate : tr.isImmediate != false)) ran ||= imm !== 2, invokeBoundSub(sub)
+          if ((!ran || imm === 2) && (imm === 1 ? tr.isImmediate : tr.isImmediate != false)) { if (imm !== 2) ran = true; invokeBoundSub(sub) }
           continue
         }
         if (!tr.isEv && !sp) return logErr('bad trigger:', tr.kind, dKey)
@@ -986,22 +989,21 @@
     const dmEx = (el, dKey, dVal) => {
       const it = parseCached(dKey), tars = it[TARG], globMods = it[MOD]
       if (it[ADD].length) warn('targets/triggers/mods only:', dKey)
-      const hasExpr = dVal != null && '' + dVal
-      const trigs = it[TRIG].length || !hasExpr || hasOnce(globMods) ? it[TRIG] : inferSiTrigs(dVal)
+      const hasExpr = dVal != null && '' + dVal, usesWc = hasExpr && hasExpr.includes('wc') ? 2 : 0
+      const trigs = getTrigs(it, hasExpr ? dVal : '')
       let fn = hasExpr ? compileFn(dVal, dKey) : ((a, b, c, v) => v)
       if (hasExpr && !fn) return
       const elSubs = el ? upsert(_cleanupBoundSubs, el) : null
       if (!tars.length && trigs.length) {
         const readTrs = [], writePrTrs = [], writeSiTrs = []
         for (const tr of trigs) {
-          const mod = compileTrMods(tr, globMods)
-          if (!(mod.f & MF_RW)) {
+          if (!(tr.mods.length ? tr.mods : globMods).some((m) => m.root === M_RW)) {
             readTrs.push(tr)
             if (tr.isSi) writeSiTrs.push([tr, getWriteMode(tr.mods)])
             continue
           }
           if (!tr.isEv) return logErr('^rw needs an element trigger:', dKey)
-          const prTa = getTrPrTa(el, dKey, tr, mod)
+          const mod = compileTrMods(tr, globMods), prTa = getTrPrTa(el, dKey, tr, mod)
           if (!prTa) return
           writePrTrs.push({ ...prTa, tr, mod, w: getWriteMode(tr.mods) })
         }
@@ -1009,7 +1011,7 @@
           if (!bindTrigs(el, dKey, readTrs, globMods, (dm, _el, syncTr, trigVal, detail, wc) => {
             const exprVal = fn(dm, el, syncTr, trigVal, detail, wc)
             for (const prTr of writePrTrs) setPr(el, dKey, prTr.tar, prTr.w === M_REPLACE ? exprVal : combineActResult(getElPrVal(prTr.taEl, prTr.prPath), exprVal, prTr.w))
-          }, elSubs, 1)) return
+          }, elSubs, 1 | usesWc)) return
           const writeSi = (dm, _el, syncTr, trigVal, detail, wc) => {
             const exprVal = fn(dm, el, syncTr, trigVal, detail, wc)
             for (const siTr of writeSiTrs) setSiAndNotifySubsNDeep(dKey, siTr[0], combineActResult(getSiVal(siTr[0], el), exprVal, siTr[1]), el)
@@ -1026,7 +1028,7 @@
         for (const tar of tars) {
           tar._m = getWriteMode(tar.mods)
           tar._j = !!(tar.mods && tar.mods.some((m) => m.root === M_JSOS))
-          if (!tar.isSi) tar._el = tar.isSp ? spTarget(tar.root) : tar.root ? getElById(tar.root, dKey) : null
+          if (tar.isEv && tar.root) getElById(tar.root, dKey)
         }
         fn = (dm, el, trig, trigVal, detail, wc) => {
           const exprVal = rawFn(dm, el, trig, trigVal, detail, wc)
@@ -1035,7 +1037,7 @@
             for (const tar of tars) {
               failedTa = tar
               const outVal = tar._j ? dmJsos(exprVal) : exprVal
-              const nextVal = tar._m === M_REPLACE ? outVal : combineActResult(tar.isSi ? getSiVal(tar, el) : getElPrVal(tar._el || el, tar.path), outVal, tar._m)
+              const nextVal = tar._m === M_REPLACE ? outVal : combineActResult(tar.isSi ? getSiVal(tar, el) : getElPrVal(getTarObj(tar, el, dKey), tar.path), outVal, tar._m)
               if (tar.isSi) setSiAndNotifySubsNDeep(dKey, tar, nextVal, el)
               else setPr(el, dKey, tar, nextVal)
             }
@@ -1043,39 +1045,36 @@
         }
       }
       const ownAttr = tars.length === 1 && tars[0].isEv && !tars[0].root ? ownedAttrOf(tars[0].path) : null
+      const view = (tars.length && tars.every((t) => t.isEv) ? 1 : 0) | usesWc
       if (!trigs.length) {
         if (!hasExpr) return
-        if (elSubs && tars.length && tars.every((t) => t.isEv)) elSubs.push({ el, trig: null, fn, view: 1, own: ownAttr })
-        fn(DM, el, null, null, null, getWcObj(el))
+        if (elSubs && view & 1) elSubs.push({ el, trig: null, fn, view, own: ownAttr })
+        fn(DM, el, null, null, null, usesWc ? getWcObj(el) : null)
         return
       }
       // element props only: never replay history/window/document calls
-      bindTrigs(el, dKey, trigs, globMods, fn, elSubs, tars.length && tars.every((t) => t.isEv), ownAttr)
+      bindTrigs(el, dKey, trigs, globMods, fn, elSubs, view, ownAttr)
     }
     const ownedAttrOf = (p) => !p ? null : p[0] === 'style' ? 'style' : p.length === 1 && (p[0] === 'disabled' || p[0] === 'hidden' || p[0] === 'inert' || p[0] === 'title' || p[0].startsWith('aria')) ? toName(p[0], 0) : p.length === 2 && p[0] === 'dataset' ? 'data-' + toName(p[1], 0) : null
-    const bindViewTrigs = (el, dKey, dVal, trigs, globMods, apply, own = null) => {
-      const fn = dVal ? compileFn(dVal, dKey) : null
-      if (!dVal || fn) bindTrigs(el, dKey, trigs, globMods, (dm, e, t, v, d, wc) => apply(fn ? fn(dm, e, t, v, d, wc) : t.isSi || t.sp?.mq ? v : true), null, 1, own)
+    const bindView = (el, dKey, dVal, it, name, apply, own = null) => {
+      const mods = it[MOD], trigs = getTrigs(it, dVal), fn = dVal ? compileFn(dVal, dKey) : null
+      if (dVal && !fn) return
+      if (!trigs.length) return fn && hasOnce(mods) ? apply(fn(DM, el, null, null, null, getWcObj(el))) : logErr(name + ' needs a trigger:', dKey)
+      bindTrigs(el, dKey, trigs, mods, (dm, e, t, v, d, wc) => apply(fn ? fn(dm, e, t, v, d, wc) : t.isSi || t.sp?.mq ? v : true), null, 1 | (dVal && dVal.includes('wc') ? 2 : 0), own)
     }
-    const runOnceView = (el, dKey, dVal, apply) => { const fn = compileFn(dVal, dKey); if (fn) apply(fn(DM, el, null, null, null, getWcObj(el))) }
     // - data-m-cl+active@is-active / data-m-cl+active+!inactive="dm.isActive"
     const dmCl = (el, dKey, dVal) => {
-      const it = parseCached(dKey), adds = it[ADD], mods = it[MOD], taEl = getTaFromTars(el, dKey, it[TARG])
+      const it = parseCached(dKey), adds = it[ADD], taEl = getTaFromTars(el, dKey, it[TARG])
       if (!adds.length) return logErr('dmCl needs +class:', dKey)
-      if (!taEl) return // getElById logged it
-      const trigs = it[TRIG].length || !dVal || hasOnce(mods) ? it[TRIG] : inferSiTrigs(dVal)
-      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyClVal(adds, taEl, v)) : logErr('dmCl needs a trigger:', dKey)
-      bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyClVal(adds, taEl, v))
+      if (taEl) bindView(el, dKey, dVal, it, 'dmCl', (v) => applyClVal(adds, taEl, v))
     }
     // - data-m-sh@is-visible / data-m-sh^hidden="wc.open" / data-m-sh^until-found="wc.open"
     const dmSh = (el, dKey, dVal) => {
       const it = parseCached(dKey), mods = it[MOD], taEl = getTaFromTars(el, dKey, it[TARG])
       if (!taEl) return // getElById logged it
-      const trigs = it[TRIG].length || !dVal || hasOnce(mods) ? it[TRIG] : inferSiTrigs(dVal)
       const mode = mods.some((m) => m.root === 'untilFound') ? 'untilFound' : mods.some((m) => m.root === 'hidden') ? 'hidden' : null
       const inline = mode ? '' : (taEl.style.display !== 'none' && taEl.style.display || '') // an inline 'none' is the hidden state, not the one to restore
-      if (!trigs.length) return dVal && hasOnce(mods) ? runOnceView(el, dKey, dVal, (v) => applyDisplayValue(taEl, inline, v, mode)) : logErr('dmSh needs a trigger:', dKey)
-      bindViewTrigs(el, dKey, dVal, trigs, mods, (v) => applyDisplayValue(taEl, inline, v, mode), taEl === el ? (mode ? 'hidden' : 'style') : null)
+      bindView(el, dKey, dVal, it, 'dmSh', (v) => applyDisplayValue(taEl, inline, v, mode), taEl === el ? (mode ? 'hidden' : 'style') : null)
     }
     const dataM = {}
     const _wired = new WeakMap() // el -> { attrName: [value, unbind] }
@@ -1140,12 +1139,8 @@
         for (const k in tar) if (hasOwn(tar, k)) dmSet(k, tar[k], dKey)
         return tar
       }
-      if (tar?.kind) { if (tar.kind !== SI) return logErr('dmSet needs a signal:', tar, dKey), null }
-      else {
-        if (typeof tar !== 'string' || !tar) return logErr('dmSet needs a signal:', tar, dKey), null
-        tar = parseCached(getApiDKey(tar, tar[0] === ':' ? 'si' : 'si:'))[TARG][0]
-        if (tar?.kind !== SI) return logErr('dmSet needs a signal:', tar, dKey), null
-      }
+      if (typeof tar === 'string' && tar) tar = parseCached(getApiDKey(tar, tar[0] === ':' ? 'si' : 'si:'))[TARG][0]
+      if (tar?.kind !== SI) return logErr('dmSet needs a signal:', tar, dKey), null
       if (isWcRoot(tar.root)) return logErr('dmSet: use dmSetHost for _wc:', dKey), null
       setSiAndNotifySubsNDeep(dKey, tar, val)
       return val
@@ -1184,13 +1179,10 @@
       const tr = trigs[0]
       if (!tr?.isSi) return logErr('dmIt needs a signal trigger:', dKey)
       const mod = compileTrMods(tr, globMods)
-      let tpl = null
-      if (adds.length && adds[0].isEv && adds[0].root) tpl = getElById(adds[0].root, dKey)
-      if (!tpl) tpl = el.querySelector('template')
-      if (tpl && tpl.parentNode === el) tpl.parentNode.removeChild(tpl)
-      if (!tpl) return logErr('dmIt: no template:', dKey)
-      const tplFirst = tpl.content && tpl.content.firstElementChild
-      if (!tplFirst) return logErr('dmIt: empty template:', dKey)
+      const tpl = (adds[0]?.isEv && adds[0].root ? getElById(adds[0].root, dKey) : null) || el.querySelector('template')
+      if (tpl?.parentNode === el) tpl.remove()
+      const tplFirst = tpl?.content?.firstElementChild
+      if (!tplFirst) return logErr(tpl ? 'dmIt: empty template:' : 'dmIt: no template:', dKey)
       let itState = IT_STATES.get(el)
       if (!itState) IT_STATES.set(el, itState = { nodes: [], count: 0 })
       const itemRefBase = buildItRefBase(tr.root, tr.path)
@@ -1213,64 +1205,58 @@
       const urlFn = !dVal ? null : isLitUrl(dVal) ? () => dVal : compileFn(dVal, dKey)
       if (dVal && !urlFn) return
       const resultTa = findFirstKind(tars, SI), f = noProto(), actRouteMods = [], actHdrMods = []
-      let statMod = null, hdrsMod = null, authMod = null, resultMode = M_REPLACE, htmlDomMod = null, retryMod = null
+      let resultMode = M_REPLACE, htmlDomMod = null
       for (const m of globMods) {
         const mr = m.root, p = m.path
-        f[mr] = 1
-        if (mr === M_HS && !hdrsMod) hdrsMod = m
-        else if (mr === M_AUTH && !authMod) authMod = m
-        else if (mr === M_STAT && !statMod) statMod = m
-        else if (mr === M_RETRY && !retryMod) retryMod = m
-        else if (mr === M_URL || mr === M_BODY) {
-          if (typeof p === 'string') actRouteMods.push([mr === M_BODY, p, p, null])
-          else if (p?.isSi) actRouteMods.push([mr === M_BODY, p.path ? p.path.at(-1) : p.root, null, p])
-        } else if (mr === M_HDR) {
-          if (typeof p === 'string') actHdrMods.push([toName(p, 0), p, null])
-          else if (p?.isSi) actHdrMods.push([toName(p.path ? p.path.at(-1) : p.root, 0), null, p])
+        f[mr] ??= m
+        if (mr === M_URL || mr === M_BODY || mr === M_HDR) {
+          const k = typeof p === 'string' ? p : p?.isSi ? (p.path ? p.path.at(-1) : p.root) : null
+          if (k) mr === M_HDR ? actHdrMods.push([toName(k, 0), p]) : actRouteMods.push([mr === M_BODY, k, p])
         } else if (mr in ACT_MODES) (resultMode = mr, mr !== M_MERGE && (htmlDomMod = m))
       }
       const isJson = !!f[M_JSON], isHtml = !!f[M_HTML], isForm = !!f[M_FORM], isSse = !!f[M_SSE], hsNoKebab = !!f[M_HS_RAW], sendAll = !!(f[M_SYNC_ALL] || f[M_SEND_ALL]), patchAll = !!(f[M_SYNC_ALL] || f[M_PATCH_ALL])
       if (resultTa?.mods) resultMode = getWriteMode(resultTa.mods)
-      const hdrsPath = hdrsMod?.path, authPath = authMod?.path, isGetOrDelete = method === 'GET' || method === 'DELETE'
+      const hdrsPath = f[M_HS]?.path, authPath = f[M_AUTH]?.path, retryMod = f[M_RETRY], isGetOrDelete = method === 'GET' || method === 'DELETE'
       const baseHs = buildActBaseHs(isJson, !!f[M_TEXT], isHtml, isForm, isSse, !!(f[M_NO_CACHE] || isSse))
       const mode = htmlDomMod?.root || M_OUTER, hp = htmlDomMod?.path, elTaRoot = hp ? '' : (findFirstKind(tars, EP)?.root ?? '')
       for (const add of adds) {
         add.key = (add.path ? add.path.at(-1) : add.root) || 'value'
-        if (add.isEv && add.root) add.taEl = getElById(add.root, dKey)
+        if (add.isEv && add.root) getElById(add.root, dKey)
         if (add.mods.some((m) => m.root === M_SPREAD)) add.spread = true
       }
       // one request plan per element: retry (also a server `retry:`) carries over to the next trigger
       const o = {
-        method, dKey, host: el, stat: mkActStats(statMod, el), sse: isSse, openHidden: !!f[M_OPEN_HIDDEN], vt: !!f[M_VT], mode, html: isHtml || (isSse && !resultTa),
+        method, dKey, host: el, stat: mkActStats(f[M_STAT], el), sse: isSse, openHidden: !!f[M_OPEN_HIDDEN], vt: !!f[M_VT], mode, html: isHtml || (isSse && !resultTa),
         retry: retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0,
-        onData: (p) => { applyActPayload(dKey, resultTa, p, resultMode, el); if (patchAll) patchMatchingSis(dKey, p, resultMode) }
+        onData: (p) => { applyActPayload(dKey, resultTa, p, resultMode, el); if (patchAll) patchMatchingSis(dKey, p, resultMode) },
+        onErr: (e) => logErr('dmAct fail:', e)
       }
+      const readModSi = (r) => typeof r === 'string' ? _dm.get(r) : getSiValOrIt(r, el)
       const build = () => {
         const url = urlFn ? urlFn(DM, el, null, null, null, getWcObj(el)) : ''
         if (!url) return logErr('empty URL:', dKey)
         const queryParams = noProto(), bodyFields = noProto(), addDst = isGetOrDelete ? queryParams : bodyFields
         if (sendAll) for (const [siName, siVal] of _dm.entries()) if (siName[0] !== SP) addDst[siName] = siVal
         for (const add of adds) {
-          const val = add.isEv ? getElPrVal(add.taEl || el, add.path) : getSiValOrIt(add, el)
+          const val = add.isEv ? getElPrVal(add.root ? getElById(add.root, dKey) : el, add.path) : getSiValOrIt(add, el)
           if (add.spread) {
             if (val && typeof val === 'object') for (const k in val) if (hasOwn(val, k)) addDst[k] = val[k]
             else addDst.value = val
           } else addDst[add.key] = val
         }
-        for (const [isBody, key, path, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = ref ? getSiValOrIt(ref, el) : _dm.get(path)
+        for (const [isBody, key, ref] of actRouteMods) (isBody ? bodyFields : queryParams)[key] = readModSi(ref)
         const hs = noProto(), hdrObj = hdrsPath ? resolveMPathVal(hdrsPath) : null, auth = authPath != null ? resolveMPathVal(authPath) : null
         if (isPlainObj(hdrObj)) for (const hk in hdrObj) if (hasOwn(hdrObj, hk)) hs[hsNoKebab ? hk : toName(hk, 0)] = '' + hdrObj[hk]
         assign(hs, baseHs)
         if (auth != null) hs[H_AUTHORIZATION] = '' + auth
-        for (const [kebabKey, path, ref] of actHdrMods) { const v = ref ? getSiValOrIt(ref, el) : _dm.get(path); hs[kebabKey] = v != null ? '' + v : '' }
+        for (const [kebabKey, ref] of actHdrMods) { const v = readModSi(ref); hs[kebabKey] = v != null ? '' + v : '' }
         const bKeys = Object.keys(bodyFields)
         let body = null
         if (bKeys.length) {
           const raw = bKeys.length === 1 ? bodyFields[bKeys[0]] : bodyFields
           if (isForm && (isPlainObj(raw) || isArr(raw))) {
             const p = new URLSearchParams()
-            if (isArr(raw)) for (let i = 0; i < raw.length; i++) p.append('' + i, '' + (raw[i] ?? ''))
-            else for (const k in raw) if (hasOwn(raw, k)) p.append(k, '' + (raw[k] ?? ''))
+            for (const [k, v] of Object.entries(raw)) p.append(k, '' + (v ?? ''))
             body = p.toString()
           } else body = isJson || isPlainObj(raw) || isArr(raw) ? JSON.stringify(raw) : '' + raw
         } else if (isForm && !isGetOrDelete) {
@@ -1281,7 +1267,7 @@
         return [appendQuery(url, queryParams), hs, body, selector]
       }
       let cur = null // latest trigger wins
-      const doRequest = () => { if (o.dead) return; cur?.abort(); (cur = runReq(o, build)).catch((e) => logErr('dmAct fail:', e)) }
+      const doRequest = () => { if (o.dead) return; cur?.abort(); (cur = runReq(o, build)).catch(o.onErr) }
       // a removed element stops retries and its ^sse stream; a one-shot command in flight still lands
       upsert(_cleanupBoundSubs, el).push({ off: () => { o.dead = 1; if (isSse) cur?.abort() } })
       if (!trigs.length) return doRequest()
@@ -1402,16 +1388,11 @@
 
     const _HTML_PARSE_TEMPLATE = doc.createElement('template')
     const TEXT_NODE = 3
-    const _siSelCache = new Map()
     const SI_BAD_SYMS = ' \t\r\n#>+~:.[],|'
     const getSimpleIdSelector = (sel) => {
-      if (!sel || sel[0] !== '#') return null
-      const cached = _siSelCache.get(sel)
-      if (cached !== undefined) return cached
-      for (let i = 1; i < sel.length; ++i)
-        if (SI_BAD_SYMS.includes(sel[i])) return null
-      const r = sel.length > 1 ? sel.slice(1) : null
-      return _siSelCache.set(sel, r), r
+      if (!sel || sel.length < 2 || sel[0] !== '#') return null
+      for (let i = 1; i < sel.length; ++i) if (SI_BAD_SYMS.includes(sel[i])) return null
+      return sel.slice(1)
     }
 
     const getPatchTars = (selector, simpleId = selector && getSimpleIdSelector(selector), el = simpleId && byId(simpleId)) => !selector ? NIL : simpleId ? el ? [el] : NIL : doc.querySelectorAll(selector)
@@ -1426,30 +1407,31 @@
     }
 
     // 0/false: same; 1: changed; 3: a data-m attr changed. setAttribute rejects names like data-m-ex:x@.click
+    const isDmAttr = (n) => n.indexOf(DM_KEY) === 0 && n !== 'data-m-v'
+    const setAttr = (el, ta, n, dm) => { if (dm) el.setAttributeNode(ta.cloneNode()); else try { el.setAttribute(n, ta.value) } catch (_) { el.setAttributeNode(ta.cloneNode()) } }
     const updateAttrs = (from, to) => {
       const toAttrs = to.attributes, fromAttrs = from.attributes, tl = toAttrs.length, fl = fromAttrs.length
       if (!fl && !tl) return 0
+      let ch = 0
       if (fl === tl) {
         let i = 0
-        for (; i < tl && fromAttrs[i].name === toAttrs[i].name && fromAttrs[i].value === toAttrs[i].value; i++);
-        if (i === tl) return 0
+        for (; i < tl; i++) {
+          const fa = fromAttrs[i], ta = toAttrs[i], n = ta.name
+          if (fa.name !== n) break
+          if (fa.value !== ta.value) { if (isDmAttr(n)) break; setAttr(from, ta, n); ch |= 1 }
+        }
+        if (i === tl) return ch
       }
-      let ch = 0
       for (let i = 0; i < tl; i++) {
         const ta = toAttrs[i], n = ta.name
-        if (from.getAttribute(n) !== ta.value) {
-          const isDm = n.indexOf(DM_KEY) === 0
-          if (isDm) from.setAttributeNode(ta.cloneNode())
-          else try { from.setAttribute(n, ta.value) } catch (_) { from.setAttributeNode(ta.cloneNode()) }
-          ch |= isDm ? 3 : 1
-        }
+        if (from.getAttribute(n) !== ta.value) { const dm = isDmAttr(n); setAttr(from, ta, n, dm); ch |= dm ? 3 : 1 }
       }
       let subs = !(ch & 2) ? _cleanupBoundSubs.get(from) : null
-      if (subs) for (let i = 0; i < fl; i++) { const n = fromAttrs[i].name; if (n.indexOf(DM_KEY) === 0 && !to.hasAttribute(n)) { subs = null; break } }
+      if (subs) for (let i = 0; i < fl; i++) { const n = fromAttrs[i].name; if (isDmAttr(n) && !to.hasAttribute(n)) { subs = null; break } }
       for (let i = fl - 1; i >= 0; i--) {
         const n = fromAttrs[i].name
         if (to.hasAttribute(n) || subs && subs.some((s) => s.own === n)) continue
-        from.removeAttribute(n), ch |= n.indexOf(DM_KEY) === 0 ? 3 : 1
+        from.removeAttribute(n), ch |= isDmAttr(n) ? 3 : 1
       }
       return ch
     }
@@ -1495,17 +1477,25 @@
 
     // The server owns form state: once a morph ends, each unfocused control in the morphed tree shows what its markup states,
     // and a signal-bound one replays its binding. Controls under a morph island or client-owned children are left alone.
+    const defSelIdx = (c) => {
+      let def = -1, first = -1
+      for (let i = 0, o; o = c.options[i]; i++) o.defaultSelected ? (def = i) : first < 0 && !o.disabled && !o.parentNode?.disabled && (first = i)
+      return def < 0 && c.size <= 1 ? first : def
+    }
     const syncCtls = (root, active) => {
-      for (const c of root.matches('input,select,textarea') ? [root] : root.querySelectorAll('input,select,textarea')) {
+      const tn = root.tagName, list = tn === 'INPUT' || tn === 'SELECT' || tn === 'TEXTAREA' ? [root] : root.firstElementChild ? root.querySelectorAll('input,select,textarea') : NIL
+      for (const c of list) {
         const t = c.type, isSel = c.tagName === 'SELECT', isBox = t === 'checkbox' || t === 'radio'
-        if (c === active || t === 'file' || (isSel ? !Array.prototype.some.call(c.options, (o) => o.selected !== o.defaultSelected) : isBox ? c.checked === c.defaultChecked : c.value === c.defaultValue)) continue
+        if (c === active || t === 'file') continue
+        const def = isSel && !c.multiple ? defSelIdx(c) : -1
+        if (isSel ? (c.multiple ? !Array.prototype.some.call(c.options, (o) => o.selected !== o.defaultSelected) : c.selectedIndex === def) : isBox ? c.checked === c.defaultChecked : c.value === c.defaultValue) continue
         let own = !noMorph(c)
         for (let a = c === root ? null : c.parentNode; own && a; a = a === root ? null : a.parentNode) own = !noMorph(a) && !noChildren(a) && !WC_NO_CHILDREN.has(a.constructor)
         if (!own) continue
-        if (isSel) { for (const o of c.options) o.selected = o.defaultSelected } // none left selected: a drop-down falls back to its first enabled option
+        if (isSel) { if (c.multiple) for (const o of c.options) o.selected = o.defaultSelected; else c.selectedIndex = def }
         else if (isBox) c.checked = c.defaultChecked
         else c.value = c.defaultValue
-        for (const sub of _cleanupBoundSubs.get(c) || NIL) if (sub.view) invokeBoundSub(sub)
+        for (const sub of _cleanupBoundSubs.get(c) || NIL) if (sub.view & 1) invokeBoundSub(sub)
       }
     }
     let _morphActiveEl = null
@@ -1539,17 +1529,13 @@
       } else if (isFocused && tag === 'SELECT') selVal = from.value, selIdx = from.selectedIndex
       const ch = fa || ta ? updateAttrs(from, to) : 0, skipKids = (fa && noChildren(from)) || (ta && noChildren(to)) || WC_NO_CHILDREN.has(from.constructor)
       if (!ch && (skipKids || (!fromFirst && !toFirst))) return doneMorph(root, from)
-      if (!ch && !skipKids && textOnly && (!isFocused || fromFirst.nodeValue === toFirst.nodeValue)) {
-        if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue
-        return doneMorph(root, from)
-      }
       if (ch & 2) rewire(from)
       if (!skipKids) {
         if (textOnly) { if (fromFirst.nodeValue !== toFirst.nodeValue) fromFirst.nodeValue = toFirst.nodeValue }
         else if (fromFirst || toFirst) morphChildren(from, to, reuse, skipScan || (fa && noScan(from)))
       }
       // the server markup lacks what bindings wrote (a bound class, title, style, textContent): replay the element's view bindings now, in this task
-      if (ch) for (const sub of _cleanupBoundSubs.get(from) || NIL) if (sub.view) invokeBoundSub(sub)
+      if (ch) for (const sub of _cleanupBoundSubs.get(from) || NIL) if (sub.view & 1) invokeBoundSub(sub)
       if (isFocused && selStart >= 0) { try { from.setSelectionRange(selStart, selEnd, selDir) } catch (_) {} }
       else if (isFocused && tag === 'SELECT') {
         from.value = selVal
@@ -1584,7 +1570,7 @@
     const applyPatchPair = (taEl, srcEl, mode, reuse = false) => {
       if (!taEl || !srcEl) return
       if (mode === M_REPLACE) taEl.parentNode && (insertScanned(taEl.parentNode, reuse ? srcEl : srcEl.cloneNode(true), taEl), taEl.remove())
-      else if (mode === M_INNER) morphChildren(taEl, srcEl, reuse, inNoScan(taEl))
+      else if (mode === M_INNER) { const root = _morphActiveEl === null; if (root) _morphActiveEl = doc.activeElement; try { morphChildren(taEl, srcEl, reuse, inNoScan(taEl)) } finally { doneMorph(root, taEl) } }
       else morph(taEl, srcEl, reuse)
     }
     const isRelMode = (m) => m === M_APPEND || m === M_PREPEND || m === M_BEFORE || m === M_AFTER
@@ -1618,8 +1604,9 @@
           for (let i = 0; i < tars.length; i++) applyPatchPair(tars[i], srcEls[i] || srcEls[0], mode)
           return
         }
+        const hasDmAttr = rawEls.includes(DM_KEY)
         for (const src of srcEls) {
-          const dmMode = src.getAttribute('data-m-mode'), tSel = src.getAttribute('data-m-target')
+          const dmMode = hasDmAttr ? src.getAttribute('data-m-mode') : null, tSel = hasDmAttr ? src.getAttribute('data-m-target') : null
           if (dmMode) src.removeAttribute('data-m-mode')
           if (tSel) src.removeAttribute('data-m-target')
           const m2 = dmMode ? dmMode.toLowerCase() : mode
@@ -1698,9 +1685,9 @@
         args[key] = args[key] ? args[key] + '\n' + value : value
       }
     }
-    const feedSse = (text, st, dKey) => {
+    const feedSse = (text, st, dKey, scan = 0) => {
       let start = 0, nl
-      while ((nl = text.indexOf('\n', start)) >= 0) { consumeSseLine(text.slice(start, nl), st, dKey); start = nl + 1; if (st[6]) return '' }
+      while ((nl = text.indexOf('\n', scan)) >= 0) { consumeSseLine(text.slice(start, nl), st, dKey); start = scan = nl + 1; if (st[6]) return '' }
       return start ? text.slice(start) : text
     }
     const applySse = (raw, dKey = 'dmax-sse', sseHooks) => {
@@ -1721,7 +1708,7 @@
           const { done, value } = await reader.read()
           if (done) break
           if (!opened) opened = true, ss(M_SSE_OPEN, true), ss(M_SSE_CLOSE, false)
-          buf = feedSse(buf + decoder.decode(value, { stream: true }), st, dKey)
+          buf = feedSse(buf + decoder.decode(value, { stream: true }), st, dKey, buf.length)
           if (st[6]) { reader.cancel?.().catch?.(noOp); break }
         }
         if (!st[6]) {
@@ -1759,7 +1746,8 @@
       if (key) abortFetchKey(key)
       o.retry = +o.retry || 0
       let activeAbort = null, retryTm = 0, dead = false, gen = 0, lastEvId = '', closedByServer = false, closeReason = ''
-      const onVis = () => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null, ss(M_SSE_OPEN, false), ss(M_BUSY, false)) : !activeAbort && run().catch(noOp) }
+      const onErr = o.onErr || noOp
+      const onVis = () => { if (!dead && !closedByServer) doc.hidden ? (clearTimeout(retryTm), ++gen, activeAbort?.(), activeAbort = null, ss(M_SSE_OPEN, false), ss(M_BUSY, false)) : !activeAbort && run().catch(onErr) }
       const cleanup = () => { doc.removeEventListener('visibilitychange', onVis), o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
       const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), activeAbort?.(), activeAbort = null, cleanup(), settleStat(0) }
       if (key) _fetchKeys.set(key, stop)
@@ -1768,7 +1756,7 @@
         o.signal.addEventListener('abort', stop, { once: true })
       }
       const sseHooks = isSse || o.retry > 0 || o.vt ? { onRetry: (ms) => { if (isSse || o.retry > 0) o.retry = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { closedByServer = true, closeReason = r || '' }, vt: !!o.vt } : null
-      const schedRetry = () => { if (!dead && !o.dead && o.retry > 0) retryTm = setTimeout(() => { run().catch(noOp) }, o.retry * (0.5 + Math.random())) }
+      const schedRetry = () => { if (!dead && !o.dead && o.retry > 0) retryTm = setTimeout(() => { run().catch(onErr) }, o.retry * (0.5 + Math.random())) }
       const run = async () => {
         if (dead || o.dead || (isSse && !o.openHidden && doc.hidden)) return mkFetchRes(false, 0)
         closedByServer = false, closeReason = ''
@@ -1821,7 +1809,7 @@
           const st = err?.status
           settleStat(1), ss(M_ERR, err?.message || '' + err), ss(M_CODE, Number.isFinite(st) ? st : null)
           // 4xx other than 408/429 will fail the same way again
-          if (o.retry > 0 && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) { schedRetry(); return mkFetchRes(false, st || 0, undefined, false, false, false, err) }
+          if (o.retry > 0 && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) { o.onErr?.(err), schedRetry(); return mkFetchRes(false, st || 0, undefined, false, false, false, err) }
           cleanup()
           throw err
         }

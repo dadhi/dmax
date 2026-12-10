@@ -14,7 +14,7 @@ const OUT_GZ = path.join(ROOT, 'dist', 'dmax.min.js.gz')
 const OUT_BR = path.join(ROOT, 'dist', 'dmax.min.js.br')
 
 // Internal-only dmax AST/subscription fields (never DOM/Web API or user-visible trig.{kind,root,path})
-const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|_el|isSi|isEv|isSp|mods|trig|sp)$/
+const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|isSi|isEv|isSp|mods|trig|sp)$/
 
 ;(async () => {
   const raw = fs.readFileSync(SRC, 'utf8')

@@ -45,3 +45,10 @@ test('dmSub on two signals reports both current values at once', async () => {
   window.dmSet('b', 3)
   assert.deepStrictEqual(seen, [1, 2, 3])
 })
+
+test('a global signal binding inside a _wc scope still receives wc when its expression uses wc', async () => {
+  const { window, document } = await page('<div data-m-si=\'{"n":1}\'></div><section data-m-si:_wc=\'{"tag":"X"}\'><span id="s" data-m-ex:.@n="wc.tag + val"></span></section>')
+  assert.strictEqual(document.getElementById('s').textContent, 'X1')
+  window.dmSet('n', 2)
+  assert.strictEqual(document.getElementById('s').textContent, 'X2')
+})
