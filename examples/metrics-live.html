@@ -45,7 +45,7 @@
       <dm-spark label="Errors %" max="5" data-m-ex:.value@m.err></dm-spark>
     </div>
 
-    <!-- the select sits outside the morphed tbody: the server never re-renders a control the user is driving, because a morph would not reliably apply the server's selected option to a control the user has touched -->
+    <!-- the select sits outside the morphed tbody, so the table re-renders never touch the control the user is driving -->
     <form data-m-post^form@.change="/api/metrics/view">
       <label>Sort by <select name="sort"><option value="rps">Requests</option><option value="err">Errors</option></select></label>
     </form>

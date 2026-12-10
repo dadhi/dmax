@@ -68,7 +68,7 @@
 
     const routes = [
       ['GET', /\/api\/contacts$/, () => sse('dm-element', `<tbody id="rows">${contacts.map(row).join('')}</tbody>`)],
-      // a morph keeps what the user typed in an edited field, so the form is replaced, not morphed
+      // each contact gets a fresh form: replaced, not morphed into the last one
       ['GET', /\/api\/contacts\/(\d+)\/form$/, (_, id) => sse('dm-elements', 'selector #edit-form', 'mode replace', 'html ' + form(contacts[id - 1])) + sse('dm-signals', '{"err":{"email":null}}')],
       ['POST', /\/api\/contacts\/(\d+)\/check$/, ({ form: f }, id) => {
         const other = takenBy(+id, f.get('email') || '')

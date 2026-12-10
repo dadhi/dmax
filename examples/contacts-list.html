@@ -35,7 +35,7 @@
       <output data-m-ex:.="dm._s.busy ? 'Searching…' : dm.count + ' matches'"></output>
     </search>
 
-    <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". A morph keeps a ticked box, so the form resets itself when the answer completes -->
+    <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". The form resets itself when the answer completes, so no tick outlives its request -->
     <form id="bulk" data-m-put^form^stat._bulk@.submit^prevent="/api/contacts/status"
           data-m-ex@_bulk.complete="val && el.reset()">
       <fieldset data-m-ex:.disabled@_bulk.busy>

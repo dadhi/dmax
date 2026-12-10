@@ -53,7 +53,7 @@
     const load = () => JSON.parse(localStorage.getItem(KEY) || JSON.stringify(SEED))
     const bc = 'BroadcastChannel' in window ? new BroadcastChannel(KEY) : null
     const viewers = () => streams.size + Object.values(peers).reduce((a, b) => a + b, 0)
-    // the toggle is a button with aria-pressed: a morph would not flip a checkbox the user already clicked
+    // the toggle is a button with aria-pressed: the click only asks, the server's render decides the state
     const render = (todos) => `<section id="todos"><ul>${todos.map((t) => `<li id="t${t.id}" data-m-v="${t.id}-${t.rev}"${t.done ? ' data-done' : ''}><button aria-pressed="${t.done}" aria-label="Done: ${esc(t.title)}" data-m-post@.click="/api/todos/${t.id}/toggle"></button><span>${esc(t.title)}</span><button aria-label="Delete ${esc(t.title)}" data-m-delete@.click="/api/todos/${t.id}">×</button></li>`).join('')}</ul>`
       + `<p>${todos.filter((t) => !t.done).length} left · ${viewers()} viewer${viewers() === 1 ? '' : 's'}</p><button data-m-delete@.click="/api/todos/done">Clear done</button></section>`
     const push = () => streams.forEach((send) => send(sse('dm-element', render(load()))))
