@@ -355,6 +355,8 @@ Works for dashboards refreshed via SSE, collaborative editors (server is source 
 
 Ignore controls: `data-m-no` (skip scan + morph), `data-m-no^scan` (scan only), `data-m-no^morph` (morph only).
 
+The server owns form state: a morph sets every unfocused form control it covers to what the markup states, including a field the user edited. See [form state](protocol.md#form-state-belongs-to-the-server).
+
 ## Style helper (`dm-style.js`)
 
 `dm-style.js` is an optional companion for editable design tokens. It wires a single signal to CSS custom properties and provides a reusable panel with range/color inputs, copy/import/reset tools, and help binding.
@@ -414,8 +416,8 @@ Exact byte counts (deterministic):
 
 | Library | Raw | Gzip (`-9`) | Brotli (`-11`) | Included in bundle |
 | --- | ---: | ---: | ---: | --- |
-| `dmax` (`dist/dmax.min.js`) | 49.4 KB | 20.3 KB | 18.4 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
-| `dmax` (`dmax.js` source) | 110.1 KB | 33.1 KB | 28.7 KB | unminified source |
+| `dmax` (`dist/dmax.min.js`) | 50.0 KB | 20.6 KB | 18.6 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
+| `dmax` (`dmax.js` source) | 111.5 KB | 33.6 KB | 29.1 KB | unminified source |
 | Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph |
 | `fixi` + `paxi` + `ssexi` | 9.0 KB | 3.2 KB | 2.8 KB | actions, SSE, morph (no signal store, lists, or components) |
 
@@ -426,7 +428,7 @@ Method: `5` interleaved rounds (rotating framework order each round to cancel CP
 
 | Scenario | `dmax` p50 (p95) | Datastar `1.0.5` p50 (p95) | `fixi+paxi+ssexi` p50 (p95) | Notes |
 | --- | ---: | ---: | ---: | --- |
-| `full-morph-small` (32×32 grid, ~80 KB, 1 cell changed) | **3.8 (6.5) ms** | 6.3 (9.2) ms | 7.1 (10.6) ms | DOM-only p50: `2.2` vs `4.6` vs `5.8` ms; `dmax` keeps 3/4 unfocused form controls, Datastar keeps 1/4 |
+| `full-morph-small` (32×32 grid, ~80 KB, 1 cell changed) | **3.8 (6.5) ms** | 6.3 (9.2) ms | 7.1 (10.6) ms | DOM-only p50: `2.2` vs `4.6` vs `5.8` ms; after the morph, edited unfocused form controls show the server's markup in 4/4 with `dmax`, 3/4 with Datastar (it keeps the checkbox), 1/4 with fixi+paxi+ssexi |
 | `full-morph-small` with `data-m-v` *(dmax opt-in)* | **3.2 (5.7) ms** | — | — | per-row `data-m-v` version token skips unchanged row subtrees (`1.7` ms DOM-only) |
 | `full-morph-large` (32×32 grid, ~80 KB, 220 cells changed) | **8.3 (14.8) ms** | 15.9 (24.8) ms | 10.8 (19.8) ms | DOM-only p50: `3.8` vs `11.1` vs `6.6` ms |
 | `keyed-prepend-100` (100-row keyed table, prepend 1) | **1.0 (2.1) ms** | 1.5 (3.0) ms | 1.7 (2.8) ms | O(1) prepend fast-path without allocating a key map (`0.7` vs `1.1` vs `1.3` ms DOM-only) |

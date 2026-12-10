@@ -2186,7 +2186,7 @@
       } finally { input.remove() }
     }
     __assert(__tMorphCaretPreserved, [], { selBefore: true, focused: true, selStart: 3, selEnd: 7 }, 'morph: caret/selection preserved for focused input')
-    function __tMorphInputValuePreserved() {
+    function __tMorphInputValueFollowsServer() {
       const container = document.createElement('div')
       const input = document.createElement('input')
       input.type = 'text'
@@ -2201,28 +2201,28 @@
         to.setAttribute('placeholder', 'new hint')
         morph(input, to)
         return {
-          value: input.value,                     // should keep user-typed
+          value: input.value,                     // the server owns form state: an unfocused field shows the new markup
           attr: input.getAttribute('value'),       // attribute updated to server value
           placeholder: input.getAttribute('placeholder')
         }
       } finally { container.remove() }
     }
-    __assert(__tMorphInputValuePreserved, [], { value: 'user typed', attr: 'server update', placeholder: 'new hint' }, 'morph: user-typed input value preserved; attribute updated independently')
-    function __tMorphTextareaValuePreserved() {
+    __assert(__tMorphInputValueFollowsServer, [], { value: 'server update', attr: 'server update', placeholder: 'new hint' }, 'morph: an unfocused typed input takes the server value')
+    function __tMorphTextareaValueFollowsServer() {
       const container = document.createElement('div')
       const ta = document.createElement('textarea')
       container.appendChild(ta)
       document.body.appendChild(container)
       try {
-        ta.value = 'partial draft'  // user is mid-edit
+        ta.value = 'partial draft'  // the user edited it, then left the field
         const to = document.createElement('textarea')
         to.setAttribute('rows', '5')
         morph(ta, to)
         return { value: ta.value, rows: ta.getAttribute('rows') }
       } finally { container.remove() }
     }
-    __assert(__tMorphTextareaValuePreserved, [], { value: 'partial draft', rows: '5' }, 'morph: textarea value preserved; attributes updated')
-    function __tMorphCheckboxPreserved() {
+    __assert(__tMorphTextareaValueFollowsServer, [], { value: '', rows: '5' }, 'morph: an unfocused textarea takes the server text; attributes updated')
+    function __tMorphCheckboxFollowsServer() {
       const container = document.createElement('div')
       const cb = document.createElement('input')
       cb.type = 'checkbox'
@@ -2237,7 +2237,7 @@
         return { checked: cb.checked, hasClass: cb.classList.contains('updated') }
       } finally { container.remove() }
     }
-    __assert(__tMorphCheckboxPreserved, [], { checked: true, hasClass: true }, 'morph: checkbox checked state preserved; class attribute updated')
+    __assert(__tMorphCheckboxFollowsServer, [], { checked: false, hasClass: true }, 'morph: an unfocused checkbox takes the server checked state; class attribute updated')
     function __tMorphFocusedSelectPreserved() {
       const container = document.createElement('div')
       const sel = document.createElement('select')

@@ -399,11 +399,13 @@ function renderBenchPage(fw, mode, initialHtml, streamId) {
   window.__readForm = () => {
     const inp = document.getElementById('bench-input');
     if (!inp) return null;
+    // true where the control shows what the server's latest markup states (a drop-down with no selected attribute shows its first option)
+    const ta = document.getElementById('bench-textarea'), cb = document.getElementById('bench-checkbox'), sel = document.getElementById('bench-select');
     return {
-      inputValue: inp.value,
-      textareaValue: document.getElementById('bench-textarea').value,
-      checkboxChecked: document.getElementById('bench-checkbox').checked,
-      selectValue: document.getElementById('bench-select').value
+      input: inp.value === inp.defaultValue,
+      textarea: ta.value === ta.defaultValue,
+      checkbox: cb.checked === cb.defaultChecked,
+      select: sel.selectedIndex === Math.max(0, [...sel.options].findLastIndex((o) => o.defaultSelected))
     };
   };
   window.__armSeq = (selector, expectedSeq, kind) => {
@@ -609,14 +611,9 @@ function assertSnap(actual, expected, label) {
 
 function checkFormParity(actual) {
   if (!actual) return 'n/a'
-  const kept = []
-  const reset = []
-  for (const [k, v] of Object.entries(USER_FORM)) {
-    const short = k.replace(/Value|Checked/, '')
-    if (actual[k] === v) kept.push(short)
-    else reset.push(short)
-  }
-  return reset.length ? `${kept.length}/4 (reset: ${reset.join(',')})` : '4/4 ok'
+  // the server owns form state: an unfocused control the user edited must show the server's markup after the morph
+  const stale = Object.keys(actual).filter((k) => !actual[k])
+  return stale.length ? `${4 - stale.length}/4 (kept user: ${stale.join(',')})` : '4/4 ok'
 }
 
 // ---- Main runner ----

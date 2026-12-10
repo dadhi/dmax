@@ -58,3 +58,51 @@ test('data-m-v skips unchanged subtrees (including empty stubs) and morphs when 
   assert.strictEqual(document.querySelector('#s p').textContent, 'plain')
   assert.strictEqual(document.getElementById('s').hasAttribute('data-m-v'), false)
 })
+
+const form = (v) => `<form id="f"><input id="i" value="${v}"><input id="c" type="checkbox"${v === 'b' ? ' checked' : ''}>`
+  + `<textarea id="t">${v}</textarea><select id="s"><option>a</option><option${v === 'b' ? ' selected' : ''}>b</option><option>c</option></select></form>`
+const edit = (document) => {
+  document.getElementById('i').value = 'typed'
+  document.getElementById('c').checked = true
+  document.getElementById('t').value = 'typed'
+  document.getElementById('s').value = 'c'
+}
+const live = (document) => ['i', 'c', 't', 's'].map((id) => { const el = document.getElementById(id); return el.type === 'checkbox' ? el.checked : el.value })
+
+test('the server owns form state: a morph resets edited unfocused controls to the markup, changed or not', async () => {
+  const { window, document } = await page(form('a'))
+  edit(document)
+  patch(window, form('a'))
+  assert.deepStrictEqual(live(document), ['a', false, 'a', 'a'])
+  edit(document)
+  patch(window, form('b'))
+  assert.deepStrictEqual(live(document), ['b', true, 'b', 'b'])
+})
+
+test('a morph leaves the focused control, a morph island and a signal-bound control to their owners', async () => {
+  const { window, document } = await page('<form id="f"><input id="i" value="a"><input id="q" value="a" data-m-ex@.input^rw@q>'
+    + '<div data-m-no^morph><input id="k" value="a"></div><select id="d"><option disabled>-</option><option>x</option><option>y</option></select></form>')
+  const $ = (id) => document.getElementById(id)
+  $('i').value = 'typing'; $('i').focus()
+  $('q').value = 'mine'; $('q').dispatchEvent(new window.Event('input', { bubbles: true }))
+  $('k').value = 'island'
+  $('d').value = 'y'
+  patch(window, '<form id="f"><input id="i" value="a"><input id="q" value="server" data-m-ex@.input^rw@q>'
+    + '<div data-m-no^morph><input id="k" value="a"></div><select id="d"><option disabled>-</option><option>x</option><option>y</option></select></form>')
+  assert.deepStrictEqual([$('i').value, $('q').value, window.dm.q, $('k').value, $('d').value], ['typing', 'mine', 'mine', 'island', 'x'])
+})
+
+test('a morph of a component host leaves the controls its template made', async () => {
+  const { window, document } = await page('<template data-m-wc^no-children="x-ed"><input class="n" value="a"></template><div id="r"><x-ed v="1"></x-ed></div>')
+  document.querySelector('.n').value = 'typed'
+  patch(window, '<div id="r"><x-ed v="2"></x-ed></div>')
+  assert.strictEqual(document.querySelector('x-ed').getAttribute('v'), '2')
+  assert.strictEqual(document.querySelector('.n').value, 'typed')
+})
+
+test('a subtree skipped by data-m-v still drops an edit, against the markup the server sent before', async () => {
+  const { window, document } = await page('<ul id="l"><li id="r1" data-m-v="1"><input type="checkbox" id="x"></li></ul>')
+  document.getElementById('x').checked = true
+  patch(window, '<li id="r1" data-m-v="1"></li>') // the skipped element is the patch root
+  assert.strictEqual(document.getElementById('x').checked, false)
+})
