@@ -86,3 +86,35 @@ test('literal action URLs compile no script under a CSP nonce', async () => {
   assert.strictEqual(window.scripts, 0)
   assert.deepStrictEqual(errors, [])
 })
+
+test('a hidden tab pauses an ^sse action and clears its open and busy stat', async () => {
+  const { window, document } = await withFetch(`(url, init) => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/event-stream' },
+    body: { getReader: (k = 0) => ({ read: () => k++ ? new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))))
+      : Promise.resolve({ done: false, value: new TextEncoder().encode(': hi\\n') }) }) } })`,
+    '<div data-m-get^sse^stat.feed@_init="\'/s\'"></div>')
+  let hidden = false
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  await tick(20)
+  assert.strictEqual(window.dm.feed.open, true)
+  hidden = true, document.dispatchEvent(new window.Event('visibilitychange'))
+  assert.strictEqual(window.calls[0].signal.aborted, true)
+  assert.strictEqual(window.dm.feed.open, false)
+  assert.strictEqual(window.dm.feed.busy, false)
+  hidden = false, document.dispatchEvent(new window.Event('visibilitychange'))
+  await tick(20)
+  assert.strictEqual(window.calls.length, 2)
+  assert.strictEqual(window.dm.feed.open, true)
+})
+
+test('an action polls on an _interval trigger', async () => {
+  const { window, document } = await withFetch(`(url, init, n) => Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => 'r' + n })`,
+    '<div id="p" data-m-get:out@_interval.15="\'/poll\'"></div>')
+  await tick(70)
+  document.getElementById('p').remove()
+  await tick(10)
+  const n = window.calls.length
+  assert.ok(n >= 2, 'polled ' + n)
+  assert.strictEqual(window.dm.out, 'r' + n)
+  await tick(40)
+  assert.strictEqual(window.calls.length, n, 'stops with the element')
+})

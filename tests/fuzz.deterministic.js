@@ -186,7 +186,7 @@ function* generateDataSubCombinations() {
   yield { attr: 'data-m-ex:result@_init^sel..foo^.length', valid: true, category: 'sel-then-length' }
   yield { attr: 'data-m-ex:result@_init^sel-all..foo^.[0]', valid: true, category: 'sel-all-then-first' }
   yield { attr: 'data-m-ex:result@_init^sel-all..foo^.[-1]', valid: true, category: 'sel-all-then-last' }
-  yield { attr: 'data-m-ex:result@.input^pr.style.color', valid: false, category: 'pr-removed', expectedLog: 'error', logPattern: 'legacy ^pr removed' }
+  yield { attr: 'data-m-ex:result@.input^pr.style.color', valid: false, category: 'pr-removed', expectedLog: 'error', logPattern: '^pr removed' }
   yield { attr: 'data-m-ex@posts^shape_only', valid: true, category: 'shape-only-sub' }
   yield { attr: 'data-m-ex@posts^with_shape', valid: true, category: 'with-shape-sub' }
   yield { attr: 'data-m-ex@items[0]^with_shape', valid: true, category: 'indexed-shape-sub' }
@@ -294,8 +294,8 @@ function* generateDataClassCombinations() {
   yield { attr: 'data-m-cl:+foo:+bar@baz', valid: true, category: 'multi-class' };
   yield { attr: 'data-m-cl+hot', valid: true, category: 'class-infer', expr: 'dm.foo && dm.bar' };
   yield { attr: 'data-m-cl+hot^once', valid: true, category: 'class-once', expr: 'dm.foo' };
-  yield { attr: 'data-m-cl+hot', valid: false, category: 'class-missing-trigger', expr: '', expectedLog: 'warnOrError', logPattern: 'dmCl requires at least one trigger' };
-  yield { attr: 'data-m-cl:', valid: false, category: 'missing-class-error', expectedLog: 'warnOrError', logPattern: 'dmCl requires class names via + syntax' };
+  yield { attr: 'data-m-cl+hot', valid: false, category: 'class-missing-trigger', expr: '', expectedLog: 'warnOrError', logPattern: 'dmCl needs a trigger' };
+  yield { attr: 'data-m-cl:', valid: false, category: 'missing-class-error', expectedLog: 'warnOrError', logPattern: 'dmCl needs +class' };
 }
 
 function* generateDataDispCombinations() {
@@ -305,7 +305,7 @@ function* generateDataDispCombinations() {
   yield { attr: 'data-m-sh', valid: true, category: 'display-infer', expr: 'dm.foo && dm.bar' };
   yield { attr: 'data-m-sh^once', valid: true, category: 'display-once', expr: 'dm.foo' };
   yield { attr: 'data-m-sh@_media.max-width.640px', valid: true, category: 'display-media', expr: '' };
-  yield { attr: 'data-m-sh:', valid: false, category: 'missing-trigger-error', expr: '', expectedLog: 'warnOrError', logPattern: 'dmSh requires at least one trigger' };
+  yield { attr: 'data-m-sh:', valid: false, category: 'missing-trigger-error', expr: '', expectedLog: 'warnOrError', logPattern: 'dmSh needs a trigger' };
 }
 
 function* generateDataDumpCombinations() {
@@ -317,7 +317,7 @@ function* generateDataDumpCombinations() {
   // Valid - dotted signal paths
   yield { attr: 'data-m-it+#tpl-post@user.posts', valid: true, category: 'dotted-signal' };
   yield { attr: 'data-m-it+#tpl-item@app.data.items', valid: true, category: 'deep-dotted' };
-  yield { attr: 'data-m-it+#tpl-post', valid: false, category: 'missing-trigger-error', expectedLog: 'warnOrError', logPattern: 'dmIt requires a signal trigger' };
+  yield { attr: 'data-m-it+#tpl-post', valid: false, category: 'missing-trigger-error', expectedLog: 'warnOrError', logPattern: 'dmIt needs a signal trigger' };
 }
 
 function* generateDataActionCombinations() {

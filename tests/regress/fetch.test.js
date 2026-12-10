@@ -251,3 +251,17 @@ test('dmFetch sse respects user Accept header casing without adding duplicate ac
   assert.strictEqual(window.hdrs.accept, undefined)
   assert.deepStrictEqual(errors, [])
 })
+
+test('two dmFetch calls sharing a stat: the newer one cancels the older one', async () => {
+  const { window } = await page()
+  const inits = []
+  window.fetch = (url, init) => (inits.push(init), new Promise((res, rej) => {
+    init.signal.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    setTimeout(() => res({ ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => url }), 20)
+  }))
+  const a = window.dmFetch('/a', { stat: '_st' }), b = window.dmFetch('/b', { stat: '_st' })
+  assert.strictEqual(inits[0].signal.aborted, true)
+  assert.strictEqual((await a).aborted, true)
+  assert.strictEqual((await b).payload, '/b')
+  assert.strictEqual(window.dm._st.busy, false)
+})

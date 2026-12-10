@@ -87,7 +87,7 @@ dmax auto-scans `document.body` on page load. Call `dmScan(root)` for fresh mark
 
 Imperative helpers for dynamic code paths: `dmSet(...)`, `dmSub(...)`, `dmScan(...)`, `dmEl(id)`, `dmSel(...)`, `dmSelAll(...)`, `dmWc(...)`, `dmJsos(val)`, `dmAct(...)`, `dmFetch(url, opts)` / `dmFetch.abort(key)`.
 
-`dmFetch(url, opts)` runs a programmatic HTTP or SSE request using the same signal/DOM patching pipeline as `data-m-get`/`data-m-post` (ideal for delegated handlers, `keydown`, `popstate`, `resize`, or `.then()`/`.finally()` flows). Options: `method`, `send` (`'all'` non-`_` signals | `string[]` | `RegExp` | plain object), `headers`, `body`, `sse`, `openHidden` (default `false`: pauses SSE while `document.hidden`), `retry` (ms), `key` (cancels any prior in-flight request with the same key), `signal`, `timeout` (ms; resolves `{ ok: false, aborted: true, timedOut: true }`), `stat` (status signal root), `mode`, `selector`, `vt`. Same-origin requests automatically add `dm-request: 1`.
+`dmFetch(url, opts)` runs a programmatic HTTP or SSE request using the same signal/DOM patching pipeline as `data-m-get`/`data-m-post` (ideal for delegated handlers, `keydown`, `popstate`, `resize`, or `.then()`/`.finally()` flows). Options: `method`, `send` (`'all'` non-`_` signals | `string[]` | `RegExp` | plain object), `headers`, `body`, `sse`, `openHidden` (default `false`: pauses SSE while `document.hidden`), `retry` (ms), `key` (cancels any prior in-flight request with the same key), `signal`, `timeout` (ms; resolves `{ ok: false, aborted: true, timedOut: true }`), `stat` (status signal root; a newer request with the same `stat` cancels the older one, as actions do), `mode`, `selector`, `vt`. Same-origin requests automatically add `dm-request: 1`.
 
 > Note on HTML attribute case: browsers lowercase attribute names before dmax reads them, so signal/status names embedded inside attribute keys (`^rw@my_input`, `^stat._btn`) should use lowercase or kebab-case (`^rw@my-input` -> `myInput`), not camelCase.
 
@@ -287,7 +287,7 @@ Payload:
 Status:
 - `^stat.<signal>` -- group lifecycle into `{busy, complete, err, code, open, close, abort}`; actions sharing a `^stat` name cancel each other
 
-Trigger mods: `^once`, `^always`, `^debounce`, `^throttle`, `^raf`, `^prevent`.
+Trigger mods: `^once`, `^always`, `^debounce`, `^throttle`, `^raf`, `^prevent`. Actions take every trigger, the special ones below included: `data-m-get:feed@_interval.5000="'/feed'"` polls.
 
 ### SSE
 
@@ -414,8 +414,8 @@ Exact byte counts (deterministic):
 
 | Library | Raw | Gzip (`-9`) | Brotli (`-11`) | Included in bundle |
 | --- | ---: | ---: | ---: | --- |
-| `dmax` (`dist/dmax.min.js`) | 45.8 KB | 18.8 KB | 17.0 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
-| `dmax` (`dmax.js` source) | 104.7 KB | 30.8 KB | 26.6 KB | unminified source |
+| `dmax` (`dist/dmax.min.js`) | 49.4 KB | 20.3 KB | 18.4 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
+| `dmax` (`dmax.js` source) | 110.1 KB | 33.1 KB | 28.7 KB | unminified source |
 | Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph |
 | `fixi` + `paxi` + `ssexi` | 9.0 KB | 3.2 KB | 2.8 KB | actions, SSE, morph (no signal store, lists, or components) |
 
