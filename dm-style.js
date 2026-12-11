@@ -8,6 +8,9 @@
   const readSig = (s) => globalThis.dm && String(s || '').split('.').reduce((o, k) => o && o[camel(k)], globalThis.dm)
   const clamp = (n, lo, hi) => n < lo ? lo : n > hi ? hi : n
   const wrapHue = (h) => ((h % 360) + 360) % 360
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+  const sysDark = () => !!(globalThis.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+  const isDarkMode = (m, bgL) => m === 'dark' || (m === 'auto' ? sysDark() : m !== 'light' && bgL < 0.48)
   const styleProbe = () => globalThis.dmStyleProbe || (globalThis.dmStyleProbe = document.body.appendChild(Object.assign(document.createElement('span'), { hidden: true })))
 
   // ---- Pure OKLCH <-> sRGB math with perceptual chroma gamut mapping ----
@@ -160,27 +163,7 @@
   const DENSITY_FACTORS = Object.freeze({ compact: 0.85, comfortable: 1, spacious: 1.18 })
   const RADIUS_FACTORS = Object.freeze({ sharp: 0, refined: 0.72, soft: 1, pill: 1.45 })
   const HARMONIES = Object.freeze(['auto', 'analogous', 'complementary', 'split', 'triadic', 'mono'])
-
-  // 4 zero-dependency studio product scenes (SVG data URIs) for 1-click image-to-theme testing
-  const svgScene = (body) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220">${body}</svg>`)
-  const sampleImages = Object.freeze([
-    {
-      id: 'ceramic', name: 'Nordic Ceramic', caption: 'Warm terracotta, linen & sage',
-      src: svgScene(`<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f6efe6"/><stop offset="100%" stop-color="#e5d7c5"/></linearGradient><linearGradient id="v" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c96a4a"/><stop offset="55%" stop-color="#a84c31"/><stop offset="100%" stop-color="#7c3320"/></linearGradient></defs><rect width="320" height="220" fill="url(#b)"/><rect y="156" width="320" height="64" fill="#d9c6b0"/><ellipse cx="164" cy="178" rx="68" ry="12" fill="#8b6f56" opacity=".28"/><path d="M128 74C128 52 142 42 160 42s32 10 32 32l12 74c2 16-16 28-44 28s-46-12-44-28z" fill="url(#v)"/><ellipse cx="160" cy="44" rx="22" ry="6" fill="#632617"/><path d="M168 44q30-26 60-20-20 22-50 28z" fill="#5e7a62"/><path d="M156 44q-26-30-54-16 20 20 46 24z" fill="#739176"/><circle cx="242" cy="146" r="24" fill="#ede4d7" stroke="#c7b6a1" stroke-width="2"/><circle cx="80" cy="150" r="18" fill="#46372c"/>`)
-    },
-    {
-      id: 'chrono', name: 'Alpine Chrono', caption: 'Deep sapphire, titanium & amber',
-      src: svgScene(`<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#111827"/><stop offset="100%" stop-color="#1e293b"/></linearGradient><radialGradient id="d" cx="45%" cy="35%" r="65%"><stop offset="0%" stop-color="#2563eb"/><stop offset="55%" stop-color="#1d3f8a"/><stop offset="100%" stop-color="#0f1d3d"/></radialGradient></defs><rect width="320" height="220" fill="url(#b)"/><rect x="128" y="8" width="64" height="204" rx="14" fill="#334155"/><circle cx="160" cy="110" r="68" fill="#cbd5e1"/><circle cx="160" cy="110" r="60" fill="url(#d)"/><circle cx="160" cy="110" r="52" fill="none" stroke="#93c5fd" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 10"/><line x1="160" y1="110" x2="160" y2="72" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/><line x1="160" y1="110" x2="194" y2="122" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/><line x1="160" y1="110" x2="128" y2="132" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><circle cx="160" cy="110" r="5" fill="#f59e0b"/>`)
-    },
-    {
-      id: 'matcha', name: 'Botanical Matcha', caption: 'Ceremonial jade, cream & bamboo',
-      src: svgScene(`<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f4f6f0"/><stop offset="100%" stop-color="#e3eadb"/></linearGradient><radialGradient id="t" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#6fa85a"/><stop offset="100%" stop-color="#356634"/></radialGradient></defs><rect width="320" height="220" fill="url(#b)"/><rect y="150" width="320" height="70" fill="#d6cfb9"/><path d="M84 96c0 60 32 82 76 82s76-22 76-82z" fill="#2d332c"/><ellipse cx="160" cy="96" rx="76" ry="22" fill="#3e463c"/><ellipse cx="160" cy="98" rx="64" ry="16" fill="url(#t)"/><rect x="236" y="40" width="16" height="122" rx="8" fill="#c79e59" transform="rotate(14 244 100)"/><circle cx="72" cy="148" r="22" fill="#4f8347" opacity=".88"/><circle cx="96" cy="158" r="14" fill="#8bb873" opacity=".9"/>`)
-    },
-    {
-      id: 'synth', name: 'Obsidian Synth', caption: 'Matte graphite, ochre & coral LED',
-      src: svgScene(`<rect width="320" height="220" fill="#18181b"/><rect x="22" y="26" width="276" height="168" rx="14" fill="#27272a" stroke="#3f3f46" stroke-width="2"/><rect x="38" y="42" width="112" height="44" rx="6" fill="#09090b"/><path d="M48 68Q64 46 80 68t32 0 28-6" fill="none" stroke="#f59e0b" stroke-width="2.5"/><circle cx="192" cy="64" r="18" fill="#18181b" stroke="#f59e0b" stroke-width="3"/><line x1="192" y1="64" x2="202" y2="52" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round"/><circle cx="246" cy="64" r="18" fill="#18181b" stroke="#fb7185" stroke-width="3"/><line x1="246" y1="64" x2="236" y2="52" stroke="#ffe4e6" stroke-width="2.5" stroke-linecap="round"/><g fill="#f4f4f5">${[38, 70, 102, 134, 166, 198, 230].map((x) => `<rect x="${x}" y="106" width="28" height="72" rx="4"/>`).join('')}</g><g fill="#18181b">${[58, 90, 154, 186, 218].map((x) => `<rect x="${x}" y="106" width="16" height="42" rx="3"/>`).join('')}</g>`)
-    }
-  ])
+  const sampleImages = []
 
   // ---- Core token definitions (backwards-compatible with dmStyle.defs) ----
   const R = (key, css, label, min, max, step, val, unit = 'rem') => ({ type: 'range', key, css, label, min: '' + min, max: '' + max, step: '' + step, val, unit })
@@ -245,7 +228,7 @@
   const deriveTheme = (opts = {}) => {
     const base = initVals(defs)
     const seed = parseOklch(opts.seed || opts.toneAccent || base.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
-    const mode = opts.mode === 'dark' ? 'dark' : 'light', dark = mode === 'dark'
+    const mode = opts.mode === 'dark' ? 'dark' : opts.mode === 'auto' ? 'auto' : 'light', dark = isDarkMode(mode, 1)
     const harmony = HARMONIES.includes(opts.harmony) ? opts.harmony : 'auto'
     const vivid = clamp(opts.vividness != null ? +opts.vividness : 1, 0.35, 1.45)
     const tint = clamp(opts.tint != null ? +opts.tint : 0.009, 0, 0.025)
@@ -278,78 +261,86 @@
     return out
   }
 
+  // Cache color/APCA derivations separately from spacing/radius/font/app sliders (skips 9 APCA binary searches on layout drags)
+  let lastColorKey = '', lastColorVars = null
   const deriveSemanticVars = (vals) => {
     const v = vals || {}
     const bgParsed = parseOklch(v.toneBg) || { L: 0.976, C: 0.008, H: 250 }
-    const inkParsed = parseOklch(v.toneInk) || { L: 0.205, C: 0.025, H: 255 }
-    const accParsed = parseOklch(v.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
-    const goodParsed = parseOklch(v.toneGood) || { L: 0.58, C: 0.15, H: 152 }
-    const badParsed = parseOklch(v.toneBad) || { L: 0.58, C: 0.18, H: 25 }
-
-    const dark = v.mode === 'dark' || (v.mode !== 'light' && bgParsed.L < 0.48)
-    const h = accParsed.H, neutralH = bgParsed.C > 0.001 ? bgParsed.H : h, nh = Math.round(neutralH)
+    const dark = isDarkMode(v.mode, bgParsed.L)
     const tint = clamp(v.tint != null ? +v.tint : bgParsed.C, 0, 0.028)
     const vivid = clamp(v.vividness != null ? +v.vividness : 1, 0.35, 1.45)
     const harmony = HARMONIES.includes(v.harmony) ? v.harmony : 'auto'
-    const [secH, terH] = harmonyHues(h, harmony, v.secondaryHue, v.tertiaryHue)
-    const font = FONT_PAIRS[v.fontPair] || FONT_PAIRS.studio
-    const vars = { 'color-scheme': dark ? 'dark' : 'light' }
+    const cKey = `${dark ? 1 : 0}|${v.toneBg}|${v.toneInk}|${v.toneAccent}|${v.toneGood}|${v.toneBad}|${tint}|${vivid}|${harmony}|${v.secondaryHue}|${v.tertiaryHue}`
+    let colorVars = lastColorVars
+    if (cKey !== lastColorKey) {
+      const inkParsed = parseOklch(v.toneInk) || { L: 0.205, C: 0.025, H: 255 }
+      const accParsed = parseOklch(v.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
+      const goodParsed = parseOklch(v.toneGood) || { L: 0.58, C: 0.15, H: 152 }
+      const badParsed = parseOklch(v.toneBad) || { L: 0.58, C: 0.18, H: 25 }
+      const h = accParsed.H, neutralH = bgParsed.C > 0.001 ? bgParsed.H : h, nh = Math.round(neutralH)
+      const [secH, terH] = harmonyHues(h, harmony, v.secondaryHue, v.tertiaryHue)
+      colorVars = { 'color-scheme': dark ? 'dark' : 'light' }
 
-    const nCurve = dark ? DARK_NEUTRAL_L : LIGHT_NEUTRAL_L, nBias = bgParsed.L - (dark ? 0.145 : 0.974)
-    const pCurve = dark ? DARK_BRAND_L : LIGHT_BRAND_L
-    for (let i = 0; i < 12; i++) {
-      const nl = clamp(nCurve[i] + (i < 5 ? nBias * (1 - i * 0.16) : 0), 0.08, 0.996)
-      const nc = i === 0 || i === 11 ? tint * 0.55 : tint * (0.85 + Math.sin((i / 11) * Math.PI) * 0.55)
-      vars[`--neutral-${i + 1}`] = formatOklch(nl, nc, neutralH)
-      vars[`--primary-${i + 1}`] = formatOklch(pCurve[i], clamp(accParsed.C * (0.22 + 0.88 * Math.sin(((i + 0.6) / 12.6) * Math.PI)), 0.014, 0.24), h)
+      const nCurve = dark ? DARK_NEUTRAL_L : LIGHT_NEUTRAL_L, nBias = bgParsed.L - (dark ? 0.145 : 0.974)
+      const pCurve = dark ? DARK_BRAND_L : LIGHT_BRAND_L
+      for (let i = 0; i < 12; i++) {
+        const nl = clamp(nCurve[i] + (i < 5 ? nBias * (1 - i * 0.16) : 0), 0.08, 0.996)
+        const nc = i === 0 || i === 11 ? tint * 0.55 : tint * (0.85 + Math.sin((i / 11) * Math.PI) * 0.55)
+        colorVars[`--neutral-${i + 1}`] = formatOklch(nl, nc, neutralH)
+        colorVars[`--primary-${i + 1}`] = formatOklch(pCurve[i], clamp(accParsed.C * (0.22 + 0.88 * Math.sin(((i + 0.6) / 12.6) * Math.PI)), 0.014, 0.24), h)
+      }
+
+      const bg = dark ? colorVars['--neutral-1'] : colorVars['--neutral-2']
+      const s1 = dark ? colorVars['--neutral-2'] : colorVars['--neutral-1'], s2 = colorVars['--neutral-3'], s3 = colorVars['--neutral-4']
+      const emitRole = (name, o, withSoftOn) => {
+        const col = formatOklch(o.L, o.C, o.H)
+        const soft = formatOklch(dark ? 0.24 : 0.945, clamp(o.C * (dark ? 0.42 : 0.28), 0.018, 0.075), o.H)
+        colorVars[`--${name}`] = col; colorVars[`--${name}-soft`] = soft; colorVars[`--${name}-on`] = bestOn(col, 84, o.H)
+        if (withSoftOn) colorVars[`--${name}-soft-on`] = bestOn(soft, 72, o.H)
+        return col
+      }
+
+      const accent = emitRole('accent', accParsed, true)
+      const secondary = emitRole('secondary', { L: dark ? 0.78 : 0.52, C: clamp(accParsed.C * (harmony === 'mono' ? 0.52 : 0.82), 0.04, 0.19), H: secH }, false)
+      const tertiary = emitRole('tertiary', { L: dark ? 0.78 : 0.54, C: clamp(accParsed.C * (harmony === 'mono' ? 0.34 : 0.72), 0.035, 0.17), H: terH }, false)
+      emitRole('good', goodParsed, true)
+      emitRole('warn', { L: dark ? 0.76 : 0.64, C: clamp(0.155 * vivid, 0.09, 0.19), H: 76 }, true)
+      emitRole('bad', badParsed, true)
+
+      const inkDim = bestOn(s1, 72, neutralH)
+      const shCol = (l, c, a) => `oklch(${l}% ${c} ${nh} / ${a})`
+      ;[90, 210, 295].forEach((off, idx) => {
+        colorVars[`--chart-${idx + 4}`] = formatOklch(dark ? 0.72 : 0.56, clamp(0.135 * vivid, 0.08, 0.17), wrapHue(h + off))
+      })
+      Object.assign(colorVars, {
+        '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
+        '--ink': formatOklch(inkParsed.L, inkParsed.C, inkParsed.H),
+        '--ink-dim': inkDim, '--ink-muted': bestOn(s1, 58, neutralH), '--muted': inkDim,
+        '--line': dark ? colorVars['--neutral-4'] : colorVars['--neutral-5'],
+        '--line-strong': dark ? colorVars['--neutral-5'] : colorVars['--neutral-6'],
+        '--accent-hover': formatOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
+        '--accent-line': formatOklch(dark ? 0.36 : 0.83, clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h),
+        '--chart-1': accent, '--chart-2': secondary, '--chart-3': tertiary,
+        '--shadow-in': dark
+          ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / 0.04)`
+          : `inset 0 1px 2px ${shCol(20, 0.02, 0.10)}, inset 0 0 0 1px ${shCol(20, 0.02, 0.05)}`,
+        '--shadow-1': dark
+          ? `0 1px 2px ${shCol(4, 0.01, 0.50)}, inset 0 1px 0 oklch(100% 0 0 / 0.05)`
+          : `0 1px 2px ${shCol(20, 0.02, 0.06)}, 0 1px 1px ${shCol(20, 0.02, 0.04)}`,
+        '--shadow-2': dark
+          ? `0 8px 24px -4px ${shCol(3, 0.01, 0.62)}, 0 2px 6px ${shCol(3, 0.01, 0.4)}, inset 0 1px 0 oklch(100% 0 0 / 0.06)`
+          : `0 8px 24px -6px ${shCol(20, 0.02, 0.11)}, 0 2px 6px -2px ${shCol(20, 0.02, 0.06)}`,
+        '--shadow-3': dark
+          ? `0 20px 48px -10px ${shCol(2, 0.01, 0.75)}, 0 4px 12px ${shCol(2, 0.01, 0.5)}, inset 0 1px 0 oklch(100% 0 0 / 0.07)`
+          : `0 20px 48px -12px ${shCol(20, 0.02, 0.16)}, 0 4px 12px -4px ${shCol(20, 0.02, 0.08)}`
+      })
+      lastColorKey = cKey; lastColorVars = colorVars
     }
 
-    const bg = dark ? vars['--neutral-1'] : vars['--neutral-2']
-    const s1 = dark ? vars['--neutral-2'] : vars['--neutral-1'], s2 = vars['--neutral-3'], s3 = vars['--neutral-4']
-    const emitRole = (name, o, withSoftOn) => {
-      const col = formatOklch(o.L, o.C, o.H)
-      const soft = formatOklch(dark ? 0.24 : 0.945, clamp(o.C * (dark ? 0.42 : 0.28), 0.018, 0.075), o.H)
-      vars[`--${name}`] = col; vars[`--${name}-soft`] = soft; vars[`--${name}-on`] = bestOn(col, 84, o.H)
-      if (withSoftOn) vars[`--${name}-soft-on`] = bestOn(soft, 72, o.H)
-      return col
-    }
-
-    const accent = emitRole('accent', accParsed, true)
-    const secondary = emitRole('secondary', { L: dark ? 0.70 : 0.54, C: clamp(accParsed.C * (harmony === 'mono' ? 0.52 : 0.82), 0.04, 0.19), H: secH }, false)
-    const tertiary = emitRole('tertiary', { L: dark ? 0.72 : 0.56, C: clamp(accParsed.C * (harmony === 'mono' ? 0.34 : 0.72), 0.035, 0.17), H: terH }, false)
-    emitRole('good', goodParsed, true)
-    emitRole('warn', { L: dark ? 0.76 : 0.64, C: clamp(0.155 * vivid, 0.09, 0.19), H: 76 }, true)
-    emitRole('bad', badParsed, true)
-
-    const inkDim = bestOn(s1, 72, neutralH)
-    const shCol = (l, c, a) => `oklch(${l}% ${c} ${nh} / ${a})`
+    const font = FONT_PAIRS[v.fontPair] || FONT_PAIRS.studio, vars = { ...colorVars }
     for (let i = 1; i <= 6; i++) vars[`--sp-${i}`] = (v[`space${i}`] != null ? v[`space${i}`] : defs[i - 1].val) + 'rem'
-    ;[90, 210, 295].forEach((off, idx) => {
-      vars[`--chart-${idx + 4}`] = formatOklch(dark ? 0.72 : 0.56, clamp(0.135 * vivid, 0.08, 0.17), wrapHue(h + off))
-    })
-
     return Object.assign(vars, {
-      '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
-      '--ink': formatOklch(inkParsed.L, inkParsed.C, inkParsed.H),
-      '--ink-dim': inkDim, '--ink-muted': bestOn(s1, 58, neutralH), '--muted': inkDim,
-      '--line': dark ? vars['--neutral-4'] : vars['--neutral-5'],
-      '--line-strong': dark ? vars['--neutral-5'] : vars['--neutral-6'],
-      '--accent-hover': formatOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
-      '--accent-line': formatOklch(dark ? 0.36 : 0.83, clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h),
-      '--chart-1': accent, '--chart-2': secondary, '--chart-3': tertiary,
       '--r': (v.radius2 != null ? v.radius2 : 0.875) + 'rem',
-      '--shadow-in': dark
-        ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / 0.04)`
-        : `inset 0 1px 2px ${shCol(20, 0.02, 0.10)}, inset 0 0 0 1px ${shCol(20, 0.02, 0.05)}`,
-      '--shadow-1': dark
-        ? `0 1px 2px ${shCol(4, 0.01, 0.50)}, inset 0 1px 0 oklch(100% 0 0 / 0.05)`
-        : `0 1px 2px ${shCol(20, 0.02, 0.06)}, 0 1px 1px ${shCol(20, 0.02, 0.04)}`,
-      '--shadow-2': dark
-        ? `0 8px 24px -4px ${shCol(3, 0.01, 0.62)}, 0 2px 6px ${shCol(3, 0.01, 0.4)}, inset 0 1px 0 oklch(100% 0 0 / 0.06)`
-        : `0 8px 24px -6px ${shCol(20, 0.02, 0.11)}, 0 2px 6px -2px ${shCol(20, 0.02, 0.06)}`,
-      '--shadow-3': dark
-        ? `0 20px 48px -10px ${shCol(2, 0.01, 0.75)}, 0 4px 12px ${shCol(2, 0.01, 0.5)}, inset 0 1px 0 oklch(100% 0 0 / 0.07)`
-        : `0 20px 48px -12px ${shCol(20, 0.02, 0.16)}, 0 4px 12px -4px ${shCol(20, 0.02, 0.08)}`,
       '--font-display': font.display, '--font-sans': font.sans, '--font-serif': font.serif, '--font-mono': font.mono,
       '--tracking-display': font.track,
       '--text-xs': '0.75rem', '--text-sm': '0.875rem', '--text-base': '0.96875rem', '--text-lg': '1.125rem',
@@ -471,16 +462,12 @@
     return out
   }
 
-  const applyVars = (root, vars, vals, bindEl) => {
+  const applyVars = (root, vars) => {
     const s = root && root.style
     if (!s || !vars) return vars
     const prev = root._dmStyleApplied || (root._dmStyleApplied = {})
     for (const k in vars) if (prev[k] !== vars[k]) s.setProperty(k, prev[k] = vars[k])
     for (const k in prev) if (!(k in vars)) { s.removeProperty(k); delete prev[k] }
-    if (bindEl && !bindEl._dmStyleHydrating && vals && typeof vals === 'object') {
-      if (bindEl._dmStylePersist) try { globalThis.localStorage && localStorage.setItem(bindEl._dmStylePersist, JSON.stringify(vals)) } catch (_) {}
-      if (typeof bindEl._dmStyleOnChange === 'function') bindEl._dmStyleOnChange(vals, vars)
-    }
     return vars
   }
 
@@ -628,6 +615,7 @@
     target: opts.target || null,
     persist: opts.persist ? String(opts.persist) : '',
     onChange: typeof opts.onChange === 'function' ? opts.onChange : null,
+    samples: Array.isArray(opts.samples) ? opts.samples : null,
     title: opts.title,
     note: opts.note
   })
@@ -715,6 +703,7 @@
     const signal = opts.signal || defaults.signal, open = opts.open || defaults.open, help = opts.help || defaults.help
     const appDefs = Array.isArray(opts.appDefs) ? opts.appDefs.map(normDef) : [], baseList = list || dmStyle.defs
     const appPresets = Array.isArray(opts.appPresets) ? opts.appPresets : [], promote = Array.isArray(opts.promote) ? opts.promote : []
+    const samples = Array.isArray(opts.samples) ? opts.samples : dmStyle.sampleImages
     const allDefs = appDefs.length ? [...appDefs, ...baseList] : baseList
     const isStandard = hasStd(baseList), hasAppDefs = appDefs.length > 0 || appPresets.length > 0 || promote.length > 0, isInline = opts.anchor === 'inline'
     const sigJs = pathJs(signal), helpAttr = help ? ` data-m-ex:.title@${help}` : '', parts = partitionDefs(baseList)
@@ -722,27 +711,27 @@
     dmStyle.panels[name] = allDefs
 
     const renderDef = (d, isApp) => {
-      const k = defKind(d), path = signal + '.' + kebab(d.key), unit = d.unit || ''
-      const term = isApp ? `<span class="app-lbl" title="${d.css}">${d.label}</span>` : `<code title="${d.label}">${d.css}</code>`
+      const k = defKind(d), path = signal + '.' + kebab(d.key), unit = d.unit || '', lbl = esc(d.label), css = esc(d.css)
+      const term = isApp ? `<span class="app-lbl" title="${css}">${lbl}</span>` : `<code title="${lbl}">${css}</code>`
       if (k === 'select') {
         const isNum = typeof defVal(d) === 'number'
         const optsHtml = (Array.isArray(d.options) ? d.options : []).map((o) => {
           const v = (o && typeof o === 'object') ? o.value : o
           const t = (o && typeof o === 'object') ? (o.label != null ? o.label : o.value) : (String(o) + unit)
-          return `<option value="${v}">${t}</option>`
+          return `<option value="${esc(v)}">${esc(t)}</option>`
         }).join('')
-        return `<div class="r"><dt>${term}</dt><dd><select class="app-sel" aria-label="${d.label}" data-m-ex:.value@${path}="String(val)" data-m-ex:${path}@.change="${isNum ? 'Number(val)' : 'val'}">${optsHtml}</select></dd></div>`
+        return `<div class="r"><dt>${term}</dt><dd><select class="app-sel" aria-label="${lbl}" data-m-ex:.value@${path}="String(val)" data-m-ex:${path}@.change="${isNum ? 'Number(val)' : 'val'}">${optsHtml}</select></dd></div>`
       }
       if (k === 'range') {
-        const inp = `<input type="range" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input^num data-m-ex:.title@${path}="'${d.label}: ' + val + '${unit}'">`
-        return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + '${unit}'"></code></div>` : inp}</dd></div>`
+        const inp = `<input type="range" min="${esc(d.min)}" max="${esc(d.max)}" step="${esc(d.step)}" aria-label="${lbl}" data-m-ex:.value@${path} data-m-ex:${path}@.input^raf^num data-m-ex:.title@${path}="${esc(JSON.stringify(d.label + ': '))} + val + ${esc(JSON.stringify(unit))}">`
+        return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + ${esc(JSON.stringify(unit))}"></code></div>` : inp}</dd></div>`
       }
       const isOklch = k === 'tone' || d.format === 'oklch', tip = isOklch ? helpAttr : ''
-      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background-color@${path}="${hexExpr}"${tip}><input type="color" aria-label="${d.label} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:.style.background-color@${path}="${hexExpr}" data-m-ex:${path}@.input="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"${tip}></label><input type="text" aria-label="${d.label}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></dd></div>`
+      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background-color@${path}="${hexExpr}"${tip}><input type="color" aria-label="${lbl} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:.style.background-color@${path}="${hexExpr}" data-m-ex:${path}@.input^raf="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"${tip}></label><input type="text" aria-label="${lbl}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></dd></div>`
     }
 
     const selHtml = (label, aria, key, fallback, options) =>
-      `<label class="ctl">${label}<select aria-label="${aria}" data-m-ex:.value@${signal}="(val && val.${key}) || '${fallback}'" data-m-ex:${signal}@.change="dmStyle.patchMeta(${sigJs}, { ${key}: val })">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`
+      `<label class="ctl">${esc(label)}<select aria-label="${esc(aria)}" data-m-ex:.value@${signal}="(val && val.${key}) || '${fallback}'" data-m-ex:${signal}@.change="dmStyle.patchMeta(${sigJs}, { ${key}: val })">${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`
 
     const stdControls = {
       harmony: () => selHtml('Harmony', 'Color harmony', 'harmony', 'auto', HARMONIES.map((h) => [h, h[0].toUpperCase() + h.slice(1)])),
@@ -754,19 +743,20 @@
     const tier2Keys = Object.keys(stdControls).filter((k) => !promotedKeys.includes(k))
     const promoHtml = promotedKeys.length ? `<div class="${promotedKeys.length > 1 ? 'grid-2 ' : ''}promo">${promotedKeys.map((k) => stdControls[k]()).join('')}</div>` : ''
     const presetsHtml = appPresets.length ? `<div class="presets" data-app-presets></div>` : ''
-    const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${opts.appTitle || 'App'}</h3>${presetsHtml}${promoHtml}<div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
-    const tier2 = isStandard ? `<details class="sec" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label><div class="sample-chips">${sampleImages.map((s) => `<button type="button" class="chip-btn" data-sample="${s.id}" title="Derive theme from ${s.name}">${s.name.split(' ')[0]}</button>`).join('')}</div></div><div class="swatches" data-swatches></div></details>` : ''
+    const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${esc(opts.appTitle || 'App')}</h3>${presetsHtml}${promoHtml}<div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
+    const chipsHtml = samples.length ? `<div class="sample-chips">${samples.map((s) => `<button type="button" class="chip-btn" data-sample="${esc(s.id)}" title="Derive theme from ${esc(s.name)}">${esc(s.name.split(' ')[0])}</button>`).join('')}</div>` : ''
+    const tier2 = isStandard ? `<details class="sec" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
     const toolsBar = `<div class="tools"><button type="button" data-m-ex:${signal}@.click="(dmStyle.copy(${sigJs}, dmStyle.panels['${name}']), ${sigJs})">copy styles</button><button type="button" data-m-ex:${signal}@.click="dmStyle.promptImport(${sigJs}, dmStyle.panels['${name}'])">import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
     const fineGrained = `${toolsBar}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
     const tier3 = isStandard ? `<details class="sec" data-tier="3"><summary>Fine-Grain Tokens &amp; Export</summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
-    const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Toggle light or dark mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'light' : 'dark' })"></button>` : ''
+    const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Toggle light or dark mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (dmStyle.valsToVars(${sigJs})['color-scheme'] === 'dark') ? 'light' : 'dark' })"></button>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
     const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.title@${signal}="dmStyle.contrastHelp(val)"><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'text')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'text')"></span><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'accent')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'accent')"></span></div>` : ''
-    const headHtml = titleTxt ? `<div class="head"><h2>${titleTxt}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${noteTxt}</p>` : ''}`
-    const icon = opts.icon != null ? String(opts.icon) : '◐', trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${opts.triggerLabel}</span>` : ''
+    const headHtml = titleTxt ? `<div class="head"><h2>${esc(titleTxt)}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}`
+    const icon = esc(opts.icon != null ? String(opts.icon) : '◐'), trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${esc(opts.triggerLabel)}</span>` : ''
 
-    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${name}-panel" title="${titleTxt || opts.triggerLabel || 'Style'}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${name}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
+    return dmWc(name, `<style>${panelShadowCss()}</style><details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
@@ -854,7 +844,7 @@
           const onFile = () => fileInp && fileInp.files && fileInp.files[0] && loadImageFile(fileInp.files[0], (_, pal) => pal && applyPalette(pal))
           const onClick = (e) => {
             const btn = e.target && e.target.closest && e.target.closest('[data-sample]')
-            const item = btn && sampleImages.find((s) => s.id === btn.getAttribute('data-sample'))
+            const item = btn && samples.find((s) => s.id === btn.getAttribute('data-sample'))
             if (item) loadImageSrc(item.src, (_, pal) => pal && applyPalette(pal))
           }
           if (fileInp) fileInp.addEventListener('change', onFile)
@@ -864,25 +854,6 @@
         return () => cleanups.forEach((fn) => fn())
       }
     })
-  }
-
-  const pinExpr = (panelName) => `dmStyle.applyVars(el._dmStyleRoot,dmStyle.reconcileVars(el._dmStyleRoot,val,dmStyle.panels['${panelName}']),val,el)`
-
-  const ensurePinBinding = (root, signal, panelName, target) => {
-    const varRoot = target || root
-    let bindEl = root.querySelector('[data-dm-style-bind]')
-    if (bindEl && bindEl._dmStyleSignal === signal && bindEl._dmStylePanelName === panelName) {
-      bindEl._dmStyleRoot = varRoot
-      return { bindEl, changed: false }
-    }
-    if (bindEl) bindEl.remove()
-    const box = document.createElement('div')
-    box.innerHTML = `<i hidden data-dm-style-bind="1" data-m-ex:.text-content@${signal}="${pinExpr(panelName)}"></i>`
-    bindEl = box.firstElementChild
-    if (!bindEl) return { bindEl: null, changed: false }
-    Object.assign(bindEl, { _dmStyleRoot: varRoot, _dmStyleSignal: signal, _dmStylePanelName: panelName })
-    root.appendChild(bindEl)
-    return { bindEl, changed: true }
   }
 
   const pin = (root, opts = {}) => {
@@ -899,33 +870,50 @@
 
     let stored = null
     if (persist) try { const raw = globalThis.localStorage && localStorage.getItem(persist); if (raw) stored = importVals({}, raw, activeDefs) } catch (_) {}
+    let hydrating = !!(stored && Object.keys(stored).length)
 
-    const { bindEl, changed: bindingChanged } = ensurePinBinding(root, signal, panelName, varRoot)
-    if (bindEl) Object.assign(bindEl, { _dmStylePersist: persist, _dmStyleOnChange: onChange, _dmStyleHydrating: !!(stored && Object.keys(stored).length) })
+    if (root._dmStyleOff) { root._dmStyleOff(); root._dmStyleOff = null }
+    if (typeof globalThis.dmScan === 'function') {
+      if (!root._dmScanned && created && (hostContainer === root || root.contains(hostContainer))) globalThis.dmScan(root)
+      else if (created || !panelEl._dmScanned) globalThis.dmScan(panelEl)
+    }
+
+    let fired = false
+    const onVal = (val) => {
+      if (!val || typeof val !== 'object') return
+      const vars = applyVars(varRoot, reconcileVars(varRoot, val, activeDefs))
+      if (!hydrating) {
+        fired = true
+        if (persist) try { globalThis.localStorage && localStorage.setItem(persist, JSON.stringify(val)) } catch (_) {}
+        if (onChange) onChange(val, vars)
+      }
+    }
+    const offSub = typeof globalThis.dmSub === 'function' ? globalThis.dmSub(root, signal, onVal) : null
+    let offMq = null
+    if (hasStd(activeDefs) && globalThis.matchMedia) {
+      const mql = matchMedia('(prefers-color-scheme: dark)')
+      const onMq = () => { const cur = readSig(signal); if (cur && cur.mode === 'auto' && typeof globalThis.dmSet === 'function') globalThis.dmSet(pathCamel(signal), patchMeta(cur, { mode: 'auto' })) }
+      mql.addEventListener?.('change', onMq)
+      offMq = () => mql.removeEventListener?.('change', onMq)
+    }
+    root._dmStyleOff = () => { offSub?.(); offMq?.() }
+    root._dmStyleSig = signal
 
     const hydrate = () => {
       const cur = readSig(signal), hasStored = !!(stored && Object.keys(stored).length)
       const needsDefaults = !cur || typeof cur !== 'object' || conf.appDefs.some((d) => cur[d.key] === undefined)
-      if (bindEl) bindEl._dmStyleHydrating = false
+      hydrating = false
       if ((hasStored || needsDefaults) && typeof globalThis.dmSet === 'function') {
         let merged = { ...initVals(activeDefs), ...(cur && typeof cur === 'object' ? cur : {}), ...(stored || {}) }
         if (hasStored && stored.mode && !stored.toneBg && hasStd(activeDefs)) merged = patchMeta(merged, { mode: stored.mode })
         globalThis.dmSet(pathCamel(signal), merged)
-      }
-    }
-
-    if (typeof globalThis.dmScan === 'function') {
-      if (!root._dmScanned && created && (hostContainer === root || root.contains(hostContainer))) globalThis.dmScan(root)
-      else {
-        if (created || !panelEl._dmScanned) globalThis.dmScan(panelEl)
-        if (bindingChanged && bindEl && !bindEl._dmScanned) globalThis.dmScan(bindEl)
-      }
+      } else if (!fired && cur && typeof cur === 'object') onVal(cur)
     }
 
     if (root._dmScanned || !root.hasAttribute('data-m-si') || (typeof document !== 'undefined' && document.readyState !== 'loading')) hydrate()
     else if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded', hydrate, { once: true })
 
-    return { root, panel: panelEl, signal, open, help, panelName, defs: activeDefs, anchor }
+    return { root, panel: panelEl, signal, open, help, panelName, defs: activeDefs, anchor, off: root._dmStyleOff }
   }
 
   const dmStyle = globalThis.dmStyle = {

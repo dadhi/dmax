@@ -143,3 +143,12 @@ test('replacing a #target element does not leave a stale cached target in dmEx',
   window.dmSet('v', 'b')
   assert.strictEqual(document.getElementById('out').textContent, 'b')
 })
+
+test('morphing a tree containing an open dialog preserves its open state', async () => {
+  const { window, document } = await page('<div id="wrap"><dialog id="dlg"><p>old</p></dialog></div>')
+  const dlg = document.getElementById('dlg')
+  dlg.setAttribute('open', '')
+  patch(window, '<div id="wrap"><dialog id="dlg"><p>new</p></dialog></div>')
+  assert.strictEqual(dlg.open, true)
+  assert.strictEqual(dlg.querySelector('p').textContent, 'new')
+})

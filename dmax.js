@@ -38,30 +38,17 @@
     const M_SSE_OPEN = 'open', M_SSE_CLOSE = 'close', M_RETRY = 'retry', M_ABORT = 'abort', M_OPEN_HIDDEN = 'openHidden', M_VT = 'vt', M_PERSIST = 'persist', M_SESSION = 'session', M_QUERY = 'query'
     const M_URL = 'url', M_BODY = 'body', M_HDR = 'h'
     const M_SPREAD = 'spread', M_SEND_ALL = 'sendAll', M_PATCH_ALL = 'patchAll', M_SYNC_ALL = 'syncAll'
-    const M_DEBOUNCE_MS = 500, M_THROTTLE_MS = 500, M_RETRY_MS = 1000
-    const H_ACCEPT = 'accept', H_AUTHORIZATION = 'authorization', H_DM_REQUEST = 'dm-request'
-    const H_CACHE_CONTROL = 'cache-control', H_CONTENT_TYPE = 'content-type', H_PRAGMA = 'pragma'
-    const noProto = () => Object.create(null)
-    const ACT_HS_EMPTY = noProto()
-    const ACT_HS_JSON = { [H_CONTENT_TYPE]: 'application/json', [H_ACCEPT]: 'application/json' }
-    const ACT_HS_HTML = { [H_ACCEPT]: 'text/html' }
-    const ACT_HS_FORM = { [H_CONTENT_TYPE]: 'application/x-www-form-urlencoded' }
-    const ACT_HS_TEXT = { [H_CONTENT_TYPE]: 'text/plain;charset=UTF-8' }
-    const ACT_HS_NO_CACHE = { [H_CACHE_CONTROL]: 'no-cache', [H_PRAGMA]: 'no-cache' }
-    const ACT_HS_SSE = { [H_ACCEPT]: 'text/event-stream', [H_CACHE_CONTROL]: 'no-cache', [H_PRAGMA]: 'no-cache' }
-    const SP_WIN = 'window', SP_DOC = 'document', SP_HISTORY = 'history', SP_FORM = 'form', SP_INTERVAL = 'interval', SP_TIMEOUT = 'timeout', SP_VIEWED = 'viewed', SP_INIT = 'init', SP_MEDIA = 'media'
-    const SP_WIN_EV = 'resize', SP_DOC_EV = 'visibilitychange', SP_INTERVAL_MS = 500, SP_TIMEOUT_MS = 500
+    const H_ACCEPT = 'accept', H_AUTHORIZATION = 'authorization', H_DM_REQUEST = 'dm-request', H_CONTENT_TYPE = 'content-type'
+    const noProto = () => Object.create(null), ACT_HS_EMPTY = noProto()
+    const ACT_HS_JSON = { [H_CONTENT_TYPE]: 'application/json', [H_ACCEPT]: 'application/json' }, ACT_HS_HTML = { [H_ACCEPT]: 'text/html' }
+    const ACT_HS_FORM = { [H_CONTENT_TYPE]: 'application/x-www-form-urlencoded' }, ACT_HS_TEXT = { [H_CONTENT_TYPE]: 'text/plain;charset=UTF-8' }
+    const ACT_HS_NO_CACHE = { 'cache-control': 'no-cache', pragma: 'no-cache' }, ACT_HS_SSE = { [H_ACCEPT]: 'text/event-stream', ...ACT_HS_NO_CACHE }
+    const SP_WIN = 'window', SP_DOC = 'document', SP_HISTORY = 'history', SP_FORM = 'form', SP_VIEWED = 'viewed', SP_INIT = 'init', SP_MEDIA = 'media'
     const SP_TA_WIN = 1, SP_TA_DOC = 2, SP_TA_FORM = 3
     const SP_DEFS = assign(noProto(), {
-      [SP_WIN]: { ta: SP_TA_WIN, ev: SP_WIN_EV },
-      [SP_DOC]: { ta: SP_TA_DOC, ev: SP_DOC_EV },
-      [SP_HISTORY]: { ta: 'history' },
-      [SP_FORM]: { ta: SP_TA_FORM, ev: 'submit', immediate: 1 },
-      [SP_INTERVAL]: { ms: SP_INTERVAL_MS, repeat: 1 },
-      [SP_TIMEOUT]: { ms: SP_TIMEOUT_MS },
-      [SP_VIEWED]: { io: 1 },
-      [SP_INIT]: { init: 1 },
-      [SP_MEDIA]: { mq: 1 }
+      [SP_WIN]: { ta: SP_TA_WIN, ev: 'resize' }, [SP_DOC]: { ta: SP_TA_DOC, ev: 'visibilitychange' },
+      [SP_HISTORY]: { ta: 'history' }, [SP_FORM]: { ta: SP_TA_FORM, ev: 'submit', immediate: 1 },
+      interval: { ms: 500, repeat: 1 }, timeout: { ms: 500 }, [SP_VIEWED]: { io: 1 }, [SP_INIT]: { init: 1 }, [SP_MEDIA]: { mq: 1 }
     })
     const ACT_METHODS = { get: 'GET', post: 'POST', put: 'PUT', patch: 'PATCH', delete: 'DELETE' }, DM_KEY = 'data-m-'
     const DM_NO = DM_KEY + 'no', DM_NO_SCAN = DM_NO + '^scan', DM_NO_MORPH = DM_NO + '^morph', DM_NO_CHILDREN = DM_NO + '^children', NO_SCAN_SEL = '[data-m-no],[data-m-no\\^scan]'
@@ -485,8 +472,8 @@
         else if (r === M_SI || r === M_EV || r === M_UNIV) rm.push({ s: r === M_SI ? MV_SI : r === M_EV ? MV_EV : MV_UNIV, v: modPath(m.path) })
         else if (r === M_CONST) { const raw = m.path == null ? '' : '' + m.path; rm.push({ s: MV_CONST, v: raw in M_CONSTS ? M_CONSTS[raw] : /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(raw) ? +raw : raw }) }
         else if (r === M_JSOS) j = m.path ?? 2
-        else if (!isTimer && r === M_DEBOUNCE) d = +(resolveMPathVal(m.path) ?? M_DEBOUNCE_MS) || M_DEBOUNCE_MS
-        else if (!isTimer && r === M_THROTTLE) t = +(resolveMPathVal(m.path) ?? M_THROTTLE_MS) || M_THROTTLE_MS
+        else if (!isTimer && r === M_DEBOUNCE) d = +(resolveMPathVal(m.path) ?? 500) || 500
+        else if (!isTimer && r === M_THROTTLE) t = +(resolveMPathVal(m.path) ?? 500) || 500
         else if (r in PERMIT_MODS) p = p ? p.push ? (p.push(m), p) : [p, m] : m
       }
       return { f, d, t, p, rm, c, j }
@@ -1227,7 +1214,7 @@
       // one request plan per element: retry (also a server `retry:`) carries over to the next trigger
       const o = {
         method, dKey, host: el, stat: mkActStats(f[M_STAT], el), sse: isSse, openHidden: !!f[M_OPEN_HIDDEN], vt: !!f[M_VT], mode, html: isHtml || (isSse && !resultTa),
-        retry: retryMod ? (+(resolveMPathVal(retryMod.path) ?? M_RETRY_MS) || M_RETRY_MS) : 0,
+        retry: retryMod ? (+(resolveMPathVal(retryMod.path) ?? 1000) || 1000) : 0,
         onData: (p) => { applyActPayload(dKey, resultTa, p, resultMode, el); if (patchAll) patchMatchingSis(dKey, p, resultMode) },
         onErr: (e) => logErr('dmAct fail:', e)
       }
@@ -1261,13 +1248,17 @@
           } else body = isJson || isPlainObj(raw) || isArr(raw) ? JSON.stringify(raw) : '' + raw
         } else if (isForm && !isGetOrDelete) {
           const form = el.tagName === 'FORM' ? el : el.closest?.('form')
-          if (form) { const p = new URLSearchParams(); for (const [k, v] of new FormData(form)) if (typeof v === 'string') p.append(k, v); body = p.toString() }
+          if (form) {
+            const sub = evDetail?.submitter, fd = sub?.form === form ? new FormData(form, sub) : new FormData(form)
+            if ((form.enctype || '').includes('multipart')) delete hs[H_CONTENT_TYPE], body = fd
+            else { const p = new URLSearchParams(); for (const [k, v] of fd) if (typeof v === 'string') p.append(k, v); body = p.toString() }
+          }
         }
         const selector = hp ? resolveHtmlSelector(hp) : (mode === M_BEFORE || mode === M_AFTER) ? (el.id ? '#' + el.id : '') : (mode === M_APPEND || mode === M_PREPEND) ? (elTaRoot ? '#' + elTaRoot : '') : ''
         return [appendQuery(url, queryParams), hs, body, selector]
       }
-      let cur = null // latest trigger wins
-      const doRequest = () => { if (o.dead) return; cur?.abort(); (cur = runReq(o, build)).catch(o.onErr) }
+      let cur = null, evDetail = null // latest trigger wins
+      const doRequest = (_dm, _el, _tr, _v, detail) => { if (o.dead) return; evDetail = detail; cur?.abort(); (cur = runReq(o, build)).catch(o.onErr) }
       // a removed element stops retries and its ^sse stream; a one-shot command in flight still lands
       upsert(_cleanupBoundSubs, el).push({ off: () => { o.dead = 1; if (isSse) cur?.abort() } })
       if (!trigs.length) return doRequest()
@@ -1430,7 +1421,7 @@
       if (subs) for (let i = 0; i < fl; i++) { const n = fromAttrs[i].name; if (isDmAttr(n) && !to.hasAttribute(n)) { subs = null; break } }
       for (let i = fl - 1; i >= 0; i--) {
         const n = fromAttrs[i].name
-        if (to.hasAttribute(n) || subs && subs.some((s) => s.own === n)) continue
+        if (to.hasAttribute(n) || (n === 'open' && from.tagName === 'DIALOG' && from.open) || subs && subs.some((s) => s.own === n)) continue
         from.removeAttribute(n), ch |= isDmAttr(n) ? 3 : 1
       }
       return ch

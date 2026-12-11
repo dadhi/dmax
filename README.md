@@ -7,7 +7,8 @@ A tiny declarative frontend runtime driven by `data-*` attributes.
 - no build step, no required backend SDK, runs in any modern browser
 
 Links:
-- Notebook: <https://dadhi.github.io/dmax/>
+- Examples gallery (grouped with navigation): <https://dadhi.github.io/dmax/examples/>
+- Notebook & live asserts: <https://dadhi.github.io/dmax/>
 - `m-ex-cel` example: <https://dadhi.github.io/dmax/examples/m-ex-cel.html>
 - `style-starter` example: <https://dadhi.github.io/dmax/examples/style-starter.html>
 - `wc-standalone` example: <https://dadhi.github.io/dmax/examples/wc-standalone.html>
@@ -60,7 +61,7 @@ Links:
 | `data-m-ex` | read/write signals and DOM props through expressions |
 | `data-m-cl` | toggle classes from signals |
 | `data-m-sh` | show/hide elements (`^hidden` toggles the native `hidden` attribute with zero inline style writes; `^until-found` sets `hidden="until-found"`) |
-| `data-m-it` | render array items from templates |
+| `data-m-it` | render client-local array items from templates (for server-backed lists, prefer server-rendered `dm-element` + `data-m-v`) |
 | `data-m-wc` | declare web components from templates |
 | `data-m-no` | skip scanning and/or morphing |
 | `data-m-get` / `data-m-post` / `data-m-put` / `data-m-patch` / `data-m-delete` | declarative actions |
@@ -266,7 +267,7 @@ Request body / content-type:
 - `^json` -- `Content-Type: application/json`
 - `^text` -- `Content-Type: text/plain`
 - `^html` -- `Accept: text/html` (patches DOM by root `id` or mode modifier; add `^vt` to wrap in `document.startViewTransition`)
-- `^form` -- `Content-Type: application/x-www-form-urlencoded` (serializes the enclosing `<form>` via `FormData` when no explicit `+fields` are given)
+- `^form` -- `Content-Type: application/x-www-form-urlencoded` (serializes the enclosing `<form>` via `FormData(form, submitter)` when no explicit `+fields` are given; sends raw `FormData` without manual `Content-Type` when `enctype="multipart/form-data"` for file uploads)
 - default -- body-less GET/DELETE, or raw body for POST/PUT/PATCH
 
 Response handling:

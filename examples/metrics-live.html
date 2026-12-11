@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
-    body { margin: 0 auto; max-width: 46rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 46rem; padding: 1.25rem }
     h1 { font-size: 1.4rem; margin: .25rem 0 }
     p { margin: .4rem 0 }
     code { font: 13px ui-monospace, Consolas, monospace }
@@ -33,7 +34,6 @@
   </template>
 
   <main data-m-get^sse^retry.2000^stat._live@_init="/api/metrics/stream">
-    <p><a href="../index.html">← back to index.html</a></p>
     <h1>Live metrics with a template chart</h1>
     <p>A dashboard like the <a href="https://github.com/zweiundeins/starbase">starbase</a> sparkline and the <a href="https://data-star.dev/examples/rocket_echarts">Rocket chart</a> examples. The chart is one <code>&lt;template&gt;</code> and no JavaScript, against the 8.3 KB Rocket sparkline module of starbase (which also draws a pixel bitmap and formats by locale), and a tick of all three metrics costs 63 bytes on the wire. The stream, the table refresh and the polled Health tile all use the same attribute grammar. 28 lines of markup including the chart, 0 lines of component script.</p>
     <p>Read <code>data-m-get^json:health@_init@_interval.5000="/api/health"</code> as: at load and then every 5000 ms, GET <code>/api/health</code> as JSON into the signal <code>health</code>.</p>
@@ -57,6 +57,7 @@
     <p>Health: <output data-m-get^json:health@_init@_interval.5000="/api/health" data-m-ex:.="dm.health?.status ?? '…'"></output></p>
   </main>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script>
     // ---- fake server: exactly what a real backend would send ----

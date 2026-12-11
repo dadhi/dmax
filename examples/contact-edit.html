@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257); --bad: oklch(55% .2 25) }
-    body { margin: 0 auto; max-width: 46rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 46rem; padding: 1.25rem }
     h1 { font-size: 1.4rem; margin: .25rem 0 }
     h2 { font-size: 1.1rem; margin: 0 0 .5rem }
     p { margin: .4rem 0 }
@@ -28,7 +29,6 @@
 </head>
 <body>
   <main data-m-si='{"err":{}}' data-m-get@_init="/api/contacts">
-    <p><a href="../index.html">← back to index.html</a></p>
     <h1>Contacts: edit in a dialog</h1>
     <p>Edit and validation in one dialog, as in Datastar's <a href="https://data-star.dev/examples/click_to_edit">click to edit</a> and <a href="https://data-star.dev/examples/inline_validation">inline validation</a>. Opening, closing, focus and Esc belong to the platform (<code>&lt;dialog&gt;</code> with <code>commandfor</code>, available in all engines since Dec 2025), so dmax only fills the form and saves it. <code>required</code>, <code>type=email</code> and <code>minlength</code> are client rules with no request: the one rule only the server knows (a taken email) costs one request per pause, not one per keystroke. 14 lines of page markup plus a 7-line form fragment from the server, and none for the dialog logic.</p>
     <p>Read <code>data-m-ex:.set-custom-validity@err.email="val || ''"</code> as: whenever signal <code>err.email</code> changes, call <code>setCustomValidity</code> on this input with its message, so the browser blocks Save and styles the field.</p>
@@ -47,6 +47,7 @@
     </dialog>
   </main>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script>
     // ---- fake server: exactly what a real backend would send ----

@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257); --bad: oklch(55% .2 25) }
-    body { margin: 0 auto; max-width: 36rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 36rem; padding: 1.25rem }
     h1 { font-size: 1.4rem; margin: .25rem 0 }
     p { margin: .4rem 0 }
     code { font: 13px ui-monospace, Consolas, monospace }
@@ -22,7 +23,6 @@
 </head>
 <body>
   <main data-m-si='{"job":{"pct":0,"stage":"Idle"}}'>
-    <p><a href="../index.html">← back to index.html</a></p>
     <h1>One POST, a stream of progress</h1>
     <p>A long job that reports as it goes, like Datastar's <a href="https://data-star.dev/examples/progress_bar">progress bar</a>, where the server re-sends a whole SVG on every tick. Here a tick is one number (about 60 bytes with its framing) written into a native <code>&lt;progress&gt;</code>, and the log grows by <code>append</code>. A row can be rejected and the job still finishes. The Import button is busy exactly while the answer streams, and Cancel is <code>abort</code> on the same status: no indicator signal to declare. 12 lines of markup.</p>
     <p>Read <code>data-m-post^form^stat._job@.submit^prevent="/api/import"</code> as: on submit, POST the form to <code>/api/import</code>, stop the page's own submit, and keep the request status (<code>busy</code>, <code>abort</code>, <code>open</code>) in <code>_job</code>.</p>
@@ -38,6 +38,7 @@
     <ol id="log" aria-live="polite"></ol>
   </main>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script>
     // ---- fake server: exactly what a real backend would send ----

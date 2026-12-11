@@ -23,10 +23,10 @@ It follows the core dmax rule:
 
 Real applications need domain controls (for example, heatmap color endpoints or treemap label sizes) without burying them under 16 raw token sliders. The Shadow DOM drawer organizes controls into three tiers:
 
-- **Header (always visible)**: title, 1-click `Light / Dark` polarity toggle, and live APCA contrast badge.
-- **Tier 1 (`appDefs`, open at top when provided)**: high-frequency app controls (`kind: 'color' | 'tone' | 'range'`). Their values are preserved intact whenever `patchMeta()`, `themeFromPalette()`, or palette swatch clicks update theme tokens.
+- **Header (always visible)**: title, 1-click `Light / Dark` polarity toggle (plus `mode: 'auto'` following `prefers-color-scheme`), and live APCA contrast badge.
+- **Tier 1 (`appDefs`, open at top when provided)**: high-frequency app controls (`kind: 'color' | 'tone' | 'range' | 'select'`). Their values are preserved intact whenever `patchMeta()`, `themeFromPalette()`, or palette swatch clicks update theme tokens.
 - **Tier 2 (`Theme & Image Studio`)**: harmony, typography pairing, density, radius preset, and Image-to-Theme upload/sample chips/swatches. Open by default on standalone studio pages; collapsed by default when `appDefs` puts Tier 1 first.
-- **Tier 3 (`Fine-Grain Tokens & Export`)**: raw OKLCH `Tones`, numeric `Layout` ranges, and `copy styles` / `import` / `reset`. Collapsed by default to keep the drawer calm and uncluttered.
+- **Tier 3 (`Fine-Grain Tokens & Export`)**: raw OKLCH `Tones`, numeric `Layout` ranges (`^raf`-coalesced on drag), and `copy styles` / `import` / `reset`. Collapsed by default to keep the drawer calm and uncluttered.
 
 ---
 
@@ -97,8 +97,11 @@ dmStyle.pin(document.getElementById('b'), { signal: 'b.style', panelName: 'b-sty
 | `icon` | `'◐'` | Icon glyph inside the trigger button |
 | `persist` | `''` | `localStorage` key; hydrates merged defaults on `pin()` and saves on every change (`try/catch` guarded) |
 | `onChange` | `null` | `(vals, vars) => void` invoked whenever `applyVars` runs from `pin` |
+| `samples` | `dmStyle.sampleImages` (`[]`) | Optional array of `{ id, name, src, caption? }` image chips shown in Tier 2 (the 4 studio SVG scenes live in `examples/style-starter.html`) |
 | `title` | `''` (inline) / `'Style studio'` | Drawer heading (`''` omits the heading and puts contrast badge + mode toggle on one compact row) |
 | `note` | `''` | Optional subtitle line (`''` hides it) |
+
+`pin()` subscribes directly via `dmSub` (no hidden DOM element), tracks `prefers-color-scheme` changes when `mode: 'auto'`, and returns `{ root, panel, signal, open, help, panelName, defs, anchor, off }` (`off()` unsubscribes both the signal and media query listener). `deriveSemanticVars()` caches color/APCA derivations separately from spacing, radius, font, and `appDefs` updates so layout drags skip contrast binary searches.
 
 ---
 
