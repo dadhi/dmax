@@ -4,39 +4,16 @@
   <meta charset="utf-8">
   <title>dmax — Standalone Web Components (Tier 1 &amp; 2)</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
   <style>
-    :root {
-      --bg: oklch(98% .008 250);
-      --panel: oklch(100% 0 0);
-      --ink: oklch(25% .03 255);
-      --muted: oklch(48% .03 255);
-      --line: oklch(88% .015 255);
-      --accent: oklch(58% .19 257);
-      --good: oklch(55% .16 150);
-      --warn: oklch(60% .17 55);
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
-    main { max-width: 68rem; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1.25rem; }
-    h1, h2, h3 { margin: 0 0 .4rem; line-height: 1.25; }
-    p { margin: .25rem 0 .75rem; color: var(--muted); }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; padding: 1.15rem 1.25rem; }
+    :root { --ex-max: 68rem; }
+    main { display: grid; gap: 1.25rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .85rem; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-    button { font: inherit; padding: .35rem .75rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-    code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: oklch(95% .01 255); padding: .1rem .32rem; border-radius: .3rem; }
-    pre { margin: .5rem 0 0; padding: .75rem; border-radius: .55rem; background: oklch(96% .008 255); overflow: auto; font: 12.5px/1.45 ui-monospace, Menlo, monospace; }
-    .counter-box { display: grid; gap: .5rem; padding: .85rem; border: 1px solid var(--line); border-radius: .7rem; background: oklch(99% .004 250); }
+    .counter-box { display: grid; gap: .5rem; padding: .85rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); }
     .counter-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .pill { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: 12px; background: oklch(93% .04 257); color: oklch(38% .12 257); }
-    .pill[hidden] { display: none; }
     .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
     .good-note { border-left: 3px solid var(--good); padding-left: .85rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th, td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-weight: 600; color: var(--muted); }
+    table { font-size: var(--text-sm); }
   </style>
 </head>
 <body>
@@ -86,9 +63,9 @@
           font: 600 13.5px/1.2 system-ui, sans-serif;
           padding: .45rem .85rem;
           border-radius: .55rem;
-          border: 1px solid var(--btn-border, oklch(80% .03 255));
-          background: var(--btn-bg, oklch(97% .01 255));
-          color: var(--btn-fg, oklch(25% .03 255));
+          border: 1px solid var(--btn-border, var(--line-strong, oklch(80% .03 255)));
+          background: var(--btn-bg, var(--surface-2, oklch(97% .01 255)));
+          color: var(--btn-fg, var(--ink, oklch(25% .03 255)));
           cursor: pointer;
           transition: background .15s, color .15s;
         }
@@ -129,8 +106,8 @@
           <style>
             :host { display: block; }
             :host([hidden]) { display: none; }
-            .dsd { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: .7rem; border: 1px solid oklch(82% .06 150); background: oklch(97% .02 150); }
-            button { font: inherit; padding: .3rem .7rem; border-radius: .45rem; border: 1px solid oklch(70% .09 150); background: #fff; cursor: pointer; }
+            .dsd { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: .7rem; border: 1px solid var(--good, oklch(82% .06 150)); background: var(--good-soft, oklch(97% .02 150)); color: var(--good-soft-on, inherit); }
+            button { font: inherit; padding: .3rem .7rem; border-radius: .45rem; border: 1px solid var(--line-strong, oklch(70% .09 150)); background: var(--surface-1, #fff); color: var(--ink, inherit); cursor: pointer; }
           </style>
           <div class="dsd">
             <span>Server-rendered DSD shadow tree · votes: <strong data-m-ex:.="wc.votes">7</strong></span>
@@ -215,11 +192,11 @@
       <style>
         :host { display: inline-flex; }
         :host([hidden]) { display: none; }
-        .wrap { display: inline-flex; align-items: center; gap: .3rem; padding: .32rem .5rem; border: 1px solid oklch(80% .02 255); border-radius: .45rem; background: #fff; }
-        .wrap:focus-within { outline: 2px solid oklch(58% .19 257); outline-offset: 1px; }
-        .hash { color: oklch(65% .04 255); font-weight: 700; transition: color .15s; }
-        :host(:state(filled)) .hash { color: oklch(55% .16 150); }
-        input { border: 0; outline: 0; font: inherit; width: 9rem; background: transparent; }
+        .wrap { display: inline-flex; align-items: center; gap: .3rem; padding: .32rem .5rem; border: 1px solid var(--line-strong, oklch(80% .02 255)); border-radius: .45rem; background: var(--surface-1, #fff); color: var(--ink, inherit); }
+        .wrap:focus-within { outline: 2px solid var(--accent, oklch(58% .19 257)); outline-offset: 1px; }
+        .hash { color: var(--ink-dim, oklch(65% .04 255)); font-weight: 700; transition: color .15s; }
+        :host(:state(filled)) .hash { color: var(--good, oklch(55% .16 150)); }
+        input { border: 0; outline: 0; font: inherit; width: 9rem; background: transparent; color: inherit; }
       </style>
       <span class="wrap">
         <span class="hash">#</span>

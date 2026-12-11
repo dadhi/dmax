@@ -4,22 +4,13 @@
   <meta charset="utf-8">
   <title>dmax — live metrics with a template chart</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
   <style>
-    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
-    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
-    main { margin: 0 auto; max-width: 46rem; padding: 1.25rem }
-    h1 { font-size: 1.4rem; margin: .25rem 0 }
-    p { margin: .4rem 0 }
-    code { font: 13px ui-monospace, Consolas, monospace }
-    table { width: 100%; border-collapse: collapse }
-    th, td { padding: .3rem .5rem; border-bottom: 1px solid var(--line); text-align: left }
-    caption { text-align: left; color: var(--muted) }
-    select { font: inherit }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin: .75rem 0 }
-    dm-spark figure { margin: 0; padding: .5rem .75rem; background: white; border: 1px solid var(--line); border-radius: .5rem }
+    dm-spark figure { margin: 0; padding: .6rem .8rem; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-1); box-shadow: var(--shadow-1) }
     dm-spark figcaption { font-variant-numeric: tabular-nums; font-weight: 600 }
     dm-spark svg { display: block; width: 100%; height: 2.5rem; color: var(--accent) }
+    form { margin: .75rem 0 }
   </style>
 </head>
 <body>

@@ -295,7 +295,6 @@
             <input type="color" aria-label="Accent color" data-m-ex:.value@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:mx.style.tone-accent@.input="dmStyle.hexToOklch(val)" data-m-ex:.style.background-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:.style.border-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#94a3b8'">
             <input type="text" aria-label="Accent OKLCH" data-m-ex@.input^rw@mx.style.tone-accent>
           </div>
-          <small><code data-m-ex:.@mx.style.tone-accent></code></small>
         </label>
       </div>
       <dl class="stats">
@@ -381,7 +380,7 @@
   <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script src="../dm-style.js"></script>
-  <script>dmStyle.pin(document.getElementById('m-ex-cel'), { signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel' })</script>
+  <script>dmStyle.pin(document.getElementById('m-ex-cel'), { target: document.documentElement, signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel' })</script>
   <script>
     (() => {
       const EMPTY = []

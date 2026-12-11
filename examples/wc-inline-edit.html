@@ -4,21 +4,16 @@
   <meta charset="utf-8">
   <title>dmax — inline edit component</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
   <style>
-    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
-    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
-    main { margin: 0 auto; max-width: 36rem; padding: 1.25rem }
-    h1 { font-size: 1.4rem; margin: .25rem 0 }
-    p { margin: .4rem 0 }
-    code { font: 13px ui-monospace, Consolas, monospace }
+    :root { --ex-max: 36rem }
     ul { list-style: none; margin: 0; padding: 0 }
-    li { padding: .3rem 0; border-bottom: 1px solid var(--line) }
-    li form { display: flex; justify-content: space-between; gap: 1rem; transition: opacity .2s }
+    li { padding: .35rem 0; border-bottom: 1px solid var(--line) }
+    li form { display: flex; justify-content: space-between; align-items: center; gap: 1rem; transition: opacity var(--dur-base) }
     li form[aria-busy=true] { opacity: .5 }
     dm-inline-edit span { cursor: text }
-    dm-inline-edit input { font: inherit; field-sizing: content; min-width: 6rem }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-    #toast { min-height: 1.5em; color: var(--muted) }
+    dm-inline-edit input { field-sizing: content; min-width: 6rem; padding: .15rem .4rem }
+    #toast { min-height: 1.5em; color: var(--ink-dim) }
   </style>
 </head>
 <body>

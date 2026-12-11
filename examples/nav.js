@@ -58,7 +58,7 @@
       .dm-ex-sep,.dm-ex-grp{color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-cur{font-weight:600}
       .dm-ex-actions{display:flex;align-items:center;gap:.45rem;margin-inline-start:auto;flex-shrink:0}
-      .dm-ex-btn{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .55rem;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--surface-2,var(--panel,#fff));font-size:12.5px;white-space:nowrap}
+      .dm-ex-btn{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .55rem;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--surface-2,var(--panel,#fff));color:var(--ink,#1e293b);font-size:12.5px;white-space:nowrap;cursor:pointer}
       .dm-ex-btn:hover{border-color:var(--accent,#2563eb)}
       .dm-ex-btn[aria-disabled='true']{opacity:.4;pointer-events:none}
       .dm-ex-menu{position:relative}
@@ -94,12 +94,33 @@
       ${cur ? `<span class="dm-ex-sep">/</span><span class="dm-ex-grp">${esc(cur.group)}</span><span class="dm-ex-sep">/</span><span class="dm-ex-cur">${esc(cur.title)}</span>` : ''}
     </div>
     <div class="dm-ex-actions">
+      ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
       ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` title="Previous: ${esc(prev.title)}"` : ' aria-disabled="true" tabindex="-1"'}>←</a>
       <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` title="Next: ${esc(next.title)}"` : ' aria-disabled="true" tabindex="-1"'}>→</a>` : ''}
       <details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>
     </div>
   </div>`
   document.body.prepend(nav)
+
+  const themeBtn = nav.querySelector('.dm-ex-theme')
+  if (themeBtn) {
+    const KEY = 'dmax.ex.theme', root = document.documentElement
+    const sysDark = () => !!(globalThis.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+    const apply = (m) => {
+      if (m === 'dark' || m === 'light') root.setAttribute('data-theme', m); else root.removeAttribute('data-theme')
+      const dark = m === 'dark' || (m !== 'light' && sysDark())
+      themeBtn.textContent = dark ? '☀' : '☾'
+      themeBtn.setAttribute('aria-pressed', String(dark))
+    }
+    let saved = ''
+    try { saved = localStorage.getItem(KEY) || '' } catch (_) {}
+    apply(saved)
+    themeBtn.addEventListener('click', () => {
+      const next = (root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && sysDark())) ? 'light' : 'dark'
+      try { localStorage.setItem(KEY, next) } catch (_) {}
+      apply(next)
+    })
+  }
 
   const menu = nav.querySelector('details.dm-ex-menu')
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false })
