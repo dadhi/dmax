@@ -1,0 +1,108 @@
+const assert = require('assert')
+const fs = require('fs')
+const path = require('path')
+const { JSDOM, VirtualConsole } = require('jsdom')
+
+const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
+
+;(async () => {
+  const dmax = fs.readFileSync(path.join(process.cwd(), 'dmax.js'), 'utf8')
+  const dmTools = fs.readFileSync(path.join(process.cwd(), 'dm-tools.js'), 'utf8')
+  const errors = []
+  const vc = new VirtualConsole()
+  vc.on('error', (...a) => errors.push(a.join(' ')))
+  vc.on('jsdomError', (e) => errors.push(String(e.stack || e)))
+
+  const html = `<!doctype html><body>
+    <main data-m-si='{"q":"","count":1}'>
+      <button id="go" data-m-get@.click="/api/items?q=a">Load</button>
+      <button id="save" data-m-post@.click="/api/items/42">Save</button>
+      <div id="out">initial</div>
+    </main>
+    <script>${dmax}</script>
+    <script>${dmTools}</script>
+    <script>
+      window.fetch = async (url, init = {}) => {
+        const m = (init.method || 'GET').toUpperCase()
+        if (m === 'GET') {
+          return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'text/event-stream' : null }, text: async () => 'event: dm-element\\ndata: <div id="out">loaded</div>\\n\\n' }
+        }
+        return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'text/event-stream' : null }, text: async () => 'event: dm-signals\\ndata: {"count":2}\\n\\n' }
+      }
+    </script>
+  </body>`
+
+  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc })
+  const { window } = dom, { document } = window
+  window.TextEncoder = TextEncoder
+  window.TextDecoder = TextDecoder
+  window.dispatchEvent(new window.Event('load'))
+  await wait(40)
+
+  assert(window.dmTools, 'dmTools global API registered')
+  const host = document.documentElement.querySelector('dm-tools-host')
+  assert(host && host.shadowRoot, 'dm-tools-host mounts on <html> outside <body> with open shadowRoot')
+  assert.strictEqual(document.body.querySelector('dm-tools-host'), null, 'dm-tools-host stays outside <body> so 3D body transform never tilts HUD')
+
+  // Trigger GET and POST through page-overridden window.fetch (verifies property setter hook)
+  document.getElementById('go').click()
+  await wait(40)
+  assert.strictEqual(document.getElementById('out').textContent, 'loaded', 'GET response morphed page normally')
+  document.getElementById('save').click()
+  await wait(40)
+  assert.strictEqual(window.dm.count, 2, 'POST SSE dm-signals updated signal normally')
+
+  const st = window.dmTools.getState()
+  assert(st.events.length >= 4, `expected >= 4 traffic events (out+in for GET & POST), got ${st.events.length}`)
+  const eps = st.ports.map((p) => p.endpoint)
+  assert(eps.includes('/api/items'), 'GET endpoint registered as port')
+  assert(eps.includes('/api/items/:id'), 'dynamic numeric POST endpoint normalized to /api/items/:id port')
+
+  // Open drawer, switch tabs, filter by writes & endpoint, toggle 3D X-Ray + camera controls
+  window.dmTools.open()
+  await wait(20)
+  const sr = host.shadowRoot
+  assert(sr.getElementById('dmt-drawer').classList.contains('open'), 'drawer opens')
+  assert(sr.querySelectorAll('.dmt-ev').length >= 4, 'traffic tab renders captured events')
+
+  window.dmTools.setFilter({ kind: 'write' })
+  await wait(20)
+  const writeCount = sr.querySelectorAll('.dmt-ev').length
+  assert(writeCount >= 1 && writeCount < st.events.length, 'write filter narrows traffic list')
+  window.dmTools.setFilter({ kind: 'all', endpoint: '/api/items/:id' })
+  await wait(20)
+  assert(sr.querySelectorAll('.dmt-ev').length >= 1, 'endpoint port filter works')
+  window.dmTools.setFilter({ endpoint: '' })
+
+  // Signals & DM Attrs tabs
+  sr.querySelector('[data-tab="signals"]').click()
+  await wait(20)
+  assert(sr.getElementById('dmt-body').textContent.includes('dm.count'), 'signals tab lists dm.count')
+  sr.querySelector('[data-tab="attrs"]').click()
+  await wait(20)
+  assert(sr.querySelectorAll('.dmt-attr').length >= 3, 'DM attrs tab lists [data-m-*] elements')
+
+  // 3D X-Ray mode + camera vars + replay
+  window.dmTools.set3d(true)
+  window.dmTools.setView({ ry: -40, opacity: 0.8, slowMo: 0.5 })
+  await wait(20)
+  assert(document.documentElement.classList.contains('dm-tools-3d'), '3D X-Ray sets dm-tools-3d class on <html>')
+  assert.strictEqual(document.documentElement.style.getPropertyValue('--dmt-ry'), '-40deg', 'setView updates --dmt-ry')
+  assert.strictEqual(document.documentElement.style.getPropertyValue('--dmt-op'), '0.8', 'setView updates --dmt-op')
+  assert(sr.getElementById('dmt-server').classList.contains('show'), '3D server ports plane shows in 3D mode')
+
+  window.dmTools.replay()
+  await wait(30)
+  assert(sr.querySelectorAll('.dmt-car').length >= 1, 'replay spawns flying 3D packet cards')
+
+  // Clean destroy restores DOM & fetch
+  window.dmTools.destroy()
+  assert.strictEqual(document.documentElement.classList.contains('dm-tools-3d'), false, 'destroy clears 3D class')
+  assert.strictEqual(document.documentElement.querySelector('dm-tools-host'), null, 'destroy removes host')
+  assert.strictEqual(window.dmTools, undefined, 'destroy removes global API')
+  assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))
+  console.log('dmTools smoke test passed')
+})().catch((err) => {
+  console.error(err && err.stack ? err.stack : err)
+  process.exit(1)
+})

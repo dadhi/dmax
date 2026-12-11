@@ -489,6 +489,19 @@ const pages = {
     window.dispatchEvent(new window.PopStateEvent('popstate'))
     await until(() => window.dm.q === '' && $$('#issues tr[id^=issue-]').length === 5)
     p.finish()
+  },
+
+  async 'devtools-xray'() {
+    const p = await load('devtools-xray')
+    const { $, window, document } = p
+    assert(window.dmTools, 'devtools-xray loads dmTools')
+    $('#cat-refresh').click()
+    $('#deploy-btn').click()
+    await until(() => window.dmTools.getState().events.length >= 4)
+    window.dmTools.set3d(true)
+    await until(() => document.documentElement.classList.contains('dm-tools-3d'))
+    window.dmTools.destroy()
+    p.finish()
   }
 }
 

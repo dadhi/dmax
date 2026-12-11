@@ -28,7 +28,8 @@
       desc: 'Full interactive studios combining dmax signals, SSE, and dm-style tokens.',
       items: [
         { file: 'm-ex-cel.html', title: 'm-ex-cel Spreadsheet', blurb: 'Live SSE grid, reactive formulas, and dm-style token customization.' },
-        { file: 'style-starter.html', title: 'Style Studio (OKLCH · APCA)', blurb: 'Image-to-Theme OKLab extraction, APCA contrast checks, 3-tier appDefs.' }
+        { file: 'style-starter.html', title: 'Style Studio (OKLCH · APCA)', blurb: 'Image-to-Theme OKLab extraction, APCA contrast checks, 3-tier appDefs.' },
+        { file: 'devtools-xray.html', title: '3D X-Ray DevTools', blurb: 'Tilt the live viewport in 3D to watch slow-mo requests, SSE streams & morph outlines.' }
       ]
     }
   ]
@@ -94,6 +95,7 @@
       ${cur ? `<span class="dm-ex-sep">/</span><span class="dm-ex-grp">${esc(cur.group)}</span><span class="dm-ex-sep">/</span><span class="dm-ex-cur">${esc(cur.title)}</span>` : ''}
     </div>
     <div class="dm-ex-actions">
+      <button type="button" class="dm-ex-btn dm-ex-tools" title="Launch dmax DevTools &amp; 3D X-Ray">⚡</button>
       ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
       ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` title="Previous: ${esc(prev.title)}"` : ' aria-disabled="true" tabindex="-1"'}>←</a>
       <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` title="Next: ${esc(next.title)}"` : ' aria-disabled="true" tabindex="-1"'}>→</a>` : ''}
@@ -121,6 +123,17 @@
       apply(next)
     })
   }
+
+  const toolsBtn = nav.querySelector('.dm-ex-tools')
+  const loadTools = (openNow) => {
+    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) { if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(); return }
+    const s = document.createElement('script')
+    s.src = '../dm-tools.js'
+    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open() }
+    document.head.appendChild(s)
+  }
+  if (toolsBtn) toolsBtn.addEventListener('click', () => { try { sessionStorage.setItem('dmax.tools.auto', '1') } catch (_) {} loadTools(true) })
+  if (location.search.includes('devtools') || (() => { try { return sessionStorage.getItem('dmax.tools.auto') === '1' } catch (_) { return false } })()) loadTools(false)
 
   const menu = nav.querySelector('details.dm-ex-menu')
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false })
