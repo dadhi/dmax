@@ -26,3 +26,25 @@ test('^form serializes enclosing form fields via FormData when no explicit field
   assert.strictEqual(window.dm.out, 'saved')
   assert.deepStrictEqual(errors, [])
 })
+
+test('^form includes the clicked submitter button and sends raw FormData for multipart forms', async () => {
+  const { window, document, errors } = await page(`<script>window.calls = []; window.fetch = (url, init) => { window.calls.push([url, init])
+    return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'text/plain' }, text: async () => 'ok' }) }</script>
+    <form id="f1" data-m-post^form@.submit^prevent="/save"><input name="title" value="hi"><button id="pub" name="op" value="publish">Pub</button></form>
+    <form id="f2" enctype="multipart/form-data" data-m-post^form@.submit^prevent="/up"><input name="note" value="v1"><button id="up" name="go" value="1">Up</button></form>`)
+  const f1 = document.getElementById('f1'), pub = document.getElementById('pub')
+  const ev1 = new window.Event('submit', { bubbles: true, cancelable: true })
+  Object.defineProperty(ev1, 'submitter', { value: pub })
+  f1.dispatchEvent(ev1)
+  const f2 = document.getElementById('f2'), up = document.getElementById('up')
+  const ev2 = new window.Event('submit', { bubbles: true, cancelable: true })
+  Object.defineProperty(ev2, 'submitter', { value: up })
+  f2.dispatchEvent(ev2)
+  await tick(20)
+  assert.strictEqual(window.calls[0][1].body, 'title=hi&op=publish')
+  assert.strictEqual(window.calls[1][1].headers['content-type'], undefined)
+  assert.ok(window.calls[1][1].body instanceof window.FormData)
+  assert.strictEqual(window.calls[1][1].body.get('note'), 'v1')
+  assert.strictEqual(window.calls[1][1].body.get('go'), '1')
+  assert.deepStrictEqual(errors, [])
+})

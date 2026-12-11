@@ -1,0 +1,125 @@
+// Shared zero-dependency navigation bar, prev/next pager, and gallery renderer for examples/*.html
+(() => {
+  const GROUPS = [
+    {
+      name: 'Server Patterns',
+      desc: 'Hypermedia & SSE apps where the server owns application state.',
+      items: [
+        { file: 'contacts-list.html', title: 'Contacts: Search, Scroll & Bulk', blurb: 'Active search (+q), @_viewed infinite scroll, plain-form bulk PUT.' },
+        { file: 'contact-edit.html', title: 'Contacts: Edit Dialog', blurb: 'Native <dialog> + commandfor, client rules & debounced server validation.' },
+        { file: 'todos-live.html', title: 'Todos: Live CQRS', blurb: 'Multi-viewer SSE stream, data-m-v row skipping, CSS-only filtering.' },
+        { file: 'job-progress.html', title: 'Job Progress Stream', blurb: 'One streaming POST driving <progress>, append-only log, and Cancel abort.' },
+        { file: 'metrics-live.html', title: 'Live Metrics Dashboard', blurb: 'Live SSE feed, zero-JS SVG sparkline WC, and @_interval polling.' }
+      ]
+    },
+    {
+      name: 'Web Components',
+      desc: 'Zero-build declarative custom elements via <template data-m-wc>.',
+      items: [
+        { file: 'wc-inline-edit.html', title: 'Inline Edit Component', blurb: '10-line template WC with ^no-children and per-row _wc save status.' },
+        { file: 'wc-standalone.html', title: 'Standalone WCs (Tier 1 & 2)', blurb: 'Light DOM, Shadow DOM adoptedStyleSheets, DSD hydration, form inputs.' },
+        { file: 'wc-synergy.html', title: 'WC + Server Morph Synergy', blurb: 'ignoreChildren SVG graph islands, lexical wc.* into server patches.' }
+      ]
+    },
+    {
+      name: 'Showcases & Styling',
+      desc: 'Full interactive studios combining dmax signals, SSE, and dm-style tokens.',
+      items: [
+        { file: 'm-ex-cel.html', title: 'm-ex-cel Spreadsheet', blurb: 'Live SSE grid, reactive formulas, and dm-style token customization.' },
+        { file: 'style-starter.html', title: 'Style Studio (OKLCH · APCA)', blurb: 'Image-to-Theme OKLab extraction, APCA contrast checks, 3-tier appDefs.' }
+      ]
+    }
+  ]
+
+  const flat = GROUPS.flatMap((g) => g.items.map((it) => ({ ...it, group: g.name })))
+  globalThis.dmExamples = { groups: GROUPS, items: flat }
+
+  const curFile = (location.pathname.split('/').pop() || 'index.html').toLowerCase()
+  const idx = flat.findIndex((it) => it.file.toLowerCase() === curFile)
+  const cur = idx >= 0 ? flat[idx] : null
+  const prev = idx > 0 ? flat[idx - 1] : null
+  const next = idx >= 0 && idx < flat.length - 1 ? flat[idx + 1] : null
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+
+  if (!document.getElementById('dm-ex-nav-css')) {
+    const st = document.createElement('style')
+    st.id = 'dm-ex-nav-css'
+    st.textContent = `
+      .dm-ex-nav,.dm-ex-nav *{box-sizing:border-box}
+      .dm-ex-nav{position:sticky;top:0;z-index:80;border-block-end:1px solid var(--line,#e2e8f0);background:color-mix(in oklab,var(--surface-1,var(--panel,var(--bg,#f8fafc))) 88%,transparent);backdrop-filter:blur(12px);font:13.5px/1.35 var(--font-sans,system-ui,sans-serif);color:var(--ink,#1e293b)}
+      .dm-ex-nav-in{max-inline-size:var(--size-wrap,72rem);margin-inline:auto;padding:.5rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+      .dm-ex-nav.has-fab .dm-ex-nav-in{padding-inline-end:4rem}
+      .dm-ex-crumb{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;flex:1 1 auto;min-inline-size:0}
+      .dm-ex-nav a{color:var(--ink,#1e293b);text-decoration:none}
+      .dm-ex-nav a:hover{color:var(--accent,#2563eb)}
+      .dm-ex-brand{font-weight:700;letter-spacing:-.01em}
+      .dm-ex-sep,.dm-ex-grp{color:var(--ink-dim,var(--muted,#64748b))}
+      .dm-ex-cur{font-weight:600}
+      .dm-ex-actions{display:flex;align-items:center;gap:.45rem;margin-inline-start:auto;flex-shrink:0}
+      .dm-ex-btn{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .55rem;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--surface-2,var(--panel,#fff));font-size:12.5px;white-space:nowrap}
+      .dm-ex-btn:hover{border-color:var(--accent,#2563eb)}
+      .dm-ex-btn[aria-disabled='true']{opacity:.4;pointer-events:none}
+      .dm-ex-menu{position:relative}
+      .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
+      .dm-ex-menu>summary::-webkit-details-marker{display:none}
+      .dm-ex-drop{position:absolute;right:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:var(--surface-1,var(--panel,#fff));box-shadow:0 12px 32px rgba(15,23,42,.16);display:grid;gap:.65rem;z-index:120}
+      .dm-ex-nav.has-fab .dm-ex-drop{inline-size:min(20rem,calc(100vw - 5.75rem))}
+      .dm-ex-drop h4{margin:0 0 .25rem;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-dim,var(--muted,#64748b))}
+      .dm-ex-drop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+      .dm-ex-drop li a{display:block;padding:.28rem .45rem;border-radius:6px;font-size:12.5px}
+      .dm-ex-drop li a:hover{background:var(--surface-2,rgba(37,99,235,.08))}
+      .dm-ex-drop li a[aria-current='page']{background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--accent,#2563eb));font-weight:600}
+      .dm-ex-pager{max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 1rem;padding:.85rem 0 0;border-block-start:1px solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
+      .dm-ex-pager a{color:var(--accent,#2563eb);text-decoration:none}
+      .dm-ex-pager a:hover{text-decoration:underline}
+    `
+    document.head.appendChild(st)
+  }
+
+  const menuHtml = GROUPS.map((g) => `<div><h4>${esc(g.name)}</h4><ul>${
+    g.items.map((it) => `<li><a href="./${it.file}"${it.file.toLowerCase() === curFile ? ' aria-current="page"' : ''}>${esc(it.title)}</a></li>`).join('')
+  }</ul></div>`).join('') + `<div><h4>Reference</h4><ul><li><a href="./index.html"${curFile === 'index.html' ? ' aria-current="page"' : ''}>All Examples Gallery</a></li><li><a href="../index.html">Runtime Notebook &amp; Asserts</a></li></ul></div>`
+
+  const hasFab = !!document.querySelector('dm-style-panel, mx-style-panel')
+  const nav = document.createElement('nav')
+  nav.className = 'dm-ex-nav' + (hasFab ? ' has-fab' : '')
+  nav.setAttribute('aria-label', 'Examples navigation')
+  nav.innerHTML = `<div class="dm-ex-nav-in">
+    <div class="dm-ex-crumb">
+      <a class="dm-ex-brand" href="../index.html">dmax</a>
+      <span class="dm-ex-sep">/</span>
+      <a href="./index.html"${curFile === 'index.html' ? ' aria-current="page"' : ''}>Examples</a>
+      ${cur ? `<span class="dm-ex-sep">/</span><span class="dm-ex-grp">${esc(cur.group)}</span><span class="dm-ex-sep">/</span><span class="dm-ex-cur">${esc(cur.title)}</span>` : ''}
+    </div>
+    <div class="dm-ex-actions">
+      ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` title="Previous: ${esc(prev.title)}"` : ' aria-disabled="true" tabindex="-1"'}>←</a>
+      <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` title="Next: ${esc(next.title)}"` : ' aria-disabled="true" tabindex="-1"'}>→</a>` : ''}
+      <details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>
+    </div>
+  </div>`
+  document.body.prepend(nav)
+
+  const menu = nav.querySelector('details.dm-ex-menu')
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false })
+  document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false })
+
+  if (cur) {
+    const pager = document.createElement('nav')
+    pager.className = 'dm-ex-pager'
+    pager.setAttribute('aria-label', 'Example pager')
+    pager.innerHTML = `<span>${prev ? `<a href="./${prev.file}">← ${esc(prev.title)}</a>` : ''}</span>`
+      + `<a href="./index.html">All examples</a>`
+      + `<span>${next ? `<a href="./${next.file}">${esc(next.title)} →</a>` : ''}</span>`
+    ;(document.querySelector('main') || document.body).appendChild(pager)
+  }
+
+  const gallery = document.getElementById('ex-gallery')
+  if (gallery) {
+    gallery.innerHTML = GROUPS.map((g) => `<section class="ex-group">
+      <div class="ex-group-head"><h2>${esc(g.name)}</h2><p>${esc(g.desc)}</p></div>
+      <div class="ex-grid">${g.items.map((it) => `<a class="ex-card" href="./${it.file}">
+        <h3>${esc(it.title)}</h3><p>${esc(it.blurb)}</p><code>examples/${it.file}</code>
+      </a>`).join('')}</div>
+    </section>`).join('')
+  }
+})()

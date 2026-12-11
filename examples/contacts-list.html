@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
-    body { margin: 0 auto; max-width: 46rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 46rem; padding: 1.25rem }
     h1 { font-size: 1.4rem; margin: .25rem 0 }
     p { margin: .4rem 0 }
     code { font: 13px ui-monospace, Consolas, monospace }
@@ -22,7 +23,6 @@
 </head>
 <body>
   <main data-m-si='{"q":"","count":60}' data-m-get@_init+q="/api/contacts">
-    <p><a href="../index.html">← back to index.html</a></p>
     <h1>Contacts: search, infinite scroll, bulk update</h1>
     <p>One table does the jobs of Datastar's <a href="https://data-star.dev/examples/active_search">active search</a>, <a href="https://data-star.dev/examples/infinite_scroll">infinite scroll</a> and <a href="https://data-star.dev/examples/bulk_update">bulk update</a>. The search request carries only <code>q</code>, not every signal. Bulk update is a plain form, so it needs no array signal and no select-all effect: 22 lines of page markup.</p>
     <p>Read <code>data-m-get^debounce.200^stat._s@.input+q="/api/contacts"</code> as: on <code>input</code>, wait 200 ms, GET <code>/api/contacts</code> with signal <code>q</code>, and keep the request status in <code>_s</code>.</p>
@@ -51,6 +51,7 @@
     </table>
   </main>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script>
     // ---- fake server: exactly what a real backend would send ----

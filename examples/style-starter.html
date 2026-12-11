@@ -38,8 +38,8 @@
     .spread { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
     .xs { font-size: var(--text-xs); }
 
-    .topbar { position: sticky; top: 0; z-index: 20; border-block-end: var(--line-1) solid var(--line); background: color-mix(in oklab, var(--bg) 82%, transparent); backdrop-filter: blur(14px); }
-    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-3); padding-inline-end: 3.5rem; }
+    .topbar { border-block-end: var(--line-1) solid var(--line); background: color-mix(in oklab, var(--bg) 82%, transparent); }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); }
     .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
     .nav-links a { color: var(--ink-dim); text-decoration: none; transition: color var(--dur-fast); }
     .nav-links a:hover { color: var(--ink); }
@@ -128,8 +128,8 @@
     .kpi-card, .guide-card { padding: var(--space-3) var(--space-4); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); display: grid; gap: var(--space-1); align-content: start; }
     .kpi-card small { color: var(--ink-dim); font-size: var(--text-xs); }
     .kpi-card strong { font: 700 var(--text-xl)/1.15 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-    .mini-chart { display: grid; grid-template-columns: repeat(6, 1fr); align-items: end; gap: var(--space-2); block-size: 9.5rem; padding: var(--space-3); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); }
-    .bar-col { display: grid; gap: .35rem; justify-items: center; block-size: 100%; align-content: end; }
+    .mini-chart { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-2); block-size: 9.5rem; padding: var(--space-3); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); }
+    .bar-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .35rem; block-size: 100%; }
     .bar-fill { inline-size: 100%; border-radius: calc(var(--radius-1) * .65) calc(var(--radius-1) * .65) 3px 3px; min-block-size: 18%; transition: background var(--dur-base); }
     .bar-col small { font: 500 10.5px/1 var(--font-mono); color: var(--ink-dim); }
     .notice { padding: var(--space-3) var(--space-4); border-radius: var(--radius-2); background: var(--accent-soft); color: var(--accent-soft-on); border: var(--line-1) solid var(--accent-line); font-size: var(--text-sm); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -151,6 +151,10 @@
 
     .recipe-grid { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
     .recipe-card { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-2); background: var(--surface-2); border: var(--line-1) solid var(--line); min-inline-size: 0; }
+    .inline-demo { display: grid; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-1); background: var(--surface-1); border: var(--line-1) solid var(--line); }
+    .inline-demo-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .inline-cell { padding: .6rem .5rem; border-radius: calc(var(--radius-1) * .7); font: 600 var(--tile-label, 13px)/1.2 var(--font-mono); color: var(--ink); border: 1px solid oklch(50% 0 0 / .14); text-align: center; }
+    .inline-cell span { display: inline-block; padding: .1rem .35rem; border-radius: 4px; background: color-mix(in oklab, var(--surface-1) 82%, transparent); color: var(--ink); }
     .code-block, pre.export-code { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-1); background: var(--surface-1); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-in); overflow: auto; font: 400 12px/1.55 var(--font-mono); color: var(--ink); }
     pre.export-code { background: var(--surface-2); border-radius: var(--radius-2); max-block-size: 18rem; }
 
@@ -167,20 +171,16 @@
   <div id="style-starter" data-m-si='{"stylePanel":{"open":false},"oklchHelp":"OKLCH: L = perceptual lightness (0%–100%), C = chroma (color strength), H = hue angle (0–360 deg)."}'>
     <dm-style-panel></dm-style-panel>
 
-    <nav class="topbar" aria-label="Primary navigation">
+    <nav class="topbar" aria-label="Studio actions">
       <div class="wrap topbar-inner">
         <div class="nav-links">
           <span class="brand-mark"><span class="brand-dot" aria-hidden="true"></span> dmax Style Studio</span>
-          <a href="../index.html">← Notebook</a>
           <a href="#design-guide">Design Guide</a>
-          <a href="./m-ex-cel.html">m-ex-cel</a>
-          <a href="./wc-standalone.html">wc-standalone</a>
-          <a href="./wc-synergy.html">wc-synergy</a>
         </div>
         <div class="row-wrap">
           <button type="button" class="btn ghost" id="quick-mode-btn"
-            data-m-ex:.@style="(val && val.mode === 'dark') ? '☀ Switch to Light' : '☾ Switch to Dark'"
-            data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: (dm.style && dm.style.mode === 'dark') ? 'light' : 'dark' })"></button>
+            data-m-ex:.@style="(dmStyle.valsToVars(val)['color-scheme'] === 'dark') ? '☀ Switch to Light' : '☾ Switch to Dark'"
+            data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: (dmStyle.valsToVars(dm.style)['color-scheme'] === 'dark') ? 'light' : 'dark' })"></button>
           <button type="button" class="btn soft" id="open-drawer-btn"
             data-m-ex:style-panel.open@.click="!dm.stylePanel.open"
             data-m-ex:.@style-panel.open="val ? 'Close Inspector' : 'Open Inspector'"></button>
@@ -241,6 +241,7 @@
               <div class="stack-2">
                 <span class="dim xs">Polarity</span>
                 <div class="seg-group" role="group" aria-label="Theme polarity">
+                  <button type="button" class="seg-btn" id="mode-auto" data-m-ex:.aria-pressed@style="(val && val.mode) === 'auto' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'auto' })">◑ Auto</button>
                   <button type="button" class="seg-btn" id="mode-light" data-m-ex:.aria-pressed@style="((val && val.mode) || 'light') === 'light' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'light' })">☀ Light</button>
                   <button type="button" class="seg-btn" id="mode-dark" data-m-ex:.aria-pressed@style="(val && val.mode) === 'dark' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'dark' })">☾ Dark</button>
                 </div>
@@ -278,12 +279,12 @@
 
               <label class="field">
                 <span class="field-val"><span>Vividness (Chroma)</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
-                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style="String((val && val.vividness) || 1)" data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { vividness: +val })">
+                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style="String((val && val.vividness) || 1)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
               </label>
 
               <label class="field">
                 <span class="field-val"><span>Neutral Hue Tint</span><code data-m-ex:.@style="Number((val && val.tint != null) ? val.tint : 0.009).toFixed(3)"></code></span>
-                <input id="tint-range" type="range" min="0" max="0.022" step="0.001" data-m-ex:.value@style="String((val && val.tint != null) ? val.tint : 0.009)" data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { tint: +val })">
+                <input id="tint-range" type="range" min="0" max="0.022" step="0.001" data-m-ex:.value@style="String((val && val.tint != null) ? val.tint : 0.009)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { tint: +val })">
               </label>
 
               <label class="field"><span>Corner Geometry</span>
@@ -299,7 +300,7 @@
                 <div class="seed-row">
                   <input id="seed-color-picker" class="seed-swatch" type="color" aria-label="Primary seed color"
                     data-m-ex:.value@style="dmStyle.oklchToHex(val && val.toneAccent) || '#3b82f6'"
-                    data-m-ex:style@.input="dmStyle.patchMeta(dm.style, { toneAccent: dmStyle.hexToOklch(val) })">
+                    data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { toneAccent: dmStyle.hexToOklch(val) })">
                   <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style="(val && val.toneAccent) || ''" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
                 </div>
               </label>
@@ -456,8 +457,21 @@
           </div>
 
           <div class="recipe-card">
-            <div class="spread"><h3>Recipe B — Real App: Inline Toolbar + Tier 1 <code>appDefs</code> + <code>persist</code> / <code>onChange</code></h3><button type="button" class="btn sm" data-copy-recipe="recipe-b">Copy snippet</button></div>
-            <p class="dim xs">A treemap &amp; heatmap analytics dashboard mounting an inline trigger inside its header toolbar while preserving domain colors across polarity and palette changes.</p>
+            <div class="spread"><h3>Recipe B — Real App: Inline Toolbar + Tier 1 <code>appDefs</code> + <code>appPresets</code></h3><button type="button" class="btn sm" data-copy-recipe="recipe-b">Copy snippet</button></div>
+            <p class="dim xs">Live demo below: click <strong>Heatmap Style</strong> to test an inline toolbar trigger with Tier 1 domain presets, color endpoints, and outside-click / <code>Escape</code> dismissal.</p>
+            <div class="inline-demo" id="inline-demo-root">
+              <div class="spread">
+                <span class="dim xs">Scoped heatmap widget (isolated signal <code>demoViz.style</code>)</span>
+                <div id="inline-demo-mount"></div>
+              </div>
+              <div class="inline-demo-cells">
+                <div class="inline-cell" style="background:var(--heat-low,#e0f2fe)"><span>12%</span></div>
+                <div class="inline-cell" style="background:color-mix(in oklab,var(--heat-low,#e0f2fe) 75%,var(--heat-high,#0284c7))"><span>34%</span></div>
+                <div class="inline-cell" style="background:color-mix(in oklab,var(--heat-low,#e0f2fe) 50%,var(--heat-high,#0284c7))"><span>58%</span></div>
+                <div class="inline-cell" style="background:color-mix(in oklab,var(--heat-low,#e0f2fe) 25%,var(--heat-high,#0284c7))"><span>79%</span></div>
+                <div class="inline-cell" style="background:var(--heat-high,#0284c7)"><span>96%</span></div>
+              </div>
+            </div>
             <pre class="code-block" id="recipe-b">dmStyle.pin(document.documentElement, {
   panelName: 'viz-style-panel',
   title: 'Workspace Style',
@@ -518,6 +532,7 @@
 
   <script src="../dmax.js"></script>
   <script src="../dm-style.js"></script>
+  <script src="./nav.js"></script>
   <script>
     (() => {
       const $ = (id) => document.getElementById(id)
@@ -526,6 +541,25 @@
         b.addEventListener('click', onClick)
         return b
       }
+      const svgScene = (body) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" width="320" height="220">${body}</svg>`)
+      const STUDIO_SAMPLES = dmStyle.sampleImages = [
+        {
+          id: 'ceramic', name: 'Nordic Ceramic', caption: 'Warm terracotta, linen & sage',
+          src: svgScene(`<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f6efe6"/><stop offset="100%" stop-color="#e5d7c5"/></linearGradient><linearGradient id="v" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c96a4a"/><stop offset="55%" stop-color="#a84c31"/><stop offset="100%" stop-color="#7c3320"/></linearGradient></defs><rect width="320" height="220" fill="url(#b)"/><rect y="156" width="320" height="64" fill="#d9c6b0"/><ellipse cx="164" cy="178" rx="68" ry="12" fill="#8b6f56" opacity=".28"/><path d="M128 74C128 52 142 42 160 42s32 10 32 32l12 74c2 16-16 28-44 28s-46-12-44-28z" fill="url(#v)"/><ellipse cx="160" cy="44" rx="22" ry="6" fill="#632617"/><path d="M168 44q30-26 60-20-20 22-50 28z" fill="#5e7a62"/><path d="M156 44q-26-30-54-16 20 20 46 24z" fill="#739176"/><circle cx="242" cy="146" r="24" fill="#ede4d7" stroke="#c7b6a1" stroke-width="2"/><circle cx="80" cy="150" r="18" fill="#46372c"/>`)
+        },
+        {
+          id: 'chrono', name: 'Alpine Chrono', caption: 'Deep sapphire, titanium & amber',
+          src: svgScene(`<defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#111827"/><stop offset="100%" stop-color="#1e293b"/></linearGradient><radialGradient id="d" cx="45%" cy="35%" r="65%"><stop offset="0%" stop-color="#2563eb"/><stop offset="55%" stop-color="#1d3f8a"/><stop offset="100%" stop-color="#0f1d3d"/></radialGradient></defs><rect width="320" height="220" fill="url(#b)"/><rect x="128" y="8" width="64" height="204" rx="14" fill="#334155"/><circle cx="160" cy="110" r="68" fill="#cbd5e1"/><circle cx="160" cy="110" r="60" fill="url(#d)"/><circle cx="160" cy="110" r="52" fill="none" stroke="#93c5fd" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 10"/><line x1="160" y1="110" x2="160" y2="72" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/><line x1="160" y1="110" x2="194" y2="122" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/><line x1="160" y1="110" x2="128" y2="132" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><circle cx="160" cy="110" r="5" fill="#f59e0b"/>`)
+        },
+        {
+          id: 'matcha', name: 'Botanical Matcha', caption: 'Ceremonial jade, cream & bamboo',
+          src: svgScene(`<defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f4f6f0"/><stop offset="100%" stop-color="#e3eadb"/></linearGradient><radialGradient id="t" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#6fa85a"/><stop offset="100%" stop-color="#356634"/></radialGradient></defs><rect width="320" height="220" fill="url(#b)"/><rect y="150" width="320" height="70" fill="#d6cfb9"/><path d="M84 96c0 60 32 82 76 82s76-22 76-82z" fill="#2d332c"/><ellipse cx="160" cy="96" rx="76" ry="22" fill="#3e463c"/><ellipse cx="160" cy="98" rx="64" ry="16" fill="url(#t)"/><rect x="236" y="40" width="16" height="122" rx="8" fill="#c79e59" transform="rotate(14 244 100)"/><circle cx="72" cy="148" r="22" fill="#4f8347" opacity=".88"/><circle cx="96" cy="158" r="14" fill="#8bb873" opacity=".9"/>`)
+        },
+        {
+          id: 'synth', name: 'Obsidian Synth', caption: 'Matte graphite, ochre & coral LED',
+          src: svgScene(`<rect width="320" height="220" fill="#18181b"/><rect x="22" y="26" width="276" height="168" rx="14" fill="#27272a" stroke="#3f3f46" stroke-width="2"/><rect x="38" y="42" width="112" height="44" rx="6" fill="#09090b"/><path d="M48 68Q64 46 80 68t32 0 28-6" fill="none" stroke="#f59e0b" stroke-width="2.5"/><circle cx="192" cy="64" r="18" fill="#18181b" stroke="#f59e0b" stroke-width="3"/><line x1="192" y1="64" x2="202" y2="52" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round"/><circle cx="246" cy="64" r="18" fill="#18181b" stroke="#fb7185" stroke-width="3"/><line x1="246" y1="64" x2="236" y2="52" stroke="#ffe4e6" stroke-width="2.5" stroke-linecap="round"/><g fill="#f4f4f5">${[38, 70, 102, 134, 166, 198, 230].map((x) => `<rect x="${x}" y="106" width="28" height="72" rx="4"/>`).join('')}</g><g fill="#18181b">${[58, 90, 154, 186, 218].map((x) => `<rect x="${x}" y="106" width="16" height="42" rx="3"/>`).join('')}</g>`)
+        }
+      ]
       const root = $('style-starter')
 
       $('mini-chart').innerHTML = [84, 66, 74, 52, 90, 60].map((h, i) =>
@@ -534,9 +568,6 @@
       $('space-reference').innerHTML = [0.25, 0.5, 0.75, 1, 1.5, 2].map((d, idx) =>
         `<div class="space-row"><code>--space-${idx + 1}</code><div class="space-bar" style="inline-size:calc(var(--space-${idx + 1}) * 5)"></div><span class="dim" data-m-ex:.@style="((val && val.space${idx + 1}) || ${d}) + 'rem'"></span></div>`
       ).join('')
-
-      dmSet('style', dmStyle.initVals())
-      dmStyle.pin(root)
 
       const toastEl = $('copy-toast')
       let toastTimer = 0
@@ -564,8 +595,8 @@
       const PAIRS = [['Body / Canvas', '--ink', '--bg'], ['Muted / Surface', '--ink-dim', '--surface-1'], ['Accent Button', '--accent-on', '--accent'], ['Secondary Pill', '--secondary-on', '--secondary']]
       const ROLES = [['Primary Accent', '--accent', '--accent-on'], ['Secondary', '--secondary', '--secondary-on'], ['Tertiary', '--tertiary', '--tertiary-on'], ['Success', '--good', '--good-on'], ['Warning', '--warn', '--warn-on'], ['Danger', '--bad', '--bad-on']]
 
-      const updateDynamicMetrics = (styleVal) => {
-        const vars = dmStyle.valsToVars(styleVal || dm.style)
+      const updateDynamicMetrics = (vars) => {
+        if (!vars) return
         for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
         scorecardEl.innerHTML = PAIRS.map(([name, fg, bg]) => {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
@@ -579,8 +610,26 @@
           rolesEl.appendChild(card)
         }
       }
-      dmSub('style', updateDynamicMetrics)
-      updateDynamicMetrics(dm.style)
+
+      dmSet('style', dmStyle.initVals())
+      dmStyle.pin(root, { target: document.documentElement, samples: STUDIO_SAMPLES, onChange: (_, vars) => updateDynamicMetrics(vars) })
+
+      // Live Recipe B inline toolbar demo (scoped to #inline-demo-root; defs:[] inherits page light/dark surface)
+      dmStyle.pin($('inline-demo-root'), {
+        signal: 'demo-viz.style', open: 'demo-viz.open', panelName: 'demo-viz-panel', defs: [],
+        anchor: 'inline', mount: $('inline-demo-mount'), triggerLabel: 'Heatmap Style',
+        title: '', appTitle: 'Heatmap',
+        appPresets: [
+          { name: 'Sky', vals: { heatLow: '#e0f2fe', heatHigh: '#0284c7' } },
+          { name: 'Viridis', vals: { heatLow: '#fde725', heatHigh: '#440154' } },
+          { name: 'Amber', vals: { heatLow: '#fef3c7', heatHigh: '#b45309' } }
+        ],
+        appDefs: [
+          { key: 'heatLow', css: '--heat-low', label: 'Heatmap low', kind: 'color', def: '#e0f2fe' },
+          { key: 'heatHigh', css: '--heat-high', label: 'Heatmap high', kind: 'color', def: '#0284c7' },
+          { key: 'tileLabel', css: '--tile-label', label: 'Label size', kind: 'range', min: 10, max: 18, step: 1, unit: 'px', def: 13 }
+        ]
+      })
 
       let currentPalette = null, currentSwatchIdx = 0
       const previewImg = $('source-preview'), sourceTitle = $('source-title'), sourceCaption = $('source-caption')

@@ -56,7 +56,7 @@ async function load(name, query = '', { scaleInterval = 1, shared = { store: {},
   })
   const { window } = dom, { document } = window
   current = { errors, calls, document }
-  await until(() => window.dm && document.readyState === 'complete')
+  await until(() => (name === 'index' || window.dm) && document.readyState === 'complete')
   await sleep(20)
   const fire = (el, type, init = {}) => el.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true, ...init }))
   const key = (el, k) => { const e = new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e }
@@ -417,6 +417,34 @@ const pages = {
     assert.strictEqual(form(10).getAttribute('aria-busy'), 'true')
     await until(() => span(8).textContent === 'Wool scarf L' && span(10).textContent === 'Notebook A5')
     assert.strictEqual(patches().length, 4)
+    p.finish()
+  },
+
+  async index() {
+    const p = await load('index')
+    const { $, $$, window } = p
+    assert($('nav.dm-ex-nav'), 'gallery injects shared nav bar')
+    const cards = $$('#ex-gallery .ex-card')
+    assert.strictEqual(cards.length, window.dmExamples.items.length, 'gallery renders every manifest example')
+    assert(cards.length >= 10, 'gallery includes all 10 examples')
+    for (const it of window.dmExamples.items) {
+      assert(fs.existsSync(path.join(__dirname, '..', 'examples', it.file)), `manifest file exists: ${it.file}`)
+    }
+    p.finish()
+  },
+
+  async 'style-starter'() {
+    const p = await load('style-starter')
+    const { $, $$, document, window } = p
+    assert($('nav.dm-ex-nav.has-fab'), 'style-starter nav reserves space for floating inspector FAB')
+    assert($('nav.dm-ex-pager'), 'style-starter renders bottom prev/next pager')
+    assert.strictEqual($$('#sample-gallery .sample-btn').length, 4, 'studio renders 4 inline SVG sample scenes')
+    assert.strictEqual(document.documentElement.style.getPropertyValue('color-scheme'), 'light', 'theme tokens apply to documentElement')
+    $('#mode-dark').click()
+    await until(() => document.documentElement.style.getPropertyValue('color-scheme') === 'dark')
+    $('#mode-auto').click()
+    await until(() => window.dm.style.mode === 'auto')
+    assert($('#inline-demo-mount demo-viz-panel'), 'Recipe B mounts live inline toolbar demo')
     p.finish()
   }
 }

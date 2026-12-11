@@ -127,9 +127,8 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   await waitFor(() => findInPinPanel('input[type=color]'))
   assert.strictEqual(pinInfo.open, 'style-panel.open', 'pin uses kebab-case html path defaults')
   assert.strictEqual(pinInfo.help, 'oklch-help', 'pin uses kebab-case html path defaults for help')
-  const pinBind = pinHost.querySelector('[data-dm-style-bind]')
-  assert(pinBind, 'pin adds declarative style binding element')
-  assert.strictEqual(pinBind.getAttribute('data-m-ex:.text-content@style').includes('dmStyle.reconcileVars'), true, 'pin binding uses reconciled style mapping')
+  assert.strictEqual(pinHost.querySelector('[data-dm-style-bind]'), null, 'pin subscribes via dmSub without injecting hidden DOM elements')
+  assert.strictEqual(typeof pinInfo.off, 'function', 'pin returns off() teardown function')
   assert.strictEqual(pinHost.style.getPropertyValue('--tone-accent'), 'oklch(60% .2 200)', 'pin wires root style binding from signal')
   assert(findInPinPanel('input'), 'pin finds or creates panel element')
   window.dmSet('style.toneAccent', 'oklch(70% .15 120)')
@@ -140,11 +139,10 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   document.body.appendChild(repinHost)
   window.dmStyle.pin(repinHost, { signal: 'style' })
   window.dmStyle.pin(repinHost, { signal: 'alt-style' })
-  const repinBind = repinHost.querySelector('[data-dm-style-bind]')
-  const bindNames = repinBind ? repinBind.getAttributeNames() : []
-  assert.strictEqual(bindNames.includes('data-m-ex:.text-content@style'), false, 're-pin removes previous declarative binding')
-  assert.strictEqual(bindNames.includes('data-m-ex:.text-content@alt-style'), true, 're-pin applies updated declarative binding')
+  assert.strictEqual(repinHost.querySelector('[data-dm-style-bind]'), null, 're-pin does not inject hidden binding elements')
   await waitFor(() => repinHost.style.getPropertyValue('--tone-accent') === 'oklch(50% .12 170)')
+  window.dmSet('style.toneAccent', 'oklch(45% .1 30)')
+  assert.strictEqual(repinHost.style.getPropertyValue('--tone-accent'), 'oklch(50% .12 170)', 're-pin unsubscribes previous signal')
   window.dmSet('altStyle.toneAccent', 'oklch(72% .19 240)')
   await waitFor(() => repinHost.style.getPropertyValue('--tone-accent') === 'oklch(72% .19 240)')
 
@@ -341,7 +339,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
     appDefs
   })
   await waitFor(() => varTarget.style.getPropertyValue('--heat-low') === '#e0f2fe')
-  assert.strictEqual(scopedRoot.querySelector('[data-dm-style-bind]') !== null, true, 'bind element stays inside dmax signal root')
+  assert.strictEqual(scopedRoot.querySelector('[data-dm-style-bind]'), null, 'scoped pin does not inject hidden DOM nodes')
   assert.strictEqual(scopedRoot.style.getPropertyValue('--heat-low'), '', 'CSS variables are written to target, not signal root')
   assert.strictEqual(varTarget.style.getPropertyValue('--bg').length > 0, true, 'semantic variables apply to target element')
 
@@ -400,11 +398,44 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
 
   const iconOnlyHost = document.createElement('div')
   document.body.appendChild(iconOnlyHost)
-  window.dmStyle.pin(iconOnlyHost, { signal: 'viz5.style', open: 'viz5.open', panelName: 'viz-style-panel-5', anchor: 'inline', triggerLabel: '', title: '' })
+  const iconPin = window.dmStyle.pin(iconOnlyHost, { signal: 'viz5.style', open: 'viz5.open', panelName: 'viz-style-panel-5', anchor: 'inline', triggerLabel: '', title: '' })
   const iconFab = iconOnlyHost.querySelector('viz-style-panel-5').shadowRoot.querySelector('summary.fab')
   assert(iconFab.classList.contains('inline') && iconFab.classList.contains('icon-only'), 'empty triggerLabel on inline anchor renders compact icon-only trigger')
   assert.strictEqual(iconFab.querySelector('.fab-lbl'), null, 'icon-only trigger omits text label')
   assert.strictEqual(iconFab.getAttribute('title'), 'Style', 'icon-only trigger keeps Style tooltip')
+  assert.strictEqual(iconOnlyHost.querySelector('viz-style-panel-5').shadowRoot.querySelector('.sample-chips'), null, 'sample chips omitted when no samples provided')
+  iconPin.off()
+  window.dmSet('viz5.style.toneAccent', 'oklch(40% .12 10)')
+  assert.notStrictEqual(iconOnlyHost.style.getPropertyValue('--tone-accent'), 'oklch(40% .12 10)', 'off() unsubscribes pinned signal')
+
+  // mode: 'auto' tracks matchMedia('(prefers-color-scheme: dark)')
+  let mqDark = true
+  const mqListeners = new Set()
+  window.matchMedia = () => ({
+    get matches() { return mqDark },
+    addEventListener: (_e, fn) => mqListeners.add(fn),
+    removeEventListener: (_e, fn) => mqListeners.delete(fn)
+  })
+  const autoHost = document.createElement('div')
+  document.body.appendChild(autoHost)
+  const autoPin = window.dmStyle.pin(autoHost, {
+    signal: 'autoTheme.style', open: 'autoTheme.open', panelName: 'auto-style-panel',
+    title: 'Safe <img onerror=x> "Title"',
+    samples: [{ id: 's1', name: 'Demo Scene', src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>' }],
+    appDefs: [{ key: 'tag', css: '--tag-size', label: 'Tag <script>"x"', kind: 'range', min: 10, max: 20, step: 1, unit: 'px', def: 12 }]
+  })
+  const autoShadow = autoHost.querySelector('auto-style-panel').shadowRoot
+  assert.strictEqual(autoShadow.querySelector('img'), null, 'panel HTML-escapes title')
+  assert.strictEqual(autoShadow.querySelector('script'), null, 'panel HTML-escapes appDefs labels')
+  assert.strictEqual(autoShadow.querySelector('h2').textContent, 'Safe <img onerror=x> "Title"', 'escaped title preserves text')
+  assert(autoShadow.querySelector('.sample-chips [data-sample="s1"]'), 'opts.samples renders sample chips')
+  window.dmSet('autoTheme.style', window.dmStyle.deriveTheme({ mode: 'auto' }))
+  await waitFor(() => autoHost.style.getPropertyValue('color-scheme') === 'dark')
+  mqDark = false
+  mqListeners.forEach((fn) => fn())
+  await waitFor(() => autoHost.style.getPropertyValue('color-scheme') === 'light')
+  autoPin.off()
+  assert.strictEqual(mqListeners.size, 0, 'off() removes matchMedia listener')
 
   console.log('dmStyle smoke test passed')
 })().catch((err) => {

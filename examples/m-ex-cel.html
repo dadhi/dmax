@@ -271,7 +271,6 @@
     <mx-style-panel></mx-style-panel>
 
     <header>
-      <p><a href="../index.html">← back to index.html</a></p>
       <h1>m-ex-cel</h1>
       <p>A single-file dmax example with semantic table markup, nested semantic CSS, and a spreadsheet-like live grid.</p>
       <p>The style drawer is now dogfooded through <code>dm-style.js</code>: one shared helper, one shared panel, normal page-owned <code>data-m-ex</code> state.</p>
@@ -379,6 +378,7 @@
     </footer>
   </div>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script src="../dm-style.js"></script>
   <script>dmStyle.pin(document.getElementById('m-ex-cel'), { signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel' })</script>

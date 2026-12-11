@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
-    body { margin: 0 auto; max-width: 36rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 36rem; padding: 1.25rem }
     h1 { font-size: 1.4rem; margin: .25rem 0 }
     p { margin: .4rem 0 }
     code { font: 13px ui-monospace, Consolas, monospace }
@@ -33,7 +34,6 @@
   </template>
 
   <main data-m-get@_init="/api/items">
-    <p><a href="../index.html">← back to index.html</a></p>
     <h1>Inline edit as a component</h1>
     <p>The inline-edit pattern of <a href="https://github.com/derekr/pd-rockets/tree/main/rocket/inline-edit">pd-rockets</a> and Datastar's <a href="https://data-star.dev/examples/click_to_edit">click to edit</a>: double-click a name (or press Enter on it), type, then Enter or click away to save, Escape to cancel. The row dims while the server saves, and the name changes only when it confirms. The component is the <code>&lt;template&gt;</code> above, 10 lines and no script, inside dmax's own bundle; the Rocket one is 67 lines of TypeScript plus a contract file and page wiring, and needs the 25.8 KB Datastar+Rocket bundle.</p>
     <p>Read <code>data-m-ex:_wc.editing@.dblclick^true</code> as: on <code>dblclick</code>, set the component's own <code>editing</code> state to the constant <code>true</code>. Its input's native <code>change</code> event bubbles out of the component, so the form around it needs nothing more than <code>@.change</code>.</p>
@@ -42,6 +42,7 @@
     <p id="toast" role="status"></p>
   </main>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script>
     // ---- fake server: exactly what a real backend would send ----

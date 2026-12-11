@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
     :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257) }
-    body { margin: 0 auto; max-width: 36rem; padding: 1.25rem; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 36rem; padding: 1.25rem }
     h1 { font-size: 1.4rem; margin: .25rem 0 }
     p { margin: .4rem 0 }
     code { font: 13px ui-monospace, Consolas, monospace }
@@ -30,7 +31,6 @@
         data-m-ex:.dataset.filter@_filter
         data-m-ex:_filter@_init@_window.hashchange="location.hash.slice(2) || 'all'"
         data-m-get^sse^retry.1000@_init="/api/todos/stream">
-    <p><a href="../index.html">← back to index.html</a></p>
     <h1>Todos, live for every viewer</h1>
     <p>The same shape as <a href="https://github.com/cablehead/stardust-todomvc">stardust-todomvc</a> and the <a href="https://data-star.dev/examples/todomvc">Datastar TodoMVC</a>: one stream renders the list, commands render nothing. Open this page in a second tab and every change shows in both. Nothing changes until the server's render arrives. The filter is one binding and two CSS rules instead of one <code>data-show</code> per row; <code>data-m-v</code> on a row lets an unchanged row skip diffing, which Datastar has no way to do. 13 lines of page markup here, and the commands carry no markup at all.</p>
     <p>Read <code>data-m-get^sse^retry.1000@_init="/api/todos/stream"</code> as: on load, open one event stream with GET, reconnect after about a second if it drops. It sits on <code>&lt;main&gt;</code>, outside the morphed <code>#todos</code>, so no render can remove it.</p>
@@ -43,6 +43,7 @@
     <nav aria-label="Filter"><a href="#/">All</a> · <a href="#/active">Active</a> · <a href="#/done">Done</a></nav>
   </main>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script>
     // ---- fake server: exactly what a real backend would send ----
