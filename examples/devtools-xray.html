@@ -45,7 +45,7 @@
       <div class="row" style="justify-content:space-between">
         <div>
           <h1>dmax 3D X-Ray DevTools (<code>dm-tools.js</code>)</h1>
-          <p>Drop <code>&lt;script src="dm-tools.js"&gt;&lt;/script&gt;</code> on any dmax page. Tilt the live viewport in 3D to expose color-coded backend <strong>Endpoint Ports</strong> underneath, watch slow-mo request/SSE/morph packet cards fly between ports and morphed targets, and inspect signals, <code>data-m-*</code> bindings, wire savings, and FPS.</p>
+          <p>Drop <code>&lt;script src="dm-tools.js"&gt;&lt;/script&gt;</code> on any dmax page. Tilt the live viewport in 3D (or drag the dark void to orbit) to expose color-coded backend <strong>Routes</strong> underneath, watch slow-mo request/SSE/morph packets fly between routes and morphed targets, click any packet mid-air to freeze &amp; inspect it while other traffic keeps moving, and live-edit signals &amp; Web Component props.</p>
         </div>
       </div>
       <div class="row">
@@ -102,15 +102,22 @@
         <div id="alert-banner" class="pill">All regions nominal</div>
       </section>
 
-      <!-- 4. Direct Patch + Multi-Port Controls -->
+      <!-- 4. Direct Patch + Live WC Island -->
       <section class="card" id="direct-card">
-        <h2>4. Interactive Controls &amp; Filtering</h2>
-        <p>While tilted in 3D, click any <strong>Server Port</strong> on the left to isolate traffic for that endpoint, or switch to the <strong>3D Stage</strong> tab to adjust reveal angle, depth, glass transparency, and slow-mo speed.</p>
+        <h2>4. Routes, Solo Focus &amp; Live WC Props</h2>
+        <p>Click any <strong>Route</strong> on the left to isolate its traffic, click any flying packet mid-air to freeze &amp; inspect it, or open the <strong>WC</strong> tab to live-edit <code>&lt;dm-sla-meter&gt;</code> below.</p>
         <div class="row">
           <button type="button" id="ping-health" data-m-get@.click="/api/health">GET /api/health</button>
           <button type="button" class="write" id="purge-cache" data-m-delete@.click="/api/cache/42">DELETE /api/cache/42</button>
         </div>
-        <div id="health-box" class="pill">Ready for endpoint pings</div>
+        <div id="health-box" class="pill">Ready for route pings</div>
+        <template data-m-wc="dm-sla-meter" data-m-wc-props="label target:num healthy:bool">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:13.5px">
+            <span><strong data-m-ex:.="wc.label || 'SLA'"></strong> · target <code data-m-ex:.="wc.target + '%'"></code></span>
+            <span class="pill" data-m-ex:.="wc.healthy ? '✓ Healthy' : '▲ Degraded'"></span>
+          </div>
+        </template>
+        <dm-sla-meter id="sla-1" label="Edge SLA" target="99.9" healthy="true"></dm-sla-meter>
       </section>
     </div>
   </main>

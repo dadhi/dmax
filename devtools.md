@@ -12,20 +12,22 @@ On the example pages, click the `⚡` button in the top navigation bar (or appen
 ## What It Tracks
 - **Traffic & SSE Timeline:** Non-invasively intercepts `fetch()` (including streaming `ReadableStream` SSE frames and fake in-page servers), direct `applyDmaxPatchElements`, and `applyDmaxPatchSigs`. Classifies every packet as `GET`, `WRITE` (`POST`/`PUT`/`PATCH`/`DELETE`), `SSE`, `MORPH`, or `SIGNAL`, with payload excerpts, byte counts, and morph/request timing.
 - **Signals & `_wc` Scopes:** Inspects live `dm.*` signals and per-host `_wc` component scopes with live search and inline editing via `dmSet`.
-- **DM Attributes Explorer:** Lists every `[data-m-*]` element on the page; click any entry to scroll to and pulse-highlight that element.
-- **Metrics & Wire Efficiency:** Displays runtime transfer/compressed size, cumulative wire bytes, live `gzip` compression ratio (via `CompressionStream` when supported), wire bytes saved vs full-page reload, median morph duration, and dual FPS (`base` vs `3D stage`).
+- **Web Components (`WC` tab):** Lists every custom element and `data-m-si:_wc` host (`Light`, `Shadow`, `Scope`), lets you live-edit boolean/number/string props directly on the host, and offers a **3D WC Tags** overlay to highlight WC islands on the tilted page.
+- **DM Attributes (`Attrs` tab):** Lists every `[data-m-*]` element on the page; click any entry to scroll to and pulse-highlight that element.
+- **Metrics & Wire Efficiency:** Fixed-height, zero-jitter `tabular-nums` strip displaying FPS (`3D` vs `base` in tooltip), cumulative wire bytes + live `gzip` compression ratio (`CompressionStream`), wire bytes saved vs full-page reload, runtime bundle size, and morph count/ms.
 
 ## 3D X-Ray Traffic Stage
 Toggle **◫** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
-- Entering **3D X-Ray** automatically **minimizes the drawer to a compact, fixed-width telemetry pill** (`⚡ 60fps · 19.3KB · 14`, with full breakdown in its tooltip) so the tilted 3D page + Server Ports + slow-mo packets own the viewport without distraction.
-- The **DevTools HUD** stays subtle, icon-first (explanations live in tooltips), flat, and upright, with a direct **HUD opacity (`α`)** slider in the header so you can see right through the tool window while `<body>` stays 100% interactive in 3D.
-- Underneath/beside the tilted page, a **Server Ports** plane reveals color-coded ports per normalized endpoint; click any port to filter both timeline and 3D traffic.
-- Slow-mo **3D packet cards** fly along curved lanes between source/target elements and server ports, pulsing fading color-graded **morph impact outlines** on morphed targets.
-- Use the **3D** tab's compact 2-column sliders (`Angle`, `Pitch`, `Shift`, `Depth`, `Scale`, `Page α`, `HUD α`, `Speed`), toggles (`Lanes`, `Rings`, `Labels`), or presets (`Side`, `Deep`, `Iso`, `Flip`, `Flat`).
+- Entering **3D X-Ray** automatically **minimizes the drawer to a compact, fixed-width telemetry pill** (`⚡ 60fps · 19.3KB · 14`, full breakdown in tooltip) alongside quick **Solo (`◉`)** and **Speed (`0.25×`)** pills so the tilted 3D page + Routes plane own the viewport.
+- **First-class HUD Opacity (`α`) & Packet Speed (`⏱`):** Both sit directly in the drawer header (`0.05×` ultra-slow up to `1.2×`, rescaling in-flight packets live). Toggle **Solo (`◉`)** to drop competing non-frozen packets whenever new traffic launches.
+- **Click any flying packet mid-air to freeze & inspect it** right where it is (`▶ Go` releases it to finish flying, `⌖ Target` scrolls to its morphed element, `×` drops it) while all other traffic and page interactions keep running around it.
+- **Zero off-screen mystery packets:** Target anchors and bezier lanes stay strictly clamped inside the visible viewport; targets scrolled above/below view show a clickable `↑` / `↓` edge indicator to scroll straight to them.
+- **Direct 3D orbit:** Drag anywhere on the dark 3D background void to adjust Reveal Angle and Pitch directly, or use the **3D** tab's compact 2-column sliders (`Angle`, `Pitch`, `Shift`, `Depth`, `Scale`, `Page α`, `HUD α`, `Speed`), toggles (`Solo`, `Lanes`, `Rings`, `Labels`, `WCs`), and presets (`Side`, `Deep`, `Iso`, `Flip`, `Flat`).
+- Underneath/beside the tilted page, the **Routes** plane lists color-coded backend routes; click any route to filter both the timeline and 3D traffic.
 
 ## Programmatic API (`window.dmTools`)
 - `dmTools.open()` / `close()` / `toggle()`
 - `dmTools.set3d(on)` / `toggle3d()`
-- `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, hudOpacity, slowMo, showLanes, showOutlines, showExcerpts })`
+- `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, hudOpacity, slowMo, solo, showLanes, showOutlines, showExcerpts, showWcs })`
 - `dmTools.setFilter({ kind, endpoint, query })`
 - `dmTools.replay(eventId?)`, `dmTools.highlight(elOrSel, kind?, label?)`, `dmTools.pause(on?)`, `dmTools.clear()`, `dmTools.getState()`, `dmTools.destroy()`
