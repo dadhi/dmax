@@ -105,6 +105,8 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(host.style.getPropertyValue('--hud-op'), '0.6', 'setView updates --hud-op tool window transparency')
   assert(sr.getElementById('dmt-server').classList.contains('show'), '3D Routes plane shows in 3D mode')
   assert(sr.getElementById('dmt-server').textContent.includes('Routes'), 'Routes label used instead of Ports')
+  assert(sr.getElementById('dmt-horizon').classList.contains('show') && sr.getElementById('dmt-horizon').textContent.includes('SERVER') && sr.getElementById('dmt-horizon').textContent.includes('DOM'), '3D depth horizon shows SERVER / WIRE / DOM axis')
+  assert(sr.getElementById('dmt-void').classList.contains('show') && sr.getElementById('dmt-void').querySelectorAll('.dmt-sbar').length >= 1, '3D bottom-left void renders clickable traffic sparkline')
 
   window.dmTools.replay()
   await wait(30)
