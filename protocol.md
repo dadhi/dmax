@@ -325,7 +325,7 @@ app.MapGet("/stream", async (HttpContext ctx) =>
 
     await Task.Delay(250, ctx.RequestAborted);
 
-    await Sse(ctx.Response, "dm-elements", new { selector = "#status", html = "<span id=\"status\">ok</span>", mode = "outer" }, ctx.RequestAborted);
+    await ctx.Response.WriteAsync("event: dm-elements\ndata: selector #status\ndata: mode outer\ndata: html <span id=\"status\">ok</span>\n\n", ctx.RequestAborted);
     await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
 });
 
@@ -354,11 +354,7 @@ use tokio_stream::StreamExt;
 async fn stream_dm() -> Sse<impl futures::Stream<Item = Result<Event, Infallible>>> {
     let items = vec![
         Ok(Event::default().event("dm-signals").data(json!({"req":{"busy":true}}).to_string())),
-        Ok(Event::default().event("dm-elements").data(json!({
-            "selector":"#status",
-            "html":"<span id=\"status\">ok</span>",
-            "mode":"outer"
-        }).to_string())),
+        Ok(Event::default().event("dm-elements").data("selector #status\nmode outer\nhtml <span id=\"status\">ok</span>")),
     ];
     Sse::new(stream::iter(items).throttle(Duration::from_millis(250)))
 }

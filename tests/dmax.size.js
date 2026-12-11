@@ -4,7 +4,7 @@ const path = require('path');
 
 const dmaxPath = path.join(__dirname, '..', 'dmax.js');
 const limitsPath = path.join(__dirname, 'dmax.size.limits.json');
-const source = fs.readFileSync(dmaxPath, 'utf8');
+const source = fs.readFileSync(dmaxPath, 'utf8').replace(/\r\n/g, '\n');
 const lineParts = source.split(/\r?\n/);
 if (lineParts[lineParts.length - 1] === '') lineParts.pop(); // keep real blank lines, ignore split's trailing empty item
 const lines = lineParts.length;

@@ -22,6 +22,7 @@ Links:
 ## Design
 
 - tiny, HTML-first, signal-driven, batteries-included, no build step
+- the server owns application state: when the server sends markup, morphing makes the DOM match it (including unfocused form controls); client signals hold local UI state (filters, dialogs, drafts, request status) and opt-in bindings
 - working order: semantic HTML, then CSS, then dmax for dataflow, then imperative JS only at foreign-library boundaries
 - few small orthogonal features over many special cases
 - read-source mods compose as a pipeline (left-to-right): selectors (`^el`, `^sel`, `^sel-all`) pick a value source, transforms (`^attrs`) map it, `^` extracts a sub-path or array index
@@ -334,7 +335,7 @@ A clean CQRS split where the read model arrives over SSE and writes are POSTed a
 <button data-m-post@.click+id="/api/cmd/delete">Delete</button>
 ```
 
-Works for dashboards refreshed via SSE, collaborative editors (server is source of truth), and hypermedia apps where the server renders. Local-only state (form drafts, UI toggles) can still live in `data-m-si` and never touch the server.
+Works for dashboards refreshed via SSE, collaborative editors, and hypermedia apps where the server is the source of truth: commands ask the server, and the server's render decides the new state (no speculative client mutations fighting server updates). Local-only UI state (filters, dialogs, drafts) lives in `data-m-si` / `_wc` and never touches the server unless explicitly sent.
 
 ## Special triggers and targets
 
@@ -422,24 +423,24 @@ Exact byte counts (deterministic):
 
 | Library | Raw | Gzip (`-9`) | Brotli (`-11`) | Included in bundle |
 | --- | ---: | ---: | ---: | --- |
-| `dmax` (`dist/dmax.min.js`) | 50.0 KB | 20.6 KB | 18.6 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
-| `dmax` (`dmax.js` source) | 111.5 KB | 33.6 KB | 29.1 KB | unminified source |
+| `dmax` (`dist/dmax.min.js`) | 49.9 KB | 20.6 KB | 18.8 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
+| `dmax` (`dmax.js` source) | 110.9 KB | 33.7 KB | 29.2 KB | unminified source |
 | Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph |
-| `fixi` + `paxi` + `ssexi` | 9.0 KB | 3.2 KB | 2.8 KB | actions, SSE, morph (no signal store, lists, or components) |
+| `fixi` + `paxi` + `ssexi` | 9.2 KB | 3.2 KB | 2.8 KB | actions, SSE, morph (no signal store, lists, or components) |
 
 ### Runtime latency (real headless Chrome)
 
-Environment: Chrome `158.0.8127.107`, Node `v24.19.0`, Intel Core i7-1255U (`win32 x64`), CPU `1x`.  
-Method: `5` interleaved rounds (rotating framework order each round to cancel CPU boost drift) × (`8` warmup + `30` measured) = `150` samples per cell in fresh tabs. Every iteration verifies exact DOM sums/row counts and measures event arrival through DOM update + forced Blink style/layout flush (`p50` / `p95` ms, lower is better).
+Environment: Chrome `158.0.8127.108`, Node `v24.18.0`, Intel Core i9-8950HK (`win32 x64`), CPU `1x`.  
+Method: `3` interleaved rounds (rotating framework order each round to cancel CPU boost drift) × (`8` warmup + `30` measured) = `90` samples per cell in fresh tabs. Every iteration verifies exact DOM sums/row counts and measures event arrival through DOM update + forced Blink style/layout flush (`p50` / `p95` ms, lower is better).
 
 | Scenario | `dmax` p50 (p95) | Datastar `1.0.5` p50 (p95) | `fixi+paxi+ssexi` p50 (p95) | Notes |
 | --- | ---: | ---: | ---: | --- |
-| `full-morph-small` (32×32 grid, ~80 KB, 1 cell changed) | **3.8 (6.5) ms** | 6.3 (9.2) ms | 7.1 (10.6) ms | DOM-only p50: `2.2` vs `4.6` vs `5.8` ms; after the morph, edited unfocused form controls show the server's markup in 4/4 with `dmax`, 3/4 with Datastar (it keeps the checkbox), 1/4 with fixi+paxi+ssexi |
-| `full-morph-small` with `data-m-v` *(dmax opt-in)* | **3.2 (5.7) ms** | — | — | per-row `data-m-v` version token skips unchanged row subtrees (`1.7` ms DOM-only) |
-| `full-morph-large` (32×32 grid, ~80 KB, 220 cells changed) | **8.3 (14.8) ms** | 15.9 (24.8) ms | 10.8 (19.8) ms | DOM-only p50: `3.8` vs `11.1` vs `6.6` ms |
-| `keyed-prepend-100` (100-row keyed table, prepend 1) | **1.0 (2.1) ms** | 1.5 (3.0) ms | 1.7 (2.8) ms | O(1) prepend fast-path without allocating a key map (`0.7` vs `1.1` vs `1.3` ms DOM-only) |
-| `pointed-oob-4` (4 targeted SSE fragments) | **1.0 (2.5) ms** | 1.2 (2.1) ms | 1.1 (2.2) ms | DOM-only p50: `0.2` vs `0.5` vs `0.3` ms |
-| `signals-fanout-200` (1 click → 200 bound spans) | **1.1 (2.0) ms** | 1.8 (3.6) ms | — | in-place `Text.nodeValue` update + direct value pass (`0.3` vs `0.7` ms DOM-only) |
+| `full-morph-small` (32×32 grid, ~44 KB, 1 cell changed) | **6.1 (9.0) ms** | 13.2 (17.3) ms | 11.7 (20.0) ms | DOM-only p50: `3.5` vs `10.7` vs `9.7` ms; server-owned unfocused form controls match markup in 4/4 with `dmax`, 3/4 with Datastar (keeps checkbox), 1/4 with fixi+paxi+ssexi |
+| `full-morph-small (data-m-v stubs)` *(dmax opt-in)* | **3.5 (5.9) ms** | — | — | unchanged rows sent as empty stubs `<tr id="row-r" data-m-v="r-0"></tr>` (~4.8 KB wire, -89% bytes; `1.0` ms DOM-only, 3.5× faster than full HTML) |
+| `full-morph-large` (32×32 grid, ~44 KB, 220 cells changed) | **13.4 (22.1) ms** | 33.9 (48.7) ms | 21.0 (33.6) ms | DOM-only p50: `7.0` vs `24.1` vs `13.6` ms |
+| `keyed-prepend-100` (100-row keyed table, prepend 1) | **2.4 (3.1) ms** | 3.0 (4.5) ms | 3.4 (5.7) ms | O(1) prepend fast-path without allocating a key map (`1.5` vs `2.3` vs `2.8` ms DOM-only) |
+| `pointed-oob-4` (4 targeted SSE fragments) | **1.2 (2.1) ms** | 2.6 (3.9) ms | 1.9 (3.0) ms | DOM-only p50: `0.2` vs `0.8` vs `0.4` ms |
+| `signals-fanout-200` (1 click → 200 bound spans) | **2.5 (3.4) ms** | 2.7 (4.2) ms | — | in-place `Text.nodeValue` update + direct value pass (`0.6` vs `0.7` ms DOM-only) |
 
 Reproduce locally:
 
