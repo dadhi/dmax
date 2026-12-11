@@ -348,3 +348,39 @@ test('morphChildren non-moveBefore fallback preserves open modal dialog and open
   assert.strictEqual(dlg.open, true)
   assert.strictEqual(popReopened, 1, 'popover reopened after non-moveBefore insertBefore')
 })
+
+test('Light-DOM projectSlots projects plain text nodes while preserving whitespace-only fallback', async () => {
+  const { document } = await page(`
+    <template data-m-wc="x-badge"><em class="b"><slot>Default</slot></em></template>
+    <x-badge id="b1">New!</x-badge>
+    <x-badge id="b2">   </x-badge>
+  `)
+  assert.strictEqual(document.querySelector('#b1 em.b').textContent, 'New!')
+  assert.strictEqual(document.querySelector('#b2 em.b').textContent, 'Default')
+})
+
+test('formAssociated syncs FormValue on directive _wc.value writes and setup ctx.sub() reacts & cleans up', async () => {
+  const { window, document } = await page('<div id="w"></div>')
+  const synced = [], seen = []
+  window.HTMLElement.prototype.attachInternals = function () {
+    return { setFormValue: (v) => synced.push(v), states: new Set() }
+  }
+  window.dmWc('x-input-sub', '<input data-m-ex:.value="wc.value || \'\'" data-m-ex:_wc.value@.input="el.value">', {
+    props: 'value', mode: 'open', formAssociated: true,
+    setup(_host, { sub }) { sub('value', (v) => seen.push(v)) }
+  })
+  const el = document.createElement('x-input-sub')
+  el.setAttribute('value', 'init')
+  document.getElementById('w').appendChild(el)
+  assert.deepStrictEqual(synced, ['init'])
+  assert.deepStrictEqual(seen, ['init'])
+  const inp = el.shadowRoot.querySelector('input')
+  inp.value = 'typed'
+  inp.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.deepStrictEqual(synced, ['init', 'typed'])
+  assert.deepStrictEqual(seen, ['init', 'typed'])
+  el.remove()
+  await flush()
+  window.dmSetHost(el, 'value', 'after-remove')
+  assert.deepStrictEqual(seen, ['init', 'typed'], 'sub() cleaned up on disconnect')
+})

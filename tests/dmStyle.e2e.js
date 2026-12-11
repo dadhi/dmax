@@ -437,6 +437,21 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   autoPin.off()
   assert.strictEqual(mqListeners.size, 0, 'off() removes matchMedia listener')
 
+  // Dual-mode light-dark() CSS export + 3-way Light -> Dark -> Auto panel cycle
+  const dualCss = window.dmStyle.exportCss(window.dmStyle.initVals(), window.dmStyle.defs, { dual: true })
+  assert(dualCss.includes('color-scheme: light dark;'), 'dual export emits light dark color-scheme')
+  assert(dualCss.includes('--bg: light-dark('), 'dual export emits light-dark() color pairs')
+  assert(dualCss.includes('@media (prefers-color-scheme: dark)'), 'dual export emits dark media block for shadows')
+  assert(!dualCss.includes('--space-1: light-dark('), 'dual export keeps identical layout vars plain')
+  const modeBtn = findInPanel('.mode-btn')
+  window.dmSet('style', window.dmStyle.deriveTheme({ mode: 'light' }))
+  modeBtn.click()
+  await waitFor(() => window.dm.style.mode === 'dark')
+  modeBtn.click()
+  await waitFor(() => window.dm.style.mode === 'auto')
+  modeBtn.click()
+  await waitFor(() => window.dm.style.mode === 'light')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

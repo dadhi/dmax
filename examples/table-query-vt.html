@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — URL-synced filter, sort &amp; stateful reorder</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --panel: #fff; --accent: oklch(55% .18 257); --warn: oklch(58% .16 65); --good: oklch(48% .16 150) }
+    * { box-sizing: border-box }
+    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
+    main { margin: 0 auto; max-width: 54rem; padding: 1.25rem; display: grid; gap: 1rem }
+    h1 { margin: 0 0 .25rem; font-size: 1.45rem }
+    p { margin: 0; color: var(--muted) }
+    code { font: 13px ui-monospace, Consolas, monospace }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; padding: .85rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: .8rem }
+    input[type=search], select { font: inherit; padding: .38rem .6rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--panel); color: var(--ink) }
+    input[type=search] { flex: 1 1 12rem }
+    button { font: inherit; padding: .3rem .65rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--bg); color: var(--ink); cursor: pointer; font-size: 13.5px }
+    button:hover { border-color: var(--accent) }
+    .url-pill { font: 12.5px/1.3 ui-monospace, Consolas, monospace; padding: .25rem .55rem; border-radius: .45rem; background: oklch(95% .01 255); color: var(--muted); overflow-wrap: anywhere }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: .8rem; overflow: hidden }
+    th, td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top }
+    th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: oklch(97% .006 250) }
+    tr:last-child td { border-bottom: 0 }
+    .tag { display: inline-block; padding: .08rem .45rem; border-radius: 999px; font-size: 12px; font-weight: 600 }
+    .tag.open { background: oklch(93% .05 150); color: var(--good) }
+    .tag.blocked { background: oklch(94% .05 65); color: var(--warn) }
+    details summary { cursor: pointer; font-weight: 550 }
+    details p { margin-top: .35rem; font-size: 13.5px }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap }
+  </style>
+</head>
+<body>
+  <main data-m-si^query='{"q":"","status":"all","sort":"votes"}'
+        data-m-get^vt^debounce.120@_init@q@status@sort+q+status+sort="/api/issues">
+    <header>
+      <h1>URL-synced filter, sort &amp; stateful reorder</h1>
+      <p>Combines <code>data-m-si^query</code> (live URL query sync + <code>popstate</code> Back/Forward reset to defaults), <code>data-m-get^vt</code> (View Transitions on morph), and keyed <code>id</code> morphing via <code>Node.moveBefore</code>. Open any row's <code>&lt;details&gt;</code> note, then upvote or re-sort — the expanded row moves in place without collapsing.</p>
+    </header>
+
+    <div class="bar">
+      <input id="q-inp" type="search" placeholder="Filter issues…" aria-label="Filter issues"
+             data-m-ex:.value="dm.q" data-m-ex:q@.input="el.value">
+      <select id="status-sel" aria-label="Filter by status"
+              data-m-ex:.value="dm.status" data-m-ex:status@.change="el.value">
+        <option value="all">All statuses</option>
+        <option value="open">Open</option>
+        <option value="blocked">Blocked</option>
+      </select>
+      <select id="sort-sel" aria-label="Sort order"
+              data-m-ex:.value="dm.sort" data-m-ex:sort@.change="el.value">
+        <option value="votes">Sort: Most votes</option>
+        <option value="title">Sort: Title A–Z</option>
+      </select>
+      <button type="button" id="reset-btn" data-m-ex@.click="(dmSet({ q: '', status: 'all', sort: 'votes' }))">Reset</button>
+    </div>
+
+    <div class="url-pill">URL query: <strong id="url-out" data-m-ex:.@q@status@sort="location.search || '(default)'"></strong></div>
+
+    <table>
+      <thead><tr><th>Issue (expand &amp; re-sort)</th><th>Status</th><th>Votes</th></tr></thead>
+      <tbody id="issues"><tr><td colspan="3" style="color:var(--muted)">Loading…</td></tr></tbody>
+    </table>
+  </main>
+
+  <script src="./nav.js"></script>
+  <script src="../dmax.js"></script>
+  <script>
+    const sse = (ev, html) => `event: ${ev}\ndata: ${html}\n\n`
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+    const issues = [
+      { id: 1, title: 'Project text nodes in Light-DOM slots', status: 'open', votes: 14, note: 'Allows <dm-badge>New</dm-badge> without a wrapper span.' },
+      { id: 2, title: 'Sync FormValue on _wc.value directives', status: 'open', votes: 11, note: 'Eliminates manual input listeners inside form-associated WCs.' },
+      { id: 3, title: 'Dual light-dark() CSS export in Style Studio', status: 'blocked', votes: 12, note: 'Emits color-scheme: light dark + media shadow overrides.' },
+      { id: 4, title: 'Reset missing ^query params on popstate', status: 'open', votes: 9, note: 'Hitting browser Back from ?q=foo to / restores default "".' },
+      { id: 5, title: 'Multipart FormData + SubmitEvent.submitter', status: 'blocked', votes: 7, note: 'Supports binary uploads and multi-button Save Draft / Publish forms.' }
+    ]
+
+    const row = (it) => `<tr id="issue-${it.id}" data-m-si:_wc='{"open":false}' style="view-transition-name:issue-${it.id}"><td><details data-m-ex@.^rw@_wc.open><summary>${esc(it.title)}</summary><p>${esc(it.note)}</p></details></td><td><span class="tag ${it.status}">${it.status}</span></td><td class="num"><strong class="v">${it.votes}</strong> <button type="button" data-m-post^vt@.click+q+status+sort="/api/issues/${it.id}/vote">+1</button></td></tr>`
+
+    const render = (q, status, sort) => {
+      const needle = (q || '').trim().toLowerCase()
+      const list = issues
+        .filter((x) => (status === 'all' || !status || x.status === status) && (!needle || x.title.toLowerCase().includes(needle) || x.note.toLowerCase().includes(needle)))
+        .sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : (b.votes - a.votes || a.id - b.id))
+      return `<tbody id="issues">${list.length ? list.map(row).join('') : '<tr><td colspan="3" style="color:var(--muted)">No matching issues.</td></tr>'}</tbody>`
+    }
+
+    const LAG = +new URLSearchParams(location.search).get('ms') || 30
+    const realFetch = window.fetch && window.fetch.bind(window)
+    window.fetch = async (url, init = {}) => {
+      const u = new URL(url, location.href), m = init.method || 'GET'
+      if (m === 'GET' && /\/api\/issues$/.test(u.pathname)) {
+        await new Promise((r) => setTimeout(r, LAG))
+        const body = sse('dm-element', render(u.searchParams.get('q'), u.searchParams.get('status'), u.searchParams.get('sort')))
+        return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => body }
+      }
+      const vm = m === 'POST' && /\/api\/issues\/(\d+)\/vote$/.exec(u.pathname)
+      if (vm) {
+        const it = issues.find((x) => x.id === +vm[1])
+        if (it) it.votes++
+        let params = {}
+        try { params = JSON.parse(init.body || '{}') } catch (_) {}
+        const body = sse('dm-element', render(params.q, params.status, params.sort))
+        return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => body }
+      }
+      return realFetch(url, init)
+    }
+  </script>
+</body>
+</html>

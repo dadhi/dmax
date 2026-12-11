@@ -8,19 +8,15 @@ const { minify } = require('terser')
 const { minifySync: oxcMinify } = require('oxc-minify')
 
 const ROOT = path.join(__dirname, '..')
-const SRC = path.join(ROOT, 'dmax.js')
-const OUT = path.join(ROOT, 'dist', 'dmax.min.js')
-const OUT_GZ = path.join(ROOT, 'dist', 'dmax.min.js.gz')
-const OUT_BR = path.join(ROOT, 'dist', 'dmax.min.js.br')
+const DIST = path.join(ROOT, 'dist')
 
 // Internal-only dmax AST/subscription fields (never DOM/Web API or user-visible trig.{kind,root,path})
 const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|isSi|isEv|isSp|mods|trig|sp)$/
 
-;(async () => {
-  const raw = fs.readFileSync(SRC, 'utf8')
-  const wrapped = `(() => {\n${raw}\n})();`
-  // Stage 1: Terser performs aggressive multi-pass unsafe transforms + internal property mangling inside the IIFE.
-  const tOut = await minify(wrapped, {
+async function buildOne(srcName, outBase, { wrap = false, mangleProps = null } = {}) {
+  const raw = fs.readFileSync(path.join(ROOT, srcName), 'utf8')
+  const input = wrap ? `(() => {\n${raw}\n})();` : raw
+  const tOut = await minify(input, {
     compress: {
       passes: 5,
       ecma: 2022,
@@ -35,25 +31,30 @@ const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|
       hoist_funs: true,
       keep_fargs: false
     },
-    mangle: { properties: { regex: INTERNAL_PROPS_RE } },
+    mangle: mangleProps ? { properties: { regex: mangleProps } } : true,
     format: { comments: false, ecma: 2022 }
   })
-  if (!tOut.code) throw new Error('Terser returned empty output')
-  // Stage 2: oxc-minify converts const -> let and merges adjacent declarations (Terser leaves ~350 consts unmerged).
-  const oOut = oxcMinify('dmax.js', tOut.code, { compress: { target: 'es2022' }, mangle: { toplevel: true } })
-  if (!oOut.code) throw new Error('oxc-minify returned empty output')
+  if (!tOut.code) throw new Error(`Terser returned empty output for ${srcName}`)
+  const oOut = oxcMinify(srcName, tOut.code, { compress: { target: 'es2022' }, mangle: { toplevel: true } })
+  if (!oOut.code) throw new Error(`oxc-minify returned empty output for ${srcName}`)
 
-  fs.mkdirSync(path.dirname(OUT), { recursive: true })
+  fs.mkdirSync(DIST, { recursive: true })
+  const out = path.join(DIST, outBase)
   const minBuf = Buffer.from(oOut.code + '\n')
   const gzBuf = zlib.gzipSync(minBuf, { level: 9 })
   const brBuf = zlib.brotliCompressSync(minBuf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } })
-  fs.writeFileSync(OUT, minBuf)
-  fs.writeFileSync(OUT_GZ, gzBuf)
-  fs.writeFileSync(OUT_BR, brBuf)
-  console.log(`dmax.js: ${Buffer.byteLength(raw)} bytes`)
-  console.log(`dist/dmax.min.js: ${minBuf.length} bytes`)
-  console.log(`dist/dmax.min.js.gz: ${gzBuf.length} bytes`)
-  console.log(`dist/dmax.min.js.br: ${brBuf.length} bytes`)
+  fs.writeFileSync(out, minBuf)
+  fs.writeFileSync(out + '.gz', gzBuf)
+  fs.writeFileSync(out + '.br', brBuf)
+  console.log(`${srcName}: ${Buffer.byteLength(raw)} bytes`)
+  console.log(`dist/${outBase}: ${minBuf.length} bytes`)
+  console.log(`dist/${outBase}.gz: ${gzBuf.length} bytes`)
+  console.log(`dist/${outBase}.br: ${brBuf.length} bytes`)
+}
+
+;(async () => {
+  await buildOne('dmax.js', 'dmax.min.js', { wrap: true, mangleProps: INTERNAL_PROPS_RE })
+  await buildOne('dm-style.js', 'dm-style.min.js')
 })().catch(err => {
   console.error(err && err.stack ? err.stack : err)
   process.exit(1)

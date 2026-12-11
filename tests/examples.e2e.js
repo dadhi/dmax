@@ -445,6 +445,49 @@ const pages = {
     $('#mode-auto').click()
     await until(() => window.dm.style.mode === 'auto')
     assert($('#inline-demo-mount demo-viz-panel'), 'Recipe B mounts live inline toolbar demo')
+    $('#export-dual-btn').click()
+    await until(() => $('#export-preview').textContent.includes('light-dark('))
+    p.finish()
+  },
+
+  async 'form-upload'() {
+    const p = await load('form-upload', '?ms=5')
+    const { $, $$, window } = p
+    assert($('nav.dm-ex-nav'), 'form-upload injects shared nav')
+    // Test Save Draft submitter with default form-associated Shadow WC tag
+    const draftBtn = $('button[value="draft"]'), pubBtn = $('button[value="publish"]')
+    const form = $('#composer')
+    form.dispatchEvent(Object.assign(new window.Event('submit', { bubbles: true, cancelable: true }), { submitter: draftBtn }))
+    await until(() => $('#wire-log').textContent.includes('"intent": "draft"'))
+    const log1 = JSON.parse($('#wire-log').textContent)
+    assert.strictEqual(log1.bodyType, 'FormData (multipart)')
+    assert.strictEqual(log1.manualContentType, null)
+    assert.strictEqual(log1.intent, 'draft')
+    // Update title & submit via Publish button
+    $('input[name="title"]').value = 'Shipped 1.2'
+    form.dispatchEvent(Object.assign(new window.Event('submit', { bubbles: true, cancelable: true }), { submitter: pubBtn }))
+    await until(() => $('#wire-log').textContent.includes('"intent": "publish"'))
+    assert.strictEqual($$('#posts li').length, 2)
+    p.finish()
+  },
+
+  async 'table-query-vt'() {
+    const p = await load('table-query-vt', '?ms=5')
+    const { $, $$, fire, window } = p
+    await until(() => $$('#issues tr[id^=issue-]').length === 5)
+    // Open <details> on issue-3 and upvote it above issue-1 (reorder via morph)
+    const det = $('#issue-3 details')
+    det.open = true; fire(det, 'toggle')
+    for (let i = 0; i < 3; i++) $('#issue-3 button').click()
+    await until(() => $$('#issues tr[id^=issue-]')[0].id === 'issue-3')
+    assert.strictEqual($('#issue-3 details'), det, 'reordered row reused same <details> element')
+    assert.strictEqual(det.open, true, 'expanded <details> stayed open across reorder')
+    // Filter via ^query and verify popstate resets removed param back to default
+    const inp = $('#q-inp')
+    inp.value = 'popstate'; fire(inp, 'input')
+    await until(() => $$('#issues tr[id^=issue-]').length === 1 && window.dm.q === 'popstate')
+    window.dispatchEvent(new window.PopStateEvent('popstate'))
+    await until(() => window.dm.q === '' && $$('#issues tr[id^=issue-]').length === 5)
     p.finish()
   }
 }

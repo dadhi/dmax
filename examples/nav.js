@@ -9,7 +9,9 @@
         { file: 'contact-edit.html', title: 'Contacts: Edit Dialog', blurb: 'Native <dialog> + commandfor, client rules & debounced server validation.' },
         { file: 'todos-live.html', title: 'Todos: Live CQRS', blurb: 'Multi-viewer SSE stream, data-m-v row skipping, CSS-only filtering.' },
         { file: 'job-progress.html', title: 'Job Progress Stream', blurb: 'One streaming POST driving <progress>, append-only log, and Cancel abort.' },
-        { file: 'metrics-live.html', title: 'Live Metrics Dashboard', blurb: 'Live SSE feed, zero-JS SVG sparkline WC, and @_interval polling.' }
+        { file: 'metrics-live.html', title: 'Live Metrics Dashboard', blurb: 'Live SSE feed, zero-JS SVG sparkline WC, and @_interval polling.' },
+        { file: 'form-upload.html', title: 'Multipart & Multi-Button Form', blurb: 'Native FormData(form, submitter), binary file uploads, and form-associated WC.' },
+        { file: 'table-query-vt.html', title: 'URL Query, Sort & Reorder', blurb: 'data-m-si^query + popstate reset, ^vt view transitions, and stateful moveBefore.' }
       ]
     },
     {

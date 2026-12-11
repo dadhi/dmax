@@ -482,7 +482,20 @@
     return next
   }
 
-  const exportCss = (vals, list = dmStyle.defs) => {
+  const IS_COLOR_VAL = /^(?:oklch\(|#[0-9a-f]{3,8}$|rgb|hsl)/i
+  const exportCss = (vals, list = dmStyle.defs, opts) => {
+    if (opts && opts.dual && hasStd(list)) {
+      const lv = valsToVars(patchMeta(vals, { mode: 'light' }), list), dv = valsToVars(patchMeta(vals, { mode: 'dark' }), list)
+      const rootLines = ['  color-scheme: light dark;'], darkLines = []
+      for (const k of Object.keys(lv)) {
+        if (k === 'color-scheme') continue
+        const a = lv[k], b = dv[k]
+        if (a === b) rootLines.push(`  ${k}: ${a};`)
+        else if (IS_COLOR_VAL.test(a) && IS_COLOR_VAL.test(b)) rootLines.push(`  ${k}: light-dark(${a}, ${b});`)
+        else { rootLines.push(`  ${k}: ${a};`); darkLines.push(`    ${k}: ${b};`) }
+      }
+      return `:root {\n${rootLines.join('\n')}\n}` + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  :root {\n${darkLines.join('\n')}\n  }\n}` : '')
+    }
     const vars = valsToVars(vals, list)
     return ':root {\n' + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}'
   }
@@ -515,8 +528,8 @@
     return next
   }
 
-  const copy = (vals, list = dmStyle.defs) => {
-    const css = exportCss(vals, list), writeText = navigator.clipboard && navigator.clipboard.writeText
+  const copy = (vals, list = dmStyle.defs, opts) => {
+    const css = exportCss(vals, list, opts), writeText = navigator.clipboard && navigator.clipboard.writeText
     if (typeof writeText === 'function') try { const p = writeText.call(navigator.clipboard, css); if (p && p.catch) p.catch(() => {}) } catch (_) {}
     return css
   }
@@ -749,7 +762,7 @@
     const toolsBar = `<div class="tools"><button type="button" data-m-ex:${signal}@.click="(dmStyle.copy(${sigJs}, dmStyle.panels['${name}']), ${sigJs})">copy styles</button><button type="button" data-m-ex:${signal}@.click="dmStyle.promptImport(${sigJs}, dmStyle.panels['${name}'])">import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
     const fineGrained = `${toolsBar}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
     const tier3 = isStandard ? `<details class="sec" data-tier="3"><summary>Fine-Grain Tokens &amp; Export</summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
-    const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Toggle light or dark mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (dmStyle.valsToVars(${sigJs})['color-scheme'] === 'dark') ? 'light' : 'dark' })"></button>` : ''
+    const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Cycle light, dark, or auto mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'auto' : (${sigJs} && ${sigJs}.mode === 'auto') ? 'light' : 'dark' })"></button>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
     const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.title@${signal}="dmStyle.contrastHelp(val)"><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'text')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'text')"></span><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'accent')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'accent')"></span></div>` : ''
