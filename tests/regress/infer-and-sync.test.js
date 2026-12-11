@@ -79,7 +79,7 @@ test('data-m-si^query hydrates with type coercion, updates URL, and syncs on pop
   assert.strictEqual(window.location.hash, '#sec')
   window.history.replaceState(null, '', '/?page=2&active=true&keep=1#sec')
   window.dispatchEvent(new window.PopStateEvent('popstate'))
-  assert.deepStrictEqual([window.dm.page, window.dm.active], [2, true])
+  assert.deepStrictEqual([window.dm.page, window.dm.active, window.dm.q], [2, true, ''])
 })
 
 test('@_media subscribes to matchMedia, updates on change, and cleans up on removal', async () => {

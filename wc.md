@@ -101,7 +101,8 @@ dmWc('dm-tag-input', '<input data-m-ex:.value="wc.value || \'\'">', {
   delegatesFocus: true,
   formAssociated: true,   // attaches ElementInternals, auto-syncs `value` via setFormValue
   ignoreChildren: false,  // true => morph updates host attrs only, preserves children
-  setup(host, { root, wc, internals, get, set, emit, state }) {
+  setup(host, { root, wc, internals, get, set, sub, emit, state }) {
+    // sub(path, fn) watches _wc.<path> (or '' for any _wc change) and auto-cleans on disconnect
     // state(name, on) toggles CustomStateSet (:state(name)) via ElementInternals
     // runs on connect; return a cleanup fn called on real disconnect
     return () => { /* dispose listeners/observers */ }

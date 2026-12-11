@@ -194,7 +194,7 @@
     `, {
       props: 'active-node tick:num',
       ignoreChildren: true,
-      setup(host, { set, emit }) {
+      setup(host, { set, emit, sub }) {
         set('panX', 0); set('panY', 0)
         const svg = host.querySelector('svg.graph')
         const ns = 'http://www.w3.org/2000/svg'
@@ -228,9 +228,7 @@
           g.setAttribute('transform', `translate(${px},${py})`)
           for (const [id, c] of circles) c.setAttribute('fill', id === f ? '#2563eb' : '#475569')
         }
-        paint()
-        const onActive = () => paint()
-        host.addEventListener('activeNode', onActive)
+        sub('', paint)
         let drag = null
         const onDown = (e) => {
           if (e.target.closest('circle,text')) return
@@ -239,18 +237,13 @@
         }
         const onMove = (e) => {
           if (!drag) return
-          set('panX', e.clientX - drag.x); set('panY', e.clientY - drag.y); paint()
+          set('panX', e.clientX - drag.x); set('panY', e.clientY - drag.y)
         }
         const onUp = () => { drag = null }
         svg.addEventListener('pointerdown', onDown)
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
-        // Re-paint when Reset Pan button changes _wc.panX
-        const onClick = (e) => { if (e.target.tagName === 'BUTTON') queueMicrotask(paint) }
-        host.addEventListener('click', onClick)
         return () => {
-          host.removeEventListener('activeNode', onActive)
-          host.removeEventListener('click', onClick)
           svg.removeEventListener('pointerdown', onDown)
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)

@@ -67,7 +67,7 @@
       <h2>1. Zero-JS Light-DOM Component + <code>wc.*</code> Auto-Inference</h2>
       <p>Defined solely with <code>&lt;template data-m-wc="dm-counter" data-m-wc-props="count:num step:num label"&gt;</code>. Expressions referencing <code>wc.count</code> and <code>wc.step</code> auto-subscribe to <code>@_wc.*</code> with zero manual triggers. Sibling hosts stay isolated, and mutating attributes via DOM updates <code>_wc</code> live.</p>
       <div class="grid">
-        <dm-counter id="c1" count="3" step="1" label="Apples"><span>Projected light-DOM caption A</span></dm-counter>
+        <dm-counter id="c1" count="3" step="1" label="Apples">Projected light-DOM caption A</dm-counter>
         <dm-counter id="c2" count="20" step="5" label="Credits"></dm-counter>
       </div>
       <div class="row" style="margin-top:.75rem">
@@ -223,21 +223,15 @@
       </style>
       <span class="wrap">
         <span class="hash">#</span>
-        <input data-m-ex:.value="wc.value || ''">
+        <input data-m-ex:.value="wc.value || ''" data-m-ex:_wc.value@.input="el.value">
       </span>
     `, {
       props: 'value',
       mode: 'open',
       delegatesFocus: true,
       formAssociated: true,
-      setup(host, { root, state }) {
-        const sync = () => state('filled', !!(host.value && host.value.trim()))
-        sync()
-        const inp = root.querySelector('input')
-        const onInput = () => { host.value = inp.value; sync() }
-        inp.addEventListener('input', onInput)
-        host.addEventListener('value', sync)
-        return () => { inp.removeEventListener('input', onInput); host.removeEventListener('value', sync) }
+      setup(_host, { sub, state }) {
+        sub('value', (v) => state('filled', !!(v && v.trim())))
       },
       onFormReset(host) { host.value = host.getAttribute('value') || '' },
       onFormDisabled(host, disabled) {

@@ -295,9 +295,9 @@
       if (useQuery && typeof location !== 'undefined') {
         const samples = noProto(); for (const r of roots) samples[r] = _dm.get(r)
         let inPop = 0
-        const readQ = () => {
+        const readQ = (reset) => {
           const qs = new URLSearchParams(location.search)
-          for (const r of roots) { const k = qs.has(r) ? r : qs.has(toName(r, 0)) ? toName(r, 0) : null; if (k) setSiAndNotifySubsNDeep(dKey, mkSi(r), coerceLike(qs.get(k), samples[r]), el) }
+          for (const r of roots) { const k = qs.has(r) ? r : qs.has(toName(r, 0)) ? toName(r, 0) : null; if (k || reset) setSiAndNotifySubsNDeep(dKey, mkSi(r), k ? coerceLike(qs.get(k), samples[r]) : samples[r], el) }
         }
         inPop = 1, readQ(), inPop = 0
         watchRoots(() => {
@@ -307,7 +307,7 @@
           const q = qs.toString()
           try { history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash) } catch (_) {}
         })
-        const onPop = () => { inPop = 1; readQ(); inPop = 0 }
+        const onPop = () => { inPop = 1; readQ(1); inPop = 0 }
         win.addEventListener('popstate', onPop), elSubs?.push({ off: () => win.removeEventListener('popstate', onPop) })
       }
     }
@@ -714,7 +714,7 @@
     const PASSIVE_LISTENER_OPTS = { passive: true }
     const isScrollEv = (ev) => ev === 'touchstart' || ev === 'touchmove' || ev === 'wheel' || ev === 'mousewheel'
     const listenerOpts = (mod, ev) => !(mod.f & MF_PREVENT) && isScrollEv(ev) ? PASSIVE_LISTENER_OPTS : false
-    const ELEMENT_NODE = 1
+    const ELEMENT_NODE = 1, TEXT_NODE = 3
     const invokeSub = (fn, detail, trVal, el, tr, host) => fn(DM, el, tr, tr.isSi ? getSiVal(tr, host || el) : trVal, detail, host ? host._wc : getWcObj(el))
     const invokeBoundSub = (sub, detail = null, host, val = NIL) => sub.fn(DM, sub.el, sub.trig, val !== NIL ? val : sub.trig?.isSi ? getSiVal(sub.trig, host || sub.el) : null, detail, host ? host._wc : sub.view & 2 ? getWcObj(sub.el) : null)
     const onTimerSub = (sub) => { const t = sub.trig.root; try { invokeSub(sub.fn, { tick: sub.tick++, ms: sub.ms, type: t }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`${t} ${sub.ms}ms:`, e?.message ?? e) } }
@@ -1285,7 +1285,10 @@
       const slots = frag.querySelectorAll('slot')
       if (!slots.length) return
       const def = [], named = noProto()
-      for (const ch of Array.from(host.children)) { const sn = ch.getAttribute?.('slot'); (sn ? (named[sn] ??= []) : def).push(ch) }
+      for (const ch of Array.from(host.childNodes)) {
+        if (ch.nodeType === ELEMENT_NODE) { const sn = ch.getAttribute('slot'); (sn ? (named[sn] ??= []) : def).push(ch) }
+        else if (ch.nodeType === TEXT_NODE && ch.nodeValue.trim()) def.push(ch)
+      }
       for (const slot of slots) {
         const list = slot.getAttribute('name') ? named[slot.getAttribute('name')] : def
         if (list?.length && slot.parentNode) { for (const c of list) slot.parentNode.insertBefore(c, slot); slot.remove() }
@@ -1324,7 +1327,7 @@
           for (const [p, attr, type] of propSpecs) {
             if (hasOwn(this, p)) { const v = this[p]; delete this[p]; this._wc[p] = this['$' + p] = v; preSet.push([p, v]) }
             else if (this['$' + p] !== undefined) { this._wc[p] = this['$' + p]; preSet.push([p, this['$' + p]]) }
-            else if (this.hasAttribute(attr)) { const v = coerceProp(this.getAttribute(attr), type); this._wc[p] = this['$' + p] = v; if (p === 'value' && syncForm) syncForm(this, v) }
+            else if (this.hasAttribute(attr)) { const v = coerceProp(this.getAttribute(attr), type); this._wc[p] = this['$' + p] = v }
           }
           if (!hadShadow && !mounted && tpl.content) { const frag = tpl.content.cloneNode(true); if (!shadowMode) projectSlots(this, frag); target.appendChild(frag) }
           WC_MOUNTED.add(this)
@@ -1332,10 +1335,12 @@
           if (shadowMode) wireItClone(target), wireItClone(this)
           else if (!noScan(this)) { for (let i = 0; i < this.children.length; ++i) wireItClone(this.children[i]); wireElAttrs(this) }
           for (const [p, v] of preSet) this[p] = v
+          if (syncForm) dmSub(this, WC_HOST_ROOT + DOT + 'value', (v) => syncForm(this, v))
           if (typeof opts?.setup === 'function') {
             const off = opts.setup(this, {
               root: target, wc: this._wc, internals: this._internals || null,
               get: (p) => dmGetHost(this, p), set: (p, v) => dmSetHost(this, p, v), emit: (ev, d) => fireWcEv(this, ev, d),
+              sub: (p, fn) => dmSub(this, p ? WC_HOST_ROOT + DOT + p : WC_HOST_ROOT, fn),
               state: (k, on) => { try { const s = (this._internals ??= this.attachInternals?.())?.states; if (s) on ? s.add(k) : s.delete(k) } catch (_) {} }
             })
             if (typeof off === 'function') WC_CLEANUPS.set(this, off)
@@ -1359,7 +1364,6 @@
         set(v) {
           this['$' + p] = v
           if (this._wc) setSiAndNotifySubsNDeep(name, mkSi(WC_HOST_ROOT, [p]), v, this)
-          if (p === 'value' && syncForm) syncForm(this, v)
           fireWcEv(this, p, v)
           for (let ch = (_wcRoots.get(this) || this).firstElementChild; ch; ch = ch.nextElementSibling) fireWcEv(ch, p, v)
         }
@@ -1378,7 +1382,6 @@
     const sameSlot = (a, b) => a.nodeType !== b.nodeType ? false : a.nodeType !== ELEMENT_NODE ? true : a.id || b.id ? a.id === b.id : a.tagName === b.tagName
 
     const _HTML_PARSE_TEMPLATE = doc.createElement('template')
-    const TEXT_NODE = 3
     const SI_BAD_SYMS = ' \t\r\n#>+~:.[],|'
     const getSimpleIdSelector = (sel) => {
       if (!sel || sel.length < 2 || sel[0] !== '#') return null
@@ -1535,20 +1538,18 @@
       doneMorph(root, from)
     }
 
-    const JSON_MERGE_DELETE = Symbol('json_merge_delete')
-    const SSE_EVT_EL = 'dm-element', SSE_EVT_ELS = 'dm-elements', SSE_EVT_SIS = 'dm-signals', SSE_EVT_CLOSE = 'dm-close'
-    const SSE_EL = 'dmElement', SSE_ELS = 'dmElements', SSE_SIS = 'dmSignals'
-    const HTML_ID_RE = /^\s*<[^>]*\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/i, ERR_NO_ID = 'patch needs element ids or a selector'
+    const JSON_MERGE_DELETE = Symbol('d'), HTML_ID_RE = /^\s*<[^>]*\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/i, ERR_NO_ID = 'patch needs element ids or a selector'
+    const SSE_EVT_EL = 'dm-element', SSE_EVT_ELS = 'dm-elements', SSE_EVT_SIS = 'dm-signals', SSE_EVT_CLOSE = 'dm-close', SSE_EL = 'dmElement', SSE_ELS = 'dmElements', SSE_SIS = 'dmSignals'
 
     const parseSseEls = (html, ns) => {
       if (!html) return NIL
-      const namespace = (ns || 'html').toLowerCase()
-      if (namespace === 'html') {
-        _HTML_PARSE_TEMPLATE.innerHTML = html
-        const first = _HTML_PARSE_TEMPLATE.content.firstElementChild
-        return !first ? NIL : !first.nextElementSibling ? [first] : Array.from(_HTML_PARSE_TEMPLATE.content.children)
+      ns = (ns || 'html').toLowerCase()
+      if (ns === 'html') {
+        const c = _HTML_PARSE_TEMPLATE.content; _HTML_PARSE_TEMPLATE.innerHTML = html
+        const first = c.firstElementChild
+        return !first ? NIL : !first.nextElementSibling ? [first] : Array.from(c.children)
       }
-      const isSvg = namespace === 'svg', tag = isSvg ? 'svg' : 'math'
+      const isSvg = ns === 'svg', tag = isSvg ? 'svg' : 'math'
       const d = new DOMParser().parseFromString(`<${tag} xmlns="http://www.w3.org/${isSvg ? '2000/svg' : '1998/Math/MathML'}">${html}</${tag}>`, isSvg ? 'image/svg+xml' : 'application/xml')
       return d.documentElement ? Array.from(d.documentElement.children) : []
     }
@@ -1620,8 +1621,7 @@
       const out = isPlainObj(prev) ? cloneOwnProps(prev) : noProto()
       for (const k in patch) if (hasOwn(patch, k)) {
         const next = applyJsonMergePatch(out[k], patch[k])
-        if (next === JSON_MERGE_DELETE) delete out[k]
-        else out[k] = next
+        next === JSON_MERGE_DELETE ? delete out[k] : (out[k] = next)
       }
       return out
     }
@@ -1726,8 +1726,9 @@
       else if (isPlainObj(send)) for (const k in send) { if (hasOwn(send, k)) out[k] = send[k] }
       return out
     }
-    const mkFetchRes = (ok, status, payload, aborted = false, timedOut = false, closed = false, error) =>
-      error ? { ok, status, payload, aborted, timedOut, closed, error } : { ok, status, payload, aborted, timedOut, closed }
+    const mkFetchRes = (ok, status, payload, aborted = false, timedOut = false, closed = false, error) => {
+      const r = { ok, status, payload, aborted, timedOut, closed }; if (error) r.error = error; return r
+    }
     // The one request lifecycle of dmAct and dmFetch: latest run wins, stat signals, SSE/HTML/JSON/text answers,
     // retry with jitter, pause while hidden, key/signal/timeout. build() makes [url, headers, body, selector] per run, so a retry re-reads signals.
     const runReq = (o, build) => {
@@ -1829,22 +1830,17 @@
 
     assign(globalThis, { dm: DM, dmJsos, wireNode, dmScan, dmSet, dmSub, dmSel, dmSelAll, dmEl, dmGetHost, dmSetHost, dmAct: dmActApi, dmFetch, dmWc, applyDmaxPatchElements: applyPatchEls, applyDmaxPatchSigs: applyPatchSigs, applyDmaxSse: applySse, consumeDmaxSseStream: consumeSseStream })
 
-    // Detach listeners and signal subscriptions for a removed subtree.
+    const isDomRoot = (n) => n && (n.nodeType === ELEMENT_NODE || n.nodeType === 11)
     const cleanupBoundSubsDeep = (rootNode) => {
-      if (!rootNode || (rootNode.nodeType !== ELEMENT_NODE && rootNode.nodeType !== 11)) return
+      if (!isDomRoot(rootNode)) return
       const stack = [rootNode]
       while (stack.length) {
-        const node = stack.pop()
-        const boundSubs = _cleanupBoundSubs.get(node)
-        if (boundSubs) {
-          for (const sub of boundSubs) removeSubOrClearId(sub)
-          _cleanupBoundSubs.delete(node)
-        }
+        const node = stack.pop(), boundSubs = _cleanupBoundSubs.get(node)
+        if (boundSubs) { for (const sub of boundSubs) removeSubOrClearId(sub); _cleanupBoundSubs.delete(node) }
         _wired.delete(node)
         const sr = node.shadowRoot || _wcRoots.get(node)
         if (sr && sr !== node) stack.push(sr)
-        const children = node.children || NIL
-        for (let i = 0; i < children.length; ++i) stack.push(children[i])
+        for (const ch of node.children || NIL) stack.push(ch)
       }
     }
     const observer = new MutationObserver(records => {
@@ -1854,7 +1850,7 @@
     })
     const observedCleanupRoots = new WeakSet()
     observeCleanupRoot = (root) => {
-      if (!root || observedCleanupRoots.has(root) || (root.nodeType !== ELEMENT_NODE && root.nodeType !== 11)) return
+      if (!isDomRoot(root) || observedCleanupRoots.has(root)) return
       observedCleanupRoots.add(root)
       observer.observe(root.nodeType === ELEMENT_NODE ? root : root === doc ? doc.body : root, { childList: true, subtree: true })
     }

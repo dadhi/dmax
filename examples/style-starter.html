@@ -168,7 +168,7 @@
   </style>
 </head>
 <body>
-  <div id="style-starter" data-m-si='{"stylePanel":{"open":false},"oklchHelp":"OKLCH: L = perceptual lightness (0%–100%), C = chroma (color strength), H = hue angle (0–360 deg)."}'>
+  <div id="style-starter" data-m-si='{"stylePanel":{"open":false},"exportDual":false,"oklchHelp":"OKLCH: L = perceptual lightness (0%–100%), C = chroma (color strength), H = hue angle (0–360 deg)."}'>
     <dm-style-panel></dm-style-panel>
 
     <nav class="topbar" aria-label="Studio actions">
@@ -515,11 +515,15 @@
             <p class="dim">Drop straight into any stylesheet — no runtime or bundler required.</p>
           </div>
           <div class="row-wrap">
+            <div class="seg-group" role="group" aria-label="Export CSS mode">
+              <button type="button" class="seg-btn" id="export-single-btn" data-m-ex:.aria-pressed="dm.exportDual ? 'false' : 'true'" data-m-ex:export-dual@.click^false>Active mode</button>
+              <button type="button" class="seg-btn" id="export-dual-btn" data-m-ex:.aria-pressed="dm.exportDual ? 'true' : 'false'" data-m-ex:export-dual@.click^true>Dual light-dark()</button>
+            </div>
             <button type="button" class="btn primary" id="copy-css-btn">Copy :root CSS</button>
             <button type="button" class="btn" id="import-css-btn" data-m-ex:style@.click="dmStyle.promptImport(dm.style)">Import JSON / CSS</button>
           </div>
         </div>
-        <pre class="export-code" id="export-preview" data-m-ex:.@style="dmStyle.exportCss(val)"></pre>
+        <pre class="export-code" id="export-preview" data-m-ex:.="dmStyle.exportCss(dm.style, dmStyle.defs, { dual: dm.exportDual })"></pre>
       </section>
     </main>
 
@@ -699,7 +703,7 @@
         applySwatch(currentSwatchIdx, true)
         showToast('Matched image polarity (' + currentPalette.suggestedMode + ')')
       })
-      $('copy-css-btn').addEventListener('click', () => dmStyle.copy(dm.style) && showToast('Copied :root CSS custom properties'))
+      $('copy-css-btn').addEventListener('click', () => dmStyle.copy(dm.style, dmStyle.defs, { dual: dm.exportDual }) && showToast(dm.exportDual ? 'Copied dual light-dark() CSS' : 'Copied :root CSS custom properties'))
       document.querySelectorAll('[data-copy-recipe]').forEach((b) => b.addEventListener('click', () => { const pre = $(b.dataset.copyRecipe); if (pre) copyText(pre.textContent, b.dataset.copyRecipe) }))
     })()
   </script>
