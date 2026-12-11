@@ -117,6 +117,30 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(car.classList.contains('frozen'), false, 'clicking Go releases frozen packet')
   assert.strictEqual(window.dmTools.getState().frozenPackets, 0, 'released packet unfreezes')
 
+  // Heat map + WCs + 3D Exploded Layers + clean exit from 3D mode
+  window.dmTools.setView({ showHeat: true, showWcs: true, showLayers: true })
+  await wait(20)
+  assert(document.documentElement.classList.contains('dm-tools-layers'), 'showLayers adds dm-tools-layers class in 3D mode')
+  assert(sr.getElementById('dmt-heat').querySelectorAll('.dmt-heat-box').length >= 1, 'showHeat renders morph churn badges in 3D mode')
+  assert(sr.getElementById('dmt-wcs').querySelectorAll('.dmt-wc-box').length >= 1, 'showWcs renders WC badges in 3D mode')
+  window.dmTools.set3d(false)
+  await wait(20)
+  assert.strictEqual(sr.querySelectorAll('.dmt-car').length, 0, 'exiting 3D mode clears in-flight packets cleanly')
+  assert.strictEqual(sr.getElementById('dmt-heat').querySelectorAll('.dmt-heat-box').length, 0, 'exiting 3D hides heat overlays')
+  assert.strictEqual(sr.getElementById('dmt-wcs').querySelectorAll('.dmt-wc-box').length, 0, 'exiting 3D hides WC overlays')
+  assert.strictEqual(document.documentElement.classList.contains('dm-tools-layers'), false, 'exiting 3D removes layers class')
+
+  // Pause & Clear interactions
+  window.dmTools.pause(true)
+  const beforePause = window.dmTools.getState().events.length
+  document.getElementById('go').click()
+  await wait(30)
+  assert.strictEqual(window.dmTools.getState().events.length, beforePause, 'paused devtools ignores new traffic')
+  window.dmTools.pause(false)
+  window.dmTools.clear()
+  assert.strictEqual(window.dmTools.getState().events.length, 0, 'clear resets events')
+  assert.strictEqual(window.dmTools.getState().routes.length, 0, 'clear resets routes')
+
   // Clean destroy restores DOM & fetch
   window.dmTools.destroy()
   assert.strictEqual(document.documentElement.classList.contains('dm-tools-3d'), false, 'destroy clears 3D class')

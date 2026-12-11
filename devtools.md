@@ -22,12 +22,14 @@ Toggle **◫** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
 - **First-class HUD Opacity (`α`) & Packet Speed (`⏱`):** Both sit directly in the drawer header (`0.05×` ultra-slow up to `1.2×`, rescaling in-flight packets live). Toggle **Solo (`◉`)** to drop competing non-frozen packets whenever new traffic launches.
 - **Click any flying packet mid-air to freeze & inspect it** right where it is (`▶ Go` releases it to finish flying, `⌖ Target` scrolls to its morphed element, `×` drops it) while all other traffic and page interactions keep running around it.
 - **Zero off-screen mystery packets:** Target anchors and bezier lanes stay strictly clamped inside the visible viewport; targets scrolled above/below view show a clickable `↑` / `↓` edge indicator to scroll straight to them.
-- **Direct 3D orbit:** Drag anywhere on the dark 3D background void to adjust Reveal Angle and Pitch directly, or use the **3D** tab's compact 2-column sliders (`Angle`, `Pitch`, `Shift`, `Depth`, `Scale`, `Page α`, `HUD α`, `Speed`), toggles (`Solo`, `Lanes`, `Rings`, `Labels`, `WCs`), and presets (`Side`, `Deep`, `Iso`, `Flip`, `Flat`).
+- **Signal → DOM Synapses:** Incoming `dm-signals` packets automatically resolve and fly straight to every `[data-m-*]` element bound to those signal keys.
+- **Morph Churn Heatmap (`Heat`) & 3D Exploded Layers (`Layers`):** Toggle `Heat` to show cool-to-hot `🔥 #id ×N` churn badges on frequently morphed targets (highlighting where `data-m-v` pays off), and `Layers` to lift cards, WC islands, and open `<dialog>`s along the 3D Z-axis.
+- **Direct 3D orbit:** Drag anywhere on the dark 3D background void to adjust Reveal Angle and Pitch directly, or use the **3D** tab's compact 2-column sliders (`Angle`, `Pitch`, `Shift`, `Depth`, `Scale`, `Page α`, `HUD α`, `Speed`), toggles (`Solo`, `Lanes`, `Rings`, `Labels`, `WCs`, `Heat`, `Layers`), and presets (`Side`, `Deep`, `Iso`, `Flip`, `Flat`).
 - Underneath/beside the tilted page, the **Routes** plane lists color-coded backend routes; click any route to filter both the timeline and 3D traffic.
 
 ## Programmatic API (`window.dmTools`)
 - `dmTools.open()` / `close()` / `toggle()`
 - `dmTools.set3d(on)` / `toggle3d()`
-- `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, hudOpacity, slowMo, solo, showLanes, showOutlines, showExcerpts, showWcs })`
+- `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, hudOpacity, slowMo, solo, showLanes, showOutlines, showExcerpts, showWcs, showHeat, showLayers })`
 - `dmTools.setFilter({ kind, endpoint, query })`
 - `dmTools.replay(eventId?)`, `dmTools.highlight(elOrSel, kind?, label?)`, `dmTools.pause(on?)`, `dmTools.clear()`, `dmTools.getState()`, `dmTools.destroy()`

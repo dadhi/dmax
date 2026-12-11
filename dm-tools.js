@@ -115,9 +115,10 @@
     filterEndpoint: '',
     search: '',
     selectedId: 0,
-    view: { ry: -32, rx: 7, tx: 13, ty: 0, tz: -40, scale: 0.78, opacity: 0.92, hudOpacity: 0.88, slowMo: 0.25, solo: false, showLanes: true, showOutlines: true, showExcerpts: true, showWcs: false },
+    view: { ry: -32, rx: 7, tx: 13, ty: 0, tz: -40, scale: 0.78, opacity: 0.92, hudOpacity: 0.88, slowMo: 0.25, solo: false, showLanes: true, showOutlines: true, showExcerpts: true, showWcs: false, showHeat: false, showLayers: false },
     events: [],
     routes: new Map(), // endpoint -> { num, endpoint, hue, count, bytes, sseOpen, lastKind, lastAt }
+    heat: new Map(), // el -> { count, sel, boxEl }
     morphTimes: [],
     morphCount: 0,
     wireBytes: 0,
@@ -140,7 +141,7 @@
 
   let nextEvId = 1, nextRouteNum = 1
   let lastActionEl = null, lastActionAt = 0
-  let hostEl = null, shadow = null, svgLanes = null, pktLayer = null, pulseLayer = null, wcLayer = null, serverPlane = null
+  let hostEl = null, shadow = null, svgLanes = null, pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, serverPlane = null
   let uiDirty = false, rafId = 0, alive = true, wcOverlayTimer = 0
   const activePackets = [] // { ev, dir, kind, routeEp, targetSel, targetEl, t0, dur, cardEl, pathEl, pulsed, frozen, frozenU }
   const activePulses = []  // { el, boxEl, t0, dur, offscreen }
@@ -203,7 +204,13 @@
         })
       }
     }
-    if (ev.dir === 'in' && ev.targets?.length) state.morphCount += ev.targets.length
+    if (ev.dir === 'in' && ev.targets?.length) {
+      state.morphCount += ev.targets.length
+      const resolved = ev.targets.map((sel) => { try { return [sel, doc.querySelector(sel)] } catch (_) { return [sel, null] } }).filter(([, el]) => el && el !== doc.body && el !== doc.documentElement)
+      for (const [sel, el] of resolved) {
+        if (!resolved.some(([, o]) => o !== el && o.contains(el))) bumpHeat(el, sel)
+      }
+    }
     if (ev.morphMs != null) {
       state.morphTimes.push(ev.morphMs)
       if (state.morphTimes.length > 60) state.morphTimes.shift()
@@ -318,17 +325,83 @@
     renderPacketCard(p)
   }
 
+  // Find DOM elements reactively bound to keys in a dm-signals JSON/SSE payload (Signal -> DOM Synapses)
+  const extractSigKeys = (raw) => {
+    const keys = []
+    try {
+      const s = String(raw || '')
+      const i = s.indexOf('{'), j = s.lastIndexOf('}')
+      if (i < 0 || j <= i) return keys
+      const obj = JSON.parse(s.slice(i, j + 1))
+      const walk = (o, pre) => {
+        if (!o || typeof o !== 'object' || Array.isArray(o)) return
+        for (const k of Object.keys(o)) {
+          const p = pre ? `${pre}.${k}` : k
+          if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) walk(o[k], p)
+          else keys.push(p)
+        }
+      }
+      walk(obj, '')
+    } catch (_) {}
+    return keys
+  }
+
+  const findSignalTargets = (raw) => {
+    const keys = extractSigKeys(raw)
+    if (!keys.length || !doc.body) return []
+    const hits = [], w = doc.createTreeWalker(doc.body, 1)
+    let n
+    while ((n = w.nextNode()) && hits.length < 4) {
+      for (const a of n.attributes) {
+        if (!a.name.startsWith('data-m-') || a.name.startsWith('data-m-si')) continue
+        const hay = a.name + ' ' + a.value
+        const hit = keys.find((k) => hay.includes('dm.' + k) || hay.includes('@' + k))
+        if (hit) { hits.push({ el: n, label: hit }); break }
+      }
+    }
+    return hits
+  }
+
+  const bumpHeat = (el, sel) => {
+    if (!el || el === doc.body || el === doc.documentElement) return
+    let h = state.heat.get(el)
+    if (!h) { h = { count: 0, sel: sel || (el.id ? '#' + el.id : el.tagName.toLowerCase()), boxEl: null }; state.heat.set(el, h) }
+    h.count++
+    if (state.view.showHeat) syncHeatOverlays()
+  }
+
+  const syncHeatOverlays = () => {
+    if (!heatLayer) return
+    heatLayer.innerHTML = ''
+    for (const h of state.heat.values()) h.boxEl = null
+    if (!state.mode3d || !state.view.showHeat) return
+    for (const [el, h] of state.heat.entries()) {
+      if (!el.isConnected) continue
+      const hue = h.count >= 6 ? 335 : h.count >= 3 ? 45 : 210
+      const box = doc.createElement('div')
+      box.className = 'dmt-heat-box'
+      box.style.setProperty('--hc', `oklch(72% 0.19 ${hue})`)
+      box.innerHTML = `<span class="dmt-heat-tag" title="Morphed ${h.count}× — high churn may benefit from data-m-v">🔥 ${esc(h.sel)} ×${h.count}</span>`
+      heatLayer.appendChild(box)
+      h.boxEl = box
+    }
+  }
+
   const spawnPacket = (ev) => {
     if (!pktLayer || !svgLanes) return
     // Solo drops competing non-frozen packets; otherwise cap at 5 non-frozen so slow-mo never piles up
     dropActivePackets(state.view.solo ? 0 : 4)
-    const targets = ev.targets && ev.targets.length ? ev.targets.slice(0, state.view.solo ? 1 : 3) : ['']
+    const sigTargets = (!ev.targets?.length && (ev.kind === 'signal' || ev.sseEvent === 'dm-signals')) ? findSignalTargets(ev.payload) : []
+    const entries = ev.targets?.length
+      ? ev.targets.slice(0, state.view.solo ? 1 : 3).map((sel) => ({ sel, el: resolveTargetEl(sel, ev.sourceEl) }))
+      : sigTargets.length
+        ? sigTargets.slice(0, state.view.solo ? 1 : 3).map((s) => ({ sel: s.label, el: s.el }))
+        : [{ sel: '', el: resolveTargetEl('', ev.sourceEl) }]
     const meta = KIND_META[ev.kind] || KIND_META.get
     const baseDur = ev.kind === 'sse' ? 560 : 680
     const dur = Math.max(260, Math.round(baseDur / Math.max(0.05, state.view.slowMo)))
 
-    targets.forEach((sel, idx) => {
-      const tEl = resolveTargetEl(sel, ev.sourceEl)
+    entries.forEach(({ sel, el: tEl }, idx) => {
       const pathEl = doc.createElementNS('http://www.w3.org/2000/svg', 'path')
       pathEl.setAttribute('class', 'dmt-lane')
       pathEl.style.stroke = meta.color
@@ -433,6 +506,18 @@
         w.boxEl.style.display = 'block'
         w.boxEl.style.left = `${r.left - 2}px`; w.boxEl.style.top = `${r.top - 2}px`
         w.boxEl.style.width = `${r.width + 4}px`; w.boxEl.style.height = `${r.height + 4}px`
+      }
+    }
+
+    if (state.mode3d && state.view.showHeat && state.heat.size) {
+      for (const [el, h] of state.heat.entries()) {
+        if (!h.boxEl) continue
+        if (!el.isConnected) { h.boxEl.style.display = 'none'; continue }
+        const r = el.getBoundingClientRect()
+        if (r.width < 4 || r.height < 4 || r.bottom < 30 || r.top > vh - 40) { h.boxEl.style.display = 'none'; continue }
+        h.boxEl.style.display = 'block'
+        h.boxEl.style.left = `${r.left - 2}px`; h.boxEl.style.top = `${r.top - 2}px`
+        h.boxEl.style.width = `${r.width + 4}px`; h.boxEl.style.height = `${r.height + 4}px`
       }
     }
   }
@@ -625,7 +710,7 @@
     if (!wcLayer) return
     wcLayer.innerHTML = ''
     wcOverlays.length = 0
-    if (!state.view.showWcs) return
+    if (!state.mode3d || !state.view.showWcs) return
     for (const w of scanWcs()) {
       const box = doc.createElement('div')
       box.className = 'dmt-wc-box'
@@ -715,6 +800,11 @@
       box-shadow:0 36px 96px rgba(0,0,0,.68),0 0 0 1px oklch(74% .14 225/.38),inset 0 1px 0 oklch(100% 0 0/.12);
       will-change:transform;
     }
+    html.dm-tools-orbiting, html.dm-tools-orbiting *{user-select:none !important;cursor:grabbing !important}
+    html.dm-tools-3d.dm-tools-layers body main, html.dm-tools-3d.dm-tools-layers body section, html.dm-tools-3d.dm-tools-layers body div, html.dm-tools-3d.dm-tools-layers body form{transform-style:preserve-3d}
+    html.dm-tools-3d.dm-tools-layers body main > *, html.dm-tools-3d.dm-tools-layers body .card{transform:translateZ(18px);box-shadow:0 14px 32px rgba(0,0,0,.26)}
+    html.dm-tools-3d.dm-tools-layers body [data-m-si*="_wc"], html.dm-tools-3d.dm-tools-layers body [data-m-no\\^children]{transform:translateZ(36px);box-shadow:0 18px 40px oklch(55% .18 305/.32)}
+    html.dm-tools-3d.dm-tools-layers body dialog[open]{transform:translateZ(56px);box-shadow:0 24px 56px rgba(0,0,0,.5)}
   `
 
   const SHADOW_CSS = `
@@ -734,6 +824,8 @@
     .dmt-wc-box{position:fixed;border:1px dashed oklch(72% .18 305/.75);border-radius:8px;background:oklch(68% .16 305/.06);pointer-events:none;display:none}
     .dmt-wc-tag{position:absolute;top:-19px;left:0;padding:1px 6px;border-radius:4px;border:1px solid oklch(72% .18 305/.8);background:oklch(15% .03 305/.92);color:oklch(86% .12 305);font:600 9.5px/1.2 var(--mono);pointer-events:auto;cursor:pointer;white-space:nowrap}
     .dmt-wc-tag:hover{background:oklch(24% .08 305)}
+    .dmt-heat-box{position:fixed;border:1.5px solid var(--hc);border-radius:8px;background:color-mix(in oklab,var(--hc) 12%,transparent);pointer-events:none;display:none}
+    .dmt-heat-tag{position:absolute;top:-18px;right:0;padding:1px 6px;border-radius:4px;background:oklch(12% .016 260/.92);border:1px solid var(--hc);color:var(--hc);font:650 9.5px/1.2 var(--mono);white-space:nowrap}
     .dmt-car{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;display:grid;gap:2px;min-width:120px;max-width:228px;padding:5px 8px;border-radius:8px;border:1px solid color-mix(in oklab,var(--cc) 80%,transparent);background:color-mix(in oklab,var(--cs) 78%,oklch(10% .01 260/.92));color:oklch(95% .01 260);box-shadow:0 6px 20px #0008,0 0 14px color-mix(in oklab,var(--cc) 30%,transparent);text-align:left;font:500 10.5px/1.2 var(--mono);will-change:transform,opacity}
     .dmt-car:hover{filter:brightness(1.14)}
     .dmt-car.frozen{z-index:9;max-width:290px;border:1.5px solid oklch(86% .16 85);box-shadow:0 12px 34px #000b,0 0 22px oklch(82% .16 85/.45);cursor:default}
@@ -852,6 +944,7 @@
   const apply3dVars = () => {
     const r = doc.documentElement, v = state.view
     r.classList.toggle('dm-tools-3d', state.mode3d)
+    r.classList.toggle('dm-tools-layers', state.mode3d && !!v.showLayers)
     r.style.setProperty('--dmt-ry', `${v.ry}deg`)
     r.style.setProperty('--dmt-rx', `${v.rx}deg`)
     r.style.setProperty('--dmt-tx', `${v.tx}vw`)
@@ -1020,6 +1113,8 @@
           <label title="Show fading color-graded outlines on morphed DOM elements"><input type="checkbox" data-cam-chk="showOutlines"${v.showOutlines ? ' checked' : ''}> Rings</label>
           <label title="Show payload excerpts inside flying 3D packet cards"><input type="checkbox" data-cam-chk="showExcerpts"${v.showExcerpts ? ' checked' : ''}> Labels</label>
           <label title="Show clickable violet badges over Web Component islands"><input type="checkbox" data-cam-chk="showWcs"${v.showWcs ? ' checked' : ''}> WCs</label>
+          <label title="Morph churn heatmap: highlight frequently morphed targets (spots data-m-v opportunities)"><input type="checkbox" data-cam-chk="showHeat"${v.showHeat ? ' checked' : ''}> Heat</label>
+          <label title="3D exploded Z-layers separating cards, WC islands &amp; dialogs"><input type="checkbox" data-cam-chk="showLayers"${v.showLayers ? ' checked' : ''}> Layers</label>
         </div>
       </div>`
     }
@@ -1030,6 +1125,7 @@
     apply3dVars()
     renderServerRoutes()
     syncWcOverlays()
+    syncHeatOverlays()
 
     const sz = runtimeSizes()
     const dock = shadow.getElementById('dmt-dock'), fab = shadow.getElementById('dmt-fab'), fab3d = shadow.getElementById('dmt-fab-3d'), fabSpd = shadow.getElementById('dmt-fab-spd'), fabSolo = shadow.getElementById('dmt-fab-solo'), drw = shadow.getElementById('dmt-drawer')
@@ -1098,6 +1194,7 @@
     shadow.innerHTML = `<style>${SHADOW_CSS}</style>
       <svg class="dmt-lanes" id="dmt-lanes" aria-hidden="true"></svg>
       <div class="dmt-wcs" id="dmt-wcs"></div>
+      <div class="dmt-wcs" id="dmt-heat" aria-hidden="true"></div>
       <div class="dmt-pulses" id="dmt-pulses" aria-hidden="true"></div>
       <div class="dmt-pkts" id="dmt-pkts"></div>
       <aside class="dmt-server" id="dmt-server" aria-label="3D Server Routes"></aside>
@@ -1141,6 +1238,7 @@
     doc.documentElement.appendChild(hostEl)
     svgLanes = shadow.getElementById('dmt-lanes')
     wcLayer = shadow.getElementById('dmt-wcs')
+    heatLayer = shadow.getElementById('dmt-heat')
     pktLayer = shadow.getElementById('dmt-pkts')
     pulseLayer = shadow.getElementById('dmt-pulses')
     serverPlane = shadow.getElementById('dmt-server')
@@ -1261,6 +1359,9 @@
   let orbit = null
   const onOrbitDown = (e) => {
     if (!state.mode3d || e.target !== doc.documentElement) return
+    e.preventDefault()
+    doc.documentElement.classList.add('dm-tools-orbiting')
+    win.getSelection?.()?.removeAllRanges?.()
     orbit = { x: e.clientX, y: e.clientY, ry: state.view.ry, rx: state.view.rx }
   }
   const onOrbitMove = (e) => {
@@ -1269,7 +1370,12 @@
     state.view.rx = clamp(Math.round(orbit.rx - (e.clientY - orbit.y) * 0.2), -25, 28)
     apply3dVars()
   }
-  const onOrbitUp = () => { if (orbit) { orbit = null; if (state.open && state.tab === 'stage') scheduleRender() } }
+  const onOrbitUp = () => {
+    if (!orbit) return
+    orbit = null
+    doc.documentElement.classList.remove('dm-tools-orbiting')
+    if (state.open && state.tab === 'stage') scheduleRender()
+  }
 
   const boot = () => {
     installDmaxHooks()
@@ -1305,14 +1411,14 @@
       scheduleRender()
     },
     pause(on = !state.paused) { state.paused = !!on; scheduleRender() },
-    clear() { dropActivePackets(0); state.events.length = 0; state.routes.clear(); state.wireBytes = state.gzipBytes = state.gzipRawBytes = state.fullPageEstBytes = state.morphCount = 0; state.morphTimes.length = 0; state.selectedId = 0; scheduleRender() },
+    clear() { dropActivePackets(0); state.events.length = 0; state.routes.clear(); state.heat.clear(); state.wireBytes = state.gzipBytes = state.gzipRawBytes = state.fullPageEstBytes = state.morphCount = 0; state.morphTimes.length = 0; state.selectedId = 0; scheduleRender() },
     replay,
     highlight: pulseTarget,
-    getState: () => ({ ...state, routes: Array.from(state.routes.values()), activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
+    getState: () => ({ ...state, routes: Array.from(state.routes.values()), heatTargets: state.heat.size, activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
     destroy() {
       alive = false
       if (rafId && typeof win.cancelAnimationFrame === 'function') win.cancelAnimationFrame(rafId)
-      doc.documentElement.classList.remove('dm-tools-3d')
+      doc.documentElement.classList.remove('dm-tools-3d', 'dm-tools-layers', 'dm-tools-orbiting')
       for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.removeEventListener(ev, trackUserEl, true)
       doc.removeEventListener('pointerdown', onOrbitDown)
       win.removeEventListener('pointermove', onOrbitMove)

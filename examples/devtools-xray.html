@@ -4,39 +4,22 @@
   <meta charset="utf-8">
   <title>dmax — 3D X-Ray DevTools Showcase (dm-tools.js)</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
   <style>
-    :root {
-      --bg: oklch(97.8% .008 257); --surface-1: oklch(99.4% .004 257); --surface-2: oklch(95% .01 257);
-      --ink: oklch(21% .022 257); --ink-dim: oklch(48% .018 257); --line: oklch(88% .012 257);
-      --accent: oklch(54% .18 257); --accent-soft: oklch(94% .05 257); --accent-soft-on: oklch(34% .09 257);
-      --good: oklch(52% .15 155); --warn: oklch(62% .17 55); --sse: oklch(56% .2 305);
-    }
-    * { box-sizing: border-box }
-    body { margin: 0; font: 15px/1.55 system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg) }
-    main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; display: grid; gap: 1.2rem }
-    h1, h2, h3 { margin: 0 0 .35rem; line-height: 1.22 }
-    h1 { font-size: 1.7rem; letter-spacing: -.02em }
-    h2 { font-size: 1.1rem }
-    p { margin: 0; color: var(--ink-dim) }
-    code { font: 12.5px ui-monospace, Consolas, monospace; padding: .08rem .3rem; border-radius: .3rem; background: var(--surface-2) }
-    .hero { display: grid; gap: .75rem; padding: 1.25rem 1.35rem; border-radius: 14px; background: var(--surface-1); border: 1px solid var(--line); box-shadow: 0 2px 10px oklch(20% .02 257 / .05) }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem }
-    button { font: inherit; font-weight: 550; padding: .42rem .85rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-1); color: var(--ink); cursor: pointer; transition: border-color .14s, transform .12s }
-    button:hover { border-color: var(--accent) }
-    button.primary { background: var(--accent); color: #fff; border-color: transparent }
+    :root { --ex-max: 64rem; --sse: oklch(56% .2 305) }
+    main { padding-bottom: 5rem; display: grid; gap: 1.2rem }
+    .hero { display: grid; gap: .75rem; padding: 1.25rem 1.35rem; border-radius: var(--radius-2); background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--shadow-1) }
     button.sse { background: var(--sse); color: #fff; border-color: transparent }
-    button.write { background: var(--warn); color: #fff; border-color: transparent }
-    input[type=search], input[type=text] { font: inherit; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-1); color: var(--ink) }
+    button.write { background: var(--warn); color: var(--warn-on); border-color: transparent }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
     @media (max-width: 48rem) { .grid { grid-template-columns: 1fr } }
-    .card { display: grid; gap: .65rem; align-content: start; padding: 1.05rem 1.15rem; border-radius: 12px; background: var(--surface-1); border: 1px solid var(--line) }
+    .card { display: grid; gap: .65rem; align-content: start }
     .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem }
-    .kpi { padding: .6rem .75rem; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line) }
-    .kpi small { display: block; font-size: 11.5px; color: var(--ink-dim) }
+    .kpi { padding: .6rem .75rem; border-radius: var(--radius-1); background: var(--surface-2); border: 1px solid var(--line) }
+    .kpi small { display: block; font-size: var(--text-xs); color: var(--ink-dim) }
     .kpi strong { font-size: 1.25rem; font-variant-numeric: tabular-nums }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem }
-    li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .48rem .65rem; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px }
-    .pill { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent-soft-on) }
+    li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .48rem .65rem; border-radius: var(--radius-1); background: var(--surface-2); border: 1px solid var(--line); font-size: var(--text-sm) }
   </style>
 </head>
 <body>
