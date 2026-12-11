@@ -82,13 +82,17 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   await wait(20)
   assert(sr.querySelectorAll('.dmt-attr').length >= 3, 'DM attrs tab lists [data-m-*] elements')
 
-  // 3D X-Ray mode + camera vars + replay
+  // 3D X-Ray mode auto-minimizes drawer to compact telemetry pill + camera/HUD opacity vars + replay
   window.dmTools.set3d(true)
-  window.dmTools.setView({ ry: -40, opacity: 0.8, slowMo: 0.5 })
+  window.dmTools.setView({ ry: -40, opacity: 0.8, hudOpacity: 0.6, slowMo: 0.5 })
   await wait(20)
   assert(document.documentElement.classList.contains('dm-tools-3d'), '3D X-Ray sets dm-tools-3d class on <html>')
+  assert.strictEqual(sr.getElementById('dmt-drawer').classList.contains('open'), false, 'entering 3D X-Ray auto-minimizes drawer to telemetry pill')
+  assert(sr.getElementById('dmt-pill-fps') && sr.getElementById('dmt-pill-sz') && sr.getElementById('dmt-cnt'), 'compact telemetry pill shows fps, bundle size, and event count')
+  assert(sr.getElementById('dmt-fab').title.includes('Bundle:'), 'telemetry pill tooltip carries full breakdown')
   assert.strictEqual(document.documentElement.style.getPropertyValue('--dmt-ry'), '-40deg', 'setView updates --dmt-ry')
   assert.strictEqual(document.documentElement.style.getPropertyValue('--dmt-op'), '0.8', 'setView updates --dmt-op')
+  assert.strictEqual(host.style.getPropertyValue('--hud-op'), '0.6', 'setView updates --hud-op tool window transparency')
   assert(sr.getElementById('dmt-server').classList.contains('show'), '3D server ports plane shows in 3D mode')
 
   window.dmTools.replay()

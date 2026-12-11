@@ -16,15 +16,16 @@ On the example pages, click the `⚡` button in the top navigation bar (or appen
 - **Metrics & Wire Efficiency:** Displays runtime transfer/compressed size, cumulative wire bytes, live `gzip` compression ratio (via `CompressionStream` when supported), wire bytes saved vs full-page reload, median morph duration, and dual FPS (`base` vs `3D stage`).
 
 ## 3D X-Ray Traffic Stage
-Toggle **◫ 3D** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
-- The **DevTools HUD stays flat and upright** while the live page viewport (`<body>`) tilts smoothly in 3D space — remaining **100% interactive** so clicks, typing, and form submits keep working directly on the tilted surface.
-- Underneath/beside the tilted page, a **Server Ports plane** reveals color-coded ports for every unique backend endpoint (`/api/catalog`, `/api/deploy`, `/api/telemetry/stream`, etc.). Click any port to filter both the timeline and 3D flight paths to that endpoint.
-- Slow-mo **3D packet cards** (excerpts + byte badges) fly along curved trails between the source/target element on the tilted page and the matching server port. When response/SSE packets land, a fading color-graded **morph impact outline** illuminates the exact morphed element.
-- Use the **3D Stage** tab to tune Reveal Angle (`rotateY`), Pitch (`rotateX`), Horizontal Shift, 3D Depth (`Z`), Scale, Page Transparency, Slow-Mo speed (`0.15×`–`1.5×`), lane/outline/excerpt toggles, or camera presets (`Side X-Ray`, `Deep 3D`, `Isometric`, `Mirror Flip`, `Flat`).
+Toggle **◫** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
+- Entering **3D X-Ray** automatically **minimizes the drawer to a compact, fixed-width telemetry pill** (`⚡ 60fps · 19.3KB · 14`, with full breakdown in its tooltip) so the tilted 3D page + Server Ports + slow-mo packets own the viewport without distraction.
+- The **DevTools HUD** stays subtle, icon-first (explanations live in tooltips), flat, and upright, with a direct **HUD opacity (`α`)** slider in the header so you can see right through the tool window while `<body>` stays 100% interactive in 3D.
+- Underneath/beside the tilted page, a **Server Ports** plane reveals color-coded ports per normalized endpoint; click any port to filter both timeline and 3D traffic.
+- Slow-mo **3D packet cards** fly along curved lanes between source/target elements and server ports, pulsing fading color-graded **morph impact outlines** on morphed targets.
+- Use the **3D** tab's compact 2-column sliders (`Angle`, `Pitch`, `Shift`, `Depth`, `Scale`, `Page α`, `HUD α`, `Speed`), toggles (`Lanes`, `Rings`, `Labels`), or presets (`Side`, `Deep`, `Iso`, `Flip`, `Flat`).
 
 ## Programmatic API (`window.dmTools`)
 - `dmTools.open()` / `close()` / `toggle()`
 - `dmTools.set3d(on)` / `toggle3d()`
-- `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, slowMo, showLanes, showOutlines, showExcerpts })`
+- `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, hudOpacity, slowMo, showLanes, showOutlines, showExcerpts })`
 - `dmTools.setFilter({ kind, endpoint, query })`
 - `dmTools.replay(eventId?)`, `dmTools.highlight(elOrSel, kind?, label?)`, `dmTools.pause(on?)`, `dmTools.clear()`, `dmTools.getState()`, `dmTools.destroy()`

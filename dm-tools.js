@@ -112,7 +112,7 @@
     filterEndpoint: '',
     search: '',
     selectedId: 0,
-    view: { ry: -32, rx: 7, tx: 13, ty: 0, tz: -40, scale: 0.78, opacity: 0.92, slowMo: 0.38, showLanes: true, showOutlines: true, showExcerpts: true },
+    view: { ry: -32, rx: 7, tx: 13, ty: 0, tz: -40, scale: 0.78, opacity: 0.92, hudOpacity: 0.88, slowMo: 0.38, showLanes: true, showOutlines: true, showExcerpts: true },
     events: [],
     ports: new Map(), // endpoint -> { id, endpoint, hue, count, bytes, sseOpen, lastKind, lastAt }
     morphTimes: [],
@@ -548,17 +548,19 @@
   }
 
   const runtimeSizes = () => {
-    const found = []
     try {
+      let total = 0
+      const parts = []
       for (const r of performance.getEntriesByType('resource')) {
         if (/(?:dmax|dm-style|dm-tools)(?:\.min)?\.js/.test(r.name)) {
           const name = r.name.split('/').pop().split('?')[0]
           const xfer = r.transferSize || r.encodedBodySize || 0
-          if (xfer) found.push(`${name}: ${fmtB(xfer)}`)
+          if (xfer) { total += xfer; parts.push(`${name}: ${fmtB(xfer)}`) }
         }
       }
+      if (parts.length) return { short: fmtB(total), detail: parts.join(' · ') }
     } catch (_) {}
-    return found.length ? found.join(' · ') : 'dmax 19.3 KB br (83% vs 113 KB raw)'
+    return { short: '19.3KB', detail: 'dmax.min.js: 19.3 KB br (83% smaller than 113 KB raw)' }
   }
 
   // ---- 3D Viewport Stage Styles (applied to <html> & <body>) ----
@@ -583,103 +585,115 @@
   `
 
   const SHADOW_CSS = `
-    :host{position:fixed;inset:0;z-index:2147483640;pointer-events:none;font:12.5px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;color:oklch(93% .01 260);--bg:oklch(14% .016 260/.93);--bg2:oklch(20% .018 260/.94);--ln:oklch(32% .022 260/.85);--dim:oklch(70% .02 260);--ac:oklch(74% .16 210);--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+    :host{position:fixed;inset:0;z-index:2147483640;pointer-events:none;font:12px/1.35 ui-sans-serif,system-ui,-apple-system,sans-serif;color:oklch(90% .01 260);--hud-op:.86;--bg:oklch(13% .012 260/var(--hud-op));--bg2:oklch(19% .014 260/calc(var(--hud-op) * .95));--ln:oklch(32% .016 260/.55);--dim:oklch(66% .015 260);--ac:oklch(74% .15 210);--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
     *{box-sizing:border-box}
     svg.dmt-lanes{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2}
-    .dmt-lane{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:6 5;filter:drop-shadow(0 0 6px currentColor);animation:dmt-flow .75s linear infinite}
-    @keyframes dmt-flow{to{stroke-dashoffset:-22}}
+    .dmt-lane{fill:none;stroke-width:2;stroke-linecap:round;stroke-dasharray:5 5;filter:drop-shadow(0 0 5px currentColor);animation:dmt-flow .8s linear infinite}
+    @keyframes dmt-flow{to{stroke-dashoffset:-20}}
     .dmt-pkts,.dmt-pulses{position:fixed;inset:0;pointer-events:none}
     .dmt-pkts{z-index:5}
     .dmt-pulses{z-index:3}
-    .dmt-pulse{position:fixed;border:2px solid var(--pc);border-radius:8px;box-shadow:0 0 0 2px color-mix(in oklab,var(--pc) 28%,transparent),0 0 22px color-mix(in oklab,var(--pc) 42%,transparent);pointer-events:none}
-    .dmt-pulse-tag{position:absolute;top:-22px;left:0;padding:2px 7px;border-radius:5px;background:oklch(12% .02 260/.94);border:1px solid var(--pc);color:var(--pc);font:600 10.5px/1.2 var(--mono);white-space:nowrap;box-shadow:0 4px 12px #0006}
-    .dmt-car{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;display:grid;gap:2px;min-width:130px;max-width:240px;padding:6px 9px;border-radius:9px;border:1px solid var(--cc);background:color-mix(in oklab,var(--cs) 82%,oklch(10% .01 260));color:oklch(96% .01 260);box-shadow:0 8px 26px #0009,0 0 18px color-mix(in oklab,var(--cc) 38%,transparent);text-align:left;font:500 11px/1.25 var(--mono);will-change:transform,opacity}
-    .dmt-car:hover{filter:brightness(1.15)}
-    .dmt-car-top{display:flex;align-items:center;gap:6px}
-    .dmt-car-badge{padding:1px 5px;border-radius:4px;background:var(--cc);color:oklch(14% .02 260);font-weight:750;font-size:9.5px;letter-spacing:.03em}
-    .dmt-car-dir{font-size:9.5px;color:var(--cc);font-weight:650}
-    .dmt-car-b{margin-left:auto;color:var(--dim);font-size:10px}
-    .dmt-car-ex{color:oklch(90% .015 260);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dmt-pulse{position:fixed;border:1.5px solid var(--pc);border-radius:7px;box-shadow:0 0 0 2px color-mix(in oklab,var(--pc) 22%,transparent),0 0 18px color-mix(in oklab,var(--pc) 36%,transparent);pointer-events:none}
+    .dmt-pulse-tag{position:absolute;top:-20px;left:0;padding:1px 6px;border-radius:4px;background:oklch(12% .016 260/.92);border:1px solid color-mix(in oklab,var(--pc) 75%,transparent);color:var(--pc);font:600 10px/1.2 var(--mono);white-space:nowrap}
+    .dmt-car{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;display:grid;gap:2px;min-width:120px;max-width:228px;padding:5px 8px;border-radius:8px;border:1px solid color-mix(in oklab,var(--cc) 80%,transparent);background:color-mix(in oklab,var(--cs) 78%,oklch(10% .01 260/.92));color:oklch(95% .01 260);box-shadow:0 6px 20px #0008,0 0 14px color-mix(in oklab,var(--cc) 30%,transparent);text-align:left;font:500 10.5px/1.2 var(--mono);will-change:transform,opacity}
+    .dmt-car:hover{filter:brightness(1.14)}
+    .dmt-car-top{display:flex;align-items:center;gap:5px}
+    .dmt-car-badge{padding:1px 4px;border-radius:3px;background:var(--cc);color:oklch(14% .02 260);font-weight:750;font-size:9px;letter-spacing:.03em}
+    .dmt-car-dir{font-size:9px;color:var(--cc);font-weight:650}
+    .dmt-car-b{margin-left:auto;color:var(--dim);font-size:9.5px;font-variant-numeric:tabular-nums}
+    .dmt-car-ex{color:oklch(88% .012 260);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-    /* 3D Server Backend Plane */
-    .dmt-server{position:fixed;left:22px;top:50%;z-index:4;width:236px;max-height:76vh;overflow:auto;pointer-events:auto;padding:12px;border-radius:14px;border:1px solid oklch(46% .08 230/.6);background:linear-gradient(160deg,oklch(15% .025 255/.9),oklch(11% .02 270/.94));box-shadow:0 24px 64px #000a,inset 0 1px 0 oklch(100% 0 0/.12);backdrop-filter:blur(14px);transform:perspective(1100px) translateY(-50%) rotateY(22deg) rotateX(4deg);transform-origin:left center;display:none;gap:8px;transition:left 300ms ease,right 300ms ease,transform 300ms ease}
+    /* 3D Server Backend Plane (subtle, respects --hud-op) */
+    .dmt-server{position:fixed;left:20px;top:50%;z-index:4;width:214px;max-height:74vh;overflow:auto;pointer-events:auto;padding:9px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);box-shadow:0 16px 48px #0008;backdrop-filter:blur(12px);transform:perspective(1100px) translateY(-50%) rotateY(22deg) rotateX(4deg);transform-origin:left center;display:none;gap:6px;transition:left 260ms ease,right 260ms ease,transform 260ms ease}
     .dmt-server.show{display:grid}
-    .dmt-server.right{left:auto;right:22px;transform:perspective(1100px) translateY(-50%) rotateY(-22deg) rotateX(4deg);transform-origin:right center}
-    .dmt-srv-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:6px;border-bottom:1px solid var(--ln)}
-    .dmt-srv-head strong{font:700 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:oklch(82% .12 210)}
-    .dmt-srv-sub{font:500 10px/1.2 var(--mono);color:var(--dim)}
-    .dmt-ports{display:grid;gap:6px}
-    .dmt-port{display:grid;gap:2px;width:100%;text-align:left;padding:7px 9px;border-radius:9px;border:1px solid oklch(36% .04 260);border-left:3.5px solid var(--ph);background:oklch(18% .02 260/.88);color:inherit;cursor:pointer;transition:border-color 140ms,background 140ms,transform 120ms}
+    .dmt-server.right{left:auto;right:20px;transform:perspective(1100px) translateY(-50%) rotateY(-22deg) rotateX(4deg);transform-origin:right center}
+    .dmt-srv-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:5px;border-bottom:1px solid var(--ln);font:650 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--dim)}
+    .dmt-ports{display:grid;gap:5px}
+    .dmt-port{display:grid;gap:2px;width:100%;text-align:left;padding:5px 8px;border-radius:7px;border:1px solid var(--ln);border-left:3px solid var(--ph);background:var(--bg2);color:inherit;cursor:pointer;transition:border-color 120ms,transform 100ms}
     .dmt-port:hover{border-color:var(--ph);transform:translateX(2px)}
-    .dmt-port.active{background:color-mix(in oklab,var(--ph) 18%,oklch(16% .02 260));border-color:var(--ph);box-shadow:0 0 16px color-mix(in oklab,var(--ph) 30%,transparent)}
-    .dmt-port-top{display:flex;align-items:center;gap:6px;font:650 11px/1.2 var(--mono)}
-    .dmt-led{width:7px;height:7px;border-radius:999px;background:var(--ph);box-shadow:0 0 8px var(--ph);flex:none}
+    .dmt-port.active{background:color-mix(in oklab,var(--ph) 18%,oklch(15% .016 260));border-color:var(--ph)}
+    .dmt-port-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}
+    .dmt-led{width:6px;height:6px;border-radius:999px;background:var(--ph);box-shadow:0 0 7px var(--ph);flex:none}
     .dmt-port-ep{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .dmt-port-meta{display:flex;justify-content:space-between;font:500 10px/1.2 var(--mono);color:var(--dim)}
+    .dmt-port-meta{display:flex;justify-content:space-between;font:500 9.5px/1.2 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
 
-    /* Floating FAB & Upright HUD Drawer */
-    .dmt-dock{position:fixed;bottom:16px;right:16px;z-index:10;display:flex;align-items:center;gap:6px;pointer-events:auto}
-    .dmt-fab{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 11px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);color:oklch(94% .01 260);font:600 12px/1 var(--mono);cursor:pointer;box-shadow:0 10px 28px #0006;backdrop-filter:blur(12px);transition:border-color 140ms,transform 120ms,background 140ms}
-    .dmt-fab:hover{border-color:var(--ac);transform:translateY(-1px)}
-    .dmt-fab.on{background:oklch(24% .08 210/.96);border-color:var(--ac);color:oklch(96% .03 210);box-shadow:0 0 20px oklch(70% .16 210/.35)}
-    .dmt-fab-cnt{padding:1px 6px;border-radius:999px;background:oklch(26% .04 260);font-size:10.5px;color:var(--ac)}
+    /* Subtle Compact Telemetry Dock (fixed tabular slots, zero jitter) */
+    .dmt-dock{position:fixed;bottom:14px;right:14px;z-index:10;display:flex;align-items:center;gap:5px;pointer-events:auto;opacity:.82;transition:opacity 160ms ease}
+    .dmt-dock:hover,.dmt-dock.active{opacity:1}
+    .dmt-fab{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);color:oklch(88% .01 260);font:550 11px/1 var(--mono);font-variant-numeric:tabular-nums;cursor:pointer;box-shadow:0 6px 20px #0005;backdrop-filter:blur(12px);white-space:nowrap;transition:border-color 120ms,background 120ms,color 120ms}
+    .dmt-fab.ico{width:30px;padding:0;justify-content:center;font-size:13px}
+    .dmt-fab:hover{border-color:var(--ac);color:oklch(96% .01 260)}
+    .dmt-fab.on{background:oklch(22% .07 210/.92);border-color:var(--ac);color:oklch(95% .03 210)}
+    .dmt-pill-fps{display:inline-block;min-width:5ch;text-align:right;color:oklch(86% .02 260)}
+    .dmt-pill-sep{color:oklch(48% .015 260)}
+    .dmt-pill-sz{color:var(--dim)}
+    .dmt-pill-cnt{display:inline-block;min-width:2.5ch;text-align:right;color:var(--ac)}
 
-    .dmt-drawer{position:fixed;bottom:60px;right:16px;z-index:10;width:min(420px,calc(100vw - 24px));max-height:min(74vh,620px);display:none;grid-template-rows:auto auto auto 1fr auto;border-radius:14px;border:1px solid var(--ln);background:var(--bg);box-shadow:0 24px 68px #0009,inset 0 1px 0 oklch(100% 0 0/.08);backdrop-filter:blur(18px);pointer-events:auto;overflow:hidden;transition:left 260ms ease,right 260ms ease,width 220ms ease}
-    .dmt-drawer.in3d{width:min(365px,calc(100vw - 24px));max-height:min(58vh,500px)}
-    .dmt-drawer.flip{left:16px;right:auto}
+    /* Subtle Upright HUD Drawer */
+    .dmt-drawer{position:fixed;bottom:52px;right:14px;z-index:10;width:min(368px,calc(100vw - 24px));max-height:min(66vh,540px);display:none;grid-template-rows:auto auto auto 1fr;border-radius:12px;border:1px solid var(--ln);background:var(--bg);opacity:calc(.45 + var(--hud-op) * .55);box-shadow:0 16px 48px #0007;backdrop-filter:blur(16px);pointer-events:auto;overflow:hidden;transition:left 240ms ease,right 240ms ease}
+    .dmt-drawer.in3d{width:min(340px,calc(100vw - 24px));max-height:min(54vh,440px)}
+    .dmt-drawer.flip{left:14px;right:auto}
     .dmt-drawer.open{display:grid}
-    .dmt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 11px;border-bottom:1px solid var(--ln);background:oklch(17% .018 260/.85)}
-    .dmt-title{display:flex;align-items:center;gap:6px;font:700 12px/1 var(--mono);letter-spacing:.03em}
-    .dmt-hbtns{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-    .dmt-btn{padding:4px 7px;border-radius:6px;border:1px solid var(--ln);background:var(--bg2);color:inherit;font:600 10.5px/1.1 var(--mono);cursor:pointer;transition:border-color 120ms,background 120ms}
+    .dmt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-bottom:1px solid var(--ln);background:oklch(16% .014 260/calc(var(--hud-op) * .85))}
+    .dmt-head-l{display:flex;align-items:center;gap:7px;min-width:0}
+    .dmt-brand{font:700 11px/1 var(--mono);color:oklch(84% .03 210);letter-spacing:.02em;white-space:nowrap}
+    .dmt-op-ctl{display:inline-flex;align-items:center;gap:4px;color:var(--dim);font:10px var(--mono)}
+    .dmt-op-ctl input{width:46px;height:12px;accent-color:var(--ac);cursor:pointer;margin:0}
+    .dmt-hbtns{display:flex;align-items:center;gap:3px;flex-shrink:0}
+    .dmt-ibtn{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 12px/1 var(--mono);cursor:pointer;transition:border-color 110ms,background 110ms,color 110ms}
+    .dmt-ibtn:hover{border-color:var(--ln);background:var(--bg2);color:oklch(95% .01 260)}
+    .dmt-ibtn.on{background:oklch(26% .08 210/.9);border-color:var(--ac);color:oklch(95% .04 210)}
+    .dmt-ibtn.warn{background:oklch(26% .08 45/.9);border-color:oklch(72% .17 45);color:oklch(95% .03 45)}
+    .dmt-btn{padding:3px 7px;border-radius:5px;border:1px solid var(--ln);background:var(--bg2);color:inherit;font:600 10px/1.15 var(--mono);cursor:pointer}
     .dmt-btn:hover{border-color:var(--ac)}
-    .dmt-btn.on{background:oklch(28% .09 210);border-color:var(--ac);color:oklch(95% .04 210)}
-    .dmt-btn.warn{background:oklch(26% .08 45);border-color:oklch(72% .17 45)}
 
-    .dmt-metrics{display:flex;flex-wrap:wrap;gap:6px 10px;padding:6px 11px;border-bottom:1px solid var(--ln);background:oklch(12% .014 260/.7);font:500 10.5px/1.25 var(--mono);color:var(--dim)}
-    .dmt-metrics b{color:oklch(92% .02 260);font-weight:650}
+    /* Fixed-height single-line metrics bar (never wraps or shifts layout) */
+    .dmt-metrics{display:grid;grid-template-columns:5.5ch 1fr auto auto;align-items:center;gap:8px;height:25px;padding:0 10px;border-bottom:1px solid var(--ln);background:oklch(11% .012 260/calc(var(--hud-op) * .75));font:500 10.5px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap;overflow:hidden}
+    .dmt-metrics span{overflow:hidden;text-overflow:ellipsis;cursor:help}
+    .dmt-metrics b{color:oklch(89% .015 260);font-weight:600}
 
-    .dmt-bar{display:grid;gap:6px;padding:7px 11px;border-bottom:1px solid var(--ln)}
-    .dmt-tabs{display:flex;gap:4px}
-    .dmt-tab{flex:1;padding:5px 6px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 11px/1 var(--mono);cursor:pointer}
-    .dmt-tab:hover{color:oklch(92% .01 260)}
-    .dmt-tab.on{background:var(--bg2);border-color:var(--ln);color:oklch(95% .02 260)}
-    .dmt-search{width:100%;padding:5px 8px;border-radius:7px;border:1px solid var(--ln);background:oklch(11% .012 260);color:inherit;font:11.5px/1.3 var(--mono);outline:none}
+    .dmt-bar{display:grid;gap:5px;padding:6px 9px;border-bottom:1px solid var(--ln)}
+    .dmt-tabs{display:flex;gap:3px}
+    .dmt-tab{flex:1;padding:4px 5px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10.5px/1 var(--mono);cursor:pointer}
+    .dmt-tab:hover{color:oklch(90% .01 260)}
+    .dmt-tab.on{background:var(--bg2);border-color:var(--ln);color:oklch(94% .015 260)}
+    .dmt-search{width:100%;padding:4px 7px;border-radius:6px;border:1px solid var(--ln);background:oklch(10% .01 260/.75);color:inherit;font:11px/1.25 var(--mono);outline:none}
     .dmt-search:focus{border-color:var(--ac)}
-    .dmt-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-    .dmt-chip{padding:3px 7px;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--dim);font:600 10px/1.1 var(--mono);cursor:pointer}
-    .dmt-chip.on{background:oklch(24% .07 210);border-color:var(--ac);color:oklch(95% .03 210)}
+    .dmt-chips{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+    .dmt-chip{padding:2px 6px;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--dim);font:600 9.5px/1.15 var(--mono);cursor:pointer}
+    .dmt-chip.on{background:oklch(24% .07 210/.9);border-color:var(--ac);color:oklch(95% .03 210)}
 
-    .dmt-body{overflow:auto;padding:8px 11px;display:grid;gap:6px;align-content:start}
-    .dmt-ev{display:grid;gap:3px;padding:6px 8px;border-radius:8px;border:1px solid oklch(28% .02 260);border-left:3px solid var(--ec);background:oklch(17% .016 260/.82);cursor:pointer}
-    .dmt-ev:hover,.dmt-ev.sel{border-color:var(--ec);background:oklch(20% .024 260/.92)}
-    .dmt-ev-top{display:flex;align-items:center;gap:6px;font:600 11px/1.2 var(--mono)}
-    .dmt-ev-tag{padding:1px 5px;border-radius:4px;background:color-mix(in oklab,var(--ec) 20%,transparent);color:var(--ec);font-size:9.5px}
+    .dmt-body{overflow:auto;padding:7px 9px;display:grid;gap:5px;align-content:start}
+    .dmt-ev{display:grid;gap:2px;padding:5px 7px;border-radius:7px;border:1px solid var(--ln);border-left:2.5px solid var(--ec);background:var(--bg2);cursor:pointer}
+    .dmt-ev:hover,.dmt-ev.sel{border-color:var(--ec)}
+    .dmt-ev-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}
+    .dmt-ev-tag{padding:1px 4px;border-radius:3px;background:color-mix(in oklab,var(--ec) 18%,transparent);color:var(--ec);font-size:9px}
     .dmt-ev-ep{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-    .dmt-ev-meta{color:var(--dim);font-size:10px;white-space:nowrap}
-    .dmt-ev-ex{font:10.5px/1.3 var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .dmt-ev-detail{margin-top:5px;padding-top:5px;border-top:1px dashed var(--ln);display:grid;gap:5px}
-    .dmt-pre{margin:0;padding:6px 7px;border-radius:6px;background:oklch(10% .012 260);border:1px solid var(--ln);font:10.5px/1.35 var(--mono);max-height:140px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:oklch(88% .015 260)}
+    .dmt-ev-meta{color:var(--dim);font-size:9.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .dmt-ev-ex{font:10px/1.25 var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dmt-ev-detail{margin-top:4px;padding-top:4px;border-top:1px dashed var(--ln);display:grid;gap:4px}
+    .dmt-pre{margin:0;padding:5px 6px;border-radius:5px;background:oklch(9% .01 260/.88);border:1px solid var(--ln);font:10px/1.3 var(--mono);max-height:125px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:oklch(86% .015 260)}
 
-    .dmt-sig,.dmt-attr{display:grid;gap:3px;padding:6px 8px;border-radius:8px;border:1px solid oklch(28% .02 260);background:oklch(17% .016 260/.82);font:11px/1.3 var(--mono)}
-    .dmt-sig-row{display:flex;align-items:center;gap:6px;justify-content:space-between}
-    .dmt-sig input{flex:1;min-width:0;padding:3px 6px;border-radius:5px;border:1px solid var(--ln);background:oklch(11% .012 260);color:inherit;font:11px var(--mono)}
+    .dmt-sig,.dmt-attr{display:grid;gap:2px;padding:5px 7px;border-radius:7px;border:1px solid var(--ln);background:var(--bg2);font:10.5px/1.25 var(--mono)}
+    .dmt-sig-row{display:flex;align-items:center;gap:5px;justify-content:space-between}
+    .dmt-sig input{flex:1;min-width:0;padding:2px 5px;border-radius:4px;border:1px solid var(--ln);background:oklch(10% .01 260/.8);color:inherit;font:10.5px var(--mono)}
     .dmt-attr{cursor:pointer}
     .dmt-attr:hover{border-color:var(--ac)}
-    .dmt-attr-k{color:oklch(75% .16 158)}
+    .dmt-attr-k{color:oklch(75% .15 158)}
     .dmt-attr-v{color:var(--dim)}
 
-    .dmt-stage-grid{display:grid;gap:9px}
-    .dmt-sl{display:grid;gap:3px;font:500 11px/1.2 var(--mono);color:var(--dim)}
-    .dmt-sl-top{display:flex;justify-content:space-between;color:oklch(90% .015 260)}
-    .dmt-sl input[type=range]{width:100%;accent-color:var(--ac);cursor:pointer}
-    .dmt-checks{display:flex;flex-wrap:wrap;gap:10px;font:11px var(--mono);color:oklch(88% .015 260)}
-    .dmt-checks label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
-    .dmt-empty{padding:18px 8px;text-align:center;color:var(--dim);font:11.5px/1.5 var(--mono)}
-    .dmt-foot{display:flex;justify-content:space-between;align-items:center;padding:5px 11px;border-top:1px solid var(--ln);font:10px var(--mono);color:var(--dim);background:oklch(12% .014 260/.75)}
+    .dmt-stage-grid{display:grid;gap:7px}
+    .dmt-sl-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+    .dmt-sl{display:grid;gap:2px;font:500 10px/1.15 var(--mono);color:var(--dim);cursor:help}
+    .dmt-sl-top{display:flex;justify-content:space-between;gap:4px;color:oklch(86% .012 260);font-variant-numeric:tabular-nums}
+    .dmt-sl-top b{min-width:5ch;text-align:right;font-weight:600}
+    .dmt-sl input[type=range]{width:100%;height:14px;accent-color:var(--ac);cursor:pointer;margin:0}
+    .dmt-checks{display:flex;flex-wrap:wrap;gap:9px;font:10.5px var(--mono);color:var(--dim)}
+    .dmt-checks label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+    .dmt-empty{padding:14px 6px;text-align:center;color:var(--dim);font:11px/1.4 var(--mono)}
   `
 
-  // ---- Apply 3D transform CSS vars to <html> ----
+  // ---- Apply 3D transform CSS vars to <html> & HUD opacity to host ----
   const apply3dVars = () => {
     const r = doc.documentElement, v = state.view
     r.classList.toggle('dm-tools-3d', state.mode3d)
@@ -690,6 +704,7 @@
     r.style.setProperty('--dmt-tz', `${v.tz}px`)
     r.style.setProperty('--dmt-sc', String(v.scale))
     r.style.setProperty('--dmt-op', String(v.opacity))
+    if (hostEl) hostEl.style.setProperty('--hud-op', String(v.hudOpacity))
     if (serverPlane) {
       serverPlane.classList.toggle('show', state.mode3d)
       serverPlane.classList.toggle('right', v.ry > 6)
@@ -703,11 +718,27 @@
     queueMicrotask(() => { uiDirty = false; renderUI() })
   }
 
+  const buildDockTooltip = () => {
+    const sz = runtimeSizes()
+    const saved = state.fullPageEstBytes > 0 ? Math.max(0, (1 - state.wireBytes / state.fullPageEstBytes) * 100).toFixed(1) + '%' : '—'
+    const gz = state.gzipRawBytes > 0 ? ` (${Math.max(0, (1 - state.gzipBytes / state.gzipRawBytes) * 100).toFixed(0)}% gz)` : ''
+    const fpsDet = state.fpsBase && state.fps3d ? `${state.fps3d} 3D / ${state.fpsBase} base` : `${state.fpsLive || '—'}`
+    return `dmax DevTools (Alt+Shift+D · 3D: Alt+Shift+3)\nFPS: ${fpsDet}\nBundle: ${sz.detail}\nWire: ${fmtB(state.wireBytes)}${gz} · Saved: ${saved}\nEvents: ${state.events.length} · Morphs: ${state.morphCount}${state.morphTimes.length ? ' (' + medianMorph() + ')' : ''}${state.activeSse ? ' · Live SSE: ' + state.activeSse : ''}`
+  }
+
+  // Updates fixed-width FPS slots in place with zero reflow / layout shift
   const updateFpsBadge = () => {
-    const el = shadow && shadow.getElementById('dmt-fps')
-    if (!el) return
-    const extra = state.fpsBase && state.fps3d ? ` (base ${state.fpsBase})` : ''
-    el.textContent = `${state.fpsLive || '—'} fps${extra}`
+    if (!shadow) return
+    const txt = state.fpsLive ? `${state.fpsLive}fps` : '—fps'
+    const fpsTip = state.fpsBase && state.fps3d
+      ? `Live FPS · 3D overlay: ${state.fps3d} fps · App baseline (no 3D): ${state.fpsBase} fps`
+      : `Live frame rate (${txt})`
+    const mFps = shadow.getElementById('dmt-m-fps')
+    if (mFps) { mFps.textContent = txt; mFps.title = fpsTip }
+    const pFps = shadow.getElementById('dmt-pill-fps')
+    if (pFps) pFps.textContent = txt
+    const fab = shadow.getElementById('dmt-fab')
+    if (fab) fab.title = buildDockTooltip()
   }
 
   const medianMorph = () => {
@@ -720,14 +751,14 @@
     if (!serverPlane) return
     const ports = Array.from(state.ports.values())
     const activeEp = state.filterEndpoint
-    serverPlane.innerHTML = `<div class="dmt-srv-head"><strong>Server Ports</strong><span class="dmt-srv-sub">${ports.length} active</span></div>`
+    serverPlane.innerHTML = `<div class="dmt-srv-head" title="Backend endpoint ports — click a port to isolate traffic"><span>Ports</span><span>${ports.length}</span></div>`
       + (ports.length
         ? `<div class="dmt-ports">${ports.map((p) => {
           const ph = `oklch(72% 0.17 ${p.hue})`
           const sel = activeEp === p.endpoint
-          return `<button type="button" class="dmt-port${sel ? ' active' : ''}" data-port="${esc(p.endpoint)}" style="--ph:${ph}" title="Click to filter traffic by ${esc(p.endpoint)}"><div class="dmt-port-top"><span class="dmt-led"></span><span class="dmt-port-ep">:${String(p.num).padStart(2, '0')} ${esc(p.endpoint)}</span></div><div class="dmt-port-meta"><span>${p.count} pkt${p.count === 1 ? '' : 's'}${p.sseOpen ? ' · LIVE SSE' : ''}</span><span>${fmtB(p.bytes)}</span></div></button>`
+          return `<button type="button" class="dmt-port${sel ? ' active' : ''}" data-port="${esc(p.endpoint)}" style="--ph:${ph}" title="Filter traffic by ${esc(p.endpoint)} (${p.count} pkts · ${fmtB(p.bytes)})"><div class="dmt-port-top"><span class="dmt-led"></span><span class="dmt-port-ep">:${String(p.num).padStart(2, '0')} ${esc(p.endpoint)}</span></div><div class="dmt-port-meta"><span>${p.count}${p.sseOpen ? ' · SSE' : ''}</span><span>${fmtB(p.bytes)}</span></div></button>`
         }).join('')}</div>`
-        : `<div class="dmt-empty">Interact with the tilted page to see live ports &amp; packets.</div>`)
+        : `<div class="dmt-empty">Interact with page</div>`)
   }
 
   const renderTabBody = () => {
@@ -737,7 +768,7 @@
     if (state.tab === 'traffic') {
       const list = state.events.filter(matchesFilter)
       if (!list.length) {
-        body.innerHTML = `<div class="dmt-empty">No matching traffic yet.<br>Interact with the page or click <b>Replay</b> / <b>3D X-Ray</b>.</div>`
+        body.innerHTML = `<div class="dmt-empty">No matching traffic</div>`
         return
       }
       body.innerHTML = list.slice(0, 60).map((ev) => {
@@ -750,9 +781,9 @@
           <div class="dmt-ev-ex">${esc(ev.excerpt || '')}</div>
           ${sel ? `<div class="dmt-ev-detail">
             <div class="dmt-chips">
-              <button type="button" class="dmt-btn" data-replay="${ev.id}">Replay 3D</button>
-              <button type="button" class="dmt-btn" data-port-pick="${esc(ev.endpoint || '')}">Filter port</button>
-              ${(ev.targets || []).map((t) => `<button type="button" class="dmt-btn" data-pulse="${esc(t)}">Pulse ${esc(t)}</button>`).join('')}
+              <button type="button" class="dmt-btn" data-replay="${ev.id}" title="Replay this packet in 3D slow-mo">↻ 3D</button>
+              <button type="button" class="dmt-btn" data-port-pick="${esc(ev.endpoint || '')}" title="Filter to ${esc(ev.endpoint || '')}">Port</button>
+              ${(ev.targets || []).map((t) => `<button type="button" class="dmt-btn" data-pulse="${esc(t)}" title="Highlight ${esc(t)} on page">${esc(t)}</button>`).join('')}
             </div>
             <pre class="dmt-pre">${esc(ev.payload || ev.url || '')}</pre>
           </div>` : ''}
@@ -764,14 +795,14 @@
     if (state.tab === 'signals') {
       const q = state.search.toLowerCase()
       const sigs = scanSignals().filter((s) => !q || s.key.toLowerCase().includes(q) || JSON.stringify(s.val ?? '').toLowerCase().includes(q))
-      if (!sigs.length) { body.innerHTML = `<div class="dmt-empty">No signals matching filter.</div>`; return }
-      body.innerHTML = sigs.map((s, idx) => {
+      if (!sigs.length) { body.innerHTML = `<div class="dmt-empty">No matching signals</div>`; return }
+      body.innerHTML = sigs.map((s) => {
         const raw = typeof s.val === 'string' ? s.val : JSON.stringify(s.val)
         const editable = s.scope === 'dm' && (typeof s.val === 'string' || typeof s.val === 'number' || typeof s.val === 'boolean')
         return `<div class="dmt-sig">
           <div class="dmt-sig-row"><strong style="color:${s.scope === 'wc' ? 'oklch(75% .17 305)' : 'oklch(75% .17 158)'}">${s.scope === 'wc' ? '_wc ' : 'dm.'}${esc(s.key)}</strong><span class="dmt-ev-meta">${typeof s.val}</span></div>
           ${editable
-            ? `<div class="dmt-sig-row"><input data-sig-edit="${esc(s.key)}" value="${esc(raw)}"></div>`
+            ? `<div class="dmt-sig-row"><input data-sig-edit="${esc(s.key)}" value="${esc(raw)}" title="Edit dm.${esc(s.key)} and press Enter"></div>`
             : `<pre class="dmt-pre" style="max-height:90px">${esc(JSON.stringify(s.val, null, 2))}</pre>`}
         </div>`
       }).join('')
@@ -782,33 +813,37 @@
       const q = state.search.toLowerCase()
       const rows = scanDmAttrs().filter((r) => !q || r.tag.includes(q) || r.id.toLowerCase().includes(q) || r.attrs.some(([k, v]) => k.includes(q) || v.toLowerCase().includes(q)))
       body._attrEls = rows.map((r) => r.el)
-      if (!rows.length) { body.innerHTML = `<div class="dmt-empty">No [data-m-*] attributes found.</div>`; return }
-      body.innerHTML = rows.map((r, i) => `<div class="dmt-attr" data-attr-idx="${i}">
+      if (!rows.length) { body.innerHTML = `<div class="dmt-empty">No [data-m-*] attributes</div>`; return }
+      body.innerHTML = rows.map((r, i) => `<div class="dmt-attr" data-attr-idx="${i}" title="Click to scroll to &amp; pulse element">
         <div><strong>&lt;${esc(r.tag)}${r.id ? '#' + esc(r.id) : ''}&gt;</strong></div>
-        ${r.attrs.map(([k, v]) => `<div><span class="dmt-attr-k">${esc(k)}</span>${v ? `=<span class="dmt-attr-v">"${esc(clip(v, 48))}"</span>` : ''}</div>`).join('')}
+        ${r.attrs.map(([k, v]) => `<div><span class="dmt-attr-k">${esc(k)}</span>${v ? `=<span class="dmt-attr-v">"${esc(clip(v, 44))}"</span>` : ''}</div>`).join('')}
       </div>`).join('')
       return
     }
 
     if (state.tab === 'stage') {
       const v = state.view
-      const sl = (key, lbl, min, max, step, unit) =>
-        `<label class="dmt-sl"><span class="dmt-sl-top"><span>${lbl}</span><b>${v[key]}${unit}</b></span><input type="range" data-cam="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}"></label>`
+      const sl = (key, lbl, tip, min, max, step, unit) =>
+        `<label class="dmt-sl" title="${esc(tip)}"><span class="dmt-sl-top"><span>${lbl}</span><b>${v[key]}${unit}</b></span><input type="range" data-cam="${key}" min="${min}" max="${max}" step="${step}" value="${v[key]}"></label>`
+      const presets = [['xray', 'Side', 'Side X-Ray (-32° reveal, ports left)'], ['deep', 'Deep', 'Deep perspective (-46° reveal, more Z depth)'], ['iso', 'Iso', 'Top-down isometric tilt'], ['flip', 'Flip', 'Mirror flip (+32° reveal, ports right, HUD left)'], ['flat', 'Flat', 'Reset to flat 2D viewport']]
       body.innerHTML = `<div class="dmt-stage-grid">
         <div class="dmt-chips">
-          ${Object.entries({ xray: 'Side X-Ray', deep: 'Deep 3D', iso: 'Isometric', flip: 'Mirror Flip', flat: 'Flat' }).map(([k, l]) => `<button type="button" class="dmt-btn" data-preset="${k}">${l}</button>`).join('')}
+          ${presets.map(([k, l, tip]) => `<button type="button" class="dmt-btn" data-preset="${k}" title="${esc(tip)}">${l}</button>`).join('')}
         </div>
-        ${sl('ry', 'Reveal Angle (rotateY)', -58, 58, 1, '°')}
-        ${sl('rx', 'Tilt Pitch (rotateX)', -25, 28, 1, '°')}
-        ${sl('tx', 'Horizontal Shift (X)', -24, 26, 1, 'vw')}
-        ${sl('tz', '3D Depth (Z)', -200, 60, 5, 'px')}
-        ${sl('scale', 'Viewport Scale', 0.55, 1, 0.02, '×')}
-        ${sl('opacity', 'Page Transparency', 0.35, 1, 0.02, '')}
-        ${sl('slowMo', 'Traffic Slow-Mo Speed', 0.15, 1.5, 0.05, '×')}
+        <div class="dmt-sl-grid">
+          ${sl('ry', 'Angle', 'Horizontal 3D reveal angle (rotateY)', -58, 58, 1, '°')}
+          ${sl('rx', 'Pitch', 'Vertical 3D tilt angle (rotateX)', -25, 28, 1, '°')}
+          ${sl('tx', 'Shift', 'Horizontal viewport position (vw)', -24, 26, 1, 'vw')}
+          ${sl('tz', 'Depth', '3D camera Z depth (px)', -200, 60, 5, 'px')}
+          ${sl('scale', 'Scale', '3D viewport scale factor', 0.55, 1, 0.02, '×')}
+          ${sl('opacity', 'Page α', 'Tilted page surface opacity', 0.35, 1, 0.02, '')}
+          ${sl('hudOpacity', 'HUD α', 'DevTools & Server Ports window opacity', 0.28, 0.98, 0.02, '')}
+          ${sl('slowMo', 'Speed', 'Slow-motion traffic flight speed', 0.15, 1.5, 0.05, '×')}
+        </div>
         <div class="dmt-checks">
-          <label><input type="checkbox" data-cam-chk="showLanes"${v.showLanes ? ' checked' : ''}> 3D Lanes</label>
-          <label><input type="checkbox" data-cam-chk="showOutlines"${v.showOutlines ? ' checked' : ''}> Morph Outlines</label>
-          <label><input type="checkbox" data-cam-chk="showExcerpts"${v.showExcerpts ? ' checked' : ''}> Packet Excerpts</label>
+          <label title="Show curved 3D traffic lanes between server ports and page targets"><input type="checkbox" data-cam-chk="showLanes"${v.showLanes ? ' checked' : ''}> Lanes</label>
+          <label title="Show fading color-graded outlines on morphed DOM elements"><input type="checkbox" data-cam-chk="showOutlines"${v.showOutlines ? ' checked' : ''}> Rings</label>
+          <label title="Show payload excerpts inside flying 3D packet cards"><input type="checkbox" data-cam-chk="showExcerpts"${v.showExcerpts ? ' checked' : ''}> Labels</label>
         </div>
       </div>`
     }
@@ -819,8 +854,15 @@
     apply3dVars()
     renderServerPorts()
 
-    const fab = shadow.getElementById('dmt-fab'), fab3d = shadow.getElementById('dmt-fab-3d'), drw = shadow.getElementById('dmt-drawer')
-    if (fab) { fab.classList.toggle('on', state.open); shadow.getElementById('dmt-cnt').textContent = String(state.events.length) }
+    const sz = runtimeSizes()
+    const dock = shadow.getElementById('dmt-dock'), fab = shadow.getElementById('dmt-fab'), fab3d = shadow.getElementById('dmt-fab-3d'), drw = shadow.getElementById('dmt-drawer')
+    if (dock) dock.classList.toggle('active', state.open || state.mode3d)
+    if (fab) {
+      fab.classList.toggle('on', state.open)
+      fab.title = buildDockTooltip()
+      shadow.getElementById('dmt-pill-sz').textContent = sz.short
+      shadow.getElementById('dmt-cnt').textContent = String(state.events.length)
+    }
     if (fab3d) fab3d.classList.toggle('on', state.mode3d)
     if (drw) {
       drw.classList.toggle('open', state.open)
@@ -828,25 +870,26 @@
       drw.classList.toggle('flip', state.mode3d && state.view.ry > 6)
     }
 
-    const b3d = shadow.getElementById('dmt-3d-btn'), bp = shadow.getElementById('dmt-pause-btn')
+    const b3d = shadow.getElementById('dmt-3d-btn'), bp = shadow.getElementById('dmt-pause-btn'), hOp = shadow.getElementById('dmt-hud-op')
     if (b3d) b3d.classList.toggle('on', state.mode3d)
-    if (bp) { bp.classList.toggle('warn', state.paused); bp.textContent = state.paused ? 'Resume' : 'Pause' }
+    if (bp) { bp.classList.toggle('warn', state.paused); bp.textContent = state.paused ? '▶' : '⏸'; bp.title = state.paused ? 'Resume traffic capture' : 'Pause traffic capture' }
+    if (hOp) hOp.value = String(state.view.hudOpacity)
 
-    const metrics = shadow.getElementById('dmt-metrics')
-    if (metrics) {
-      const saved = state.fullPageEstBytes > 0 ? Math.max(0, (1 - state.wireBytes / state.fullPageEstBytes) * 100).toFixed(1) + '%' : '—'
-      const gzRatio = state.gzipRawBytes > 0 ? Math.max(0, (1 - state.gzipBytes / state.gzipRawBytes) * 100).toFixed(0) + '% gz' : ''
-      const mVal = state.morphCount ? (state.morphTimes.length ? `${state.morphCount} (${medianMorph()})` : String(state.morphCount)) : (state.morphTimes.length ? medianMorph() : '0')
-      metrics.innerHTML = `<span>${esc(runtimeSizes())}</span><span>Wire: <b>${fmtB(state.wireBytes)}</b>${gzRatio ? ' (' + gzRatio + ')' : ''}</span><span>Saved: <b>${saved}</b></span><span>Morphs: <b>${mVal}</b></span><span>FPS: <b id="dmt-fps">${state.fpsLive || '—'}</b></span>`
-    }
+    const mSz = shadow.getElementById('dmt-m-size'), mWire = shadow.getElementById('dmt-m-wire'), mMorph = shadow.getElementById('dmt-m-morph')
+    const saved = state.fullPageEstBytes > 0 ? Math.max(0, (1 - state.wireBytes / state.fullPageEstBytes) * 100).toFixed(0) + '%' : ''
+    const gzRatio = state.gzipRawBytes > 0 ? Math.max(0, (1 - state.gzipBytes / state.gzipRawBytes) * 100).toFixed(0) + '% gz' : ''
+    if (mSz) { mSz.textContent = sz.short; mSz.title = sz.detail }
+    if (mWire) { mWire.textContent = `${fmtB(state.wireBytes)}${saved ? ' · -' + saved : ''}`; mWire.title = `Cumulative wire payload: ${fmtB(state.wireBytes)}${gzRatio ? ' (' + gzRatio + ')' : ''}${saved ? ' · ' + saved + ' smaller than full-page reload' : ''}` }
+    if (mMorph) { mMorph.textContent = `${state.morphCount}m`; mMorph.title = `Morphed targets: ${state.morphCount}${state.morphTimes.length ? ' · median morph: ' + medianMorph() : ''}` }
+    updateFpsBadge()
 
     for (const btn of shadow.querySelectorAll('.dmt-tab')) btn.classList.toggle('on', btn.dataset.tab === state.tab)
     const chips = shadow.getElementById('dmt-chips')
     if (chips) {
       chips.style.display = state.tab === 'traffic' ? 'flex' : 'none'
-      const kinds = [['all', 'All'], ['sse', 'SSE'], ['write', 'Writes'], ['get', 'GET'], ['morph', 'Morphs'], ['signal', 'Signals']]
+      const kinds = [['all', 'All'], ['sse', 'SSE'], ['write', 'Writes'], ['get', 'GET'], ['morph', 'Morph'], ['signal', 'Sig']]
       chips.innerHTML = kinds.map(([k, l]) => `<button type="button" class="dmt-chip${state.filterKind === k ? ' on' : ''}" data-kind="${k}">${l}</button>`).join('')
-        + (state.filterEndpoint ? `<button type="button" class="dmt-chip on" data-clear-ep>Port: ${esc(state.filterEndpoint)} ×</button>` : '')
+        + (state.filterEndpoint ? `<button type="button" class="dmt-chip on" data-clear-ep title="Clear port filter">${esc(state.filterEndpoint)} ×</button>` : '')
     }
     const srch = shadow.getElementById('dmt-search')
     if (srch) srch.style.display = state.tab === 'stage' ? 'none' : 'block'
@@ -855,7 +898,7 @@
 
   // ---- Replay helper ----
   const replay = (evId) => {
-    if (!state.mode3d) { state.mode3d = true; apply3dVars() }
+    if (!state.mode3d) { state.mode3d = true; state.open = false; apply3dVars() }
     const list = evId ? state.events.filter((e) => e.id === evId) : state.events.filter(matchesFilter).slice(0, 6).reverse()
     list.forEach((ev, idx) => setTimeout(() => spawnPacket(ev), idx * 240))
     scheduleRender()
@@ -876,34 +919,36 @@
       <div class="dmt-pulses" id="dmt-pulses" aria-hidden="true"></div>
       <div class="dmt-pkts" id="dmt-pkts"></div>
       <aside class="dmt-server" id="dmt-server" aria-label="3D Server Endpoint Ports"></aside>
-      <div class="dmt-dock">
-        <button type="button" class="dmt-fab" id="dmt-fab-3d" title="Toggle 3D X-Ray Traffic Stage (Alt+Shift+3)">◫ 3D</button>
-        <button type="button" class="dmt-fab" id="dmt-fab" title="Toggle dmax DevTools (Alt+Shift+D)">⚡ Tools <span class="dmt-fab-cnt" id="dmt-cnt">0</span></button>
+      <div class="dmt-dock" id="dmt-dock">
+        <button type="button" class="dmt-fab ico" id="dmt-fab-3d" aria-label="Toggle 3D X-Ray" title="Toggle 3D X-Ray traffic stage (Alt+Shift+3)">◫</button>
+        <button type="button" class="dmt-fab" id="dmt-fab" aria-label="Toggle dmax DevTools">⚡<span class="dmt-pill-fps" id="dmt-pill-fps">—fps</span><span class="dmt-pill-sep">·</span><span class="dmt-pill-sz" id="dmt-pill-sz">19.3KB</span><span class="dmt-pill-sep">·</span><span class="dmt-pill-cnt" id="dmt-cnt">0</span></button>
       </div>
       <section class="dmt-drawer" id="dmt-drawer" aria-label="dmax DevTools">
         <header class="dmt-head">
-          <div class="dmt-title"><span>⚡ dmax tools</span></div>
+          <div class="dmt-head-l">
+            <span class="dmt-brand" title="dmax DevTools (Alt+Shift+D)">⚡ dm</span>
+            <label class="dmt-op-ctl" title="Tool window opacity (α)"><span>α</span><input type="range" id="dmt-hud-op" data-cam="hudOpacity" min="0.28" max="0.98" step="0.02" value="0.88" aria-label="Tool window opacity"></label>
+          </div>
           <div class="dmt-hbtns">
-            <button type="button" class="dmt-btn" id="dmt-3d-btn" title="Tilt viewport in 3D X-Ray">3D X-Ray</button>
-            <button type="button" class="dmt-btn" id="dmt-replay-btn" title="Replay recent filtered packets in 3D slow-mo">Replay</button>
-            <button type="button" class="dmt-btn" id="dmt-pause-btn">Pause</button>
-            <button type="button" class="dmt-btn" id="dmt-clear-btn">Clear</button>
-            <button type="button" class="dmt-btn" id="dmt-close-btn" aria-label="Close">×</button>
+            <button type="button" class="dmt-ibtn" id="dmt-3d-btn" aria-label="Toggle 3D X-Ray" title="Toggle 3D X-Ray stage (minimizes drawer) · Alt+Shift+3">◫</button>
+            <button type="button" class="dmt-ibtn" id="dmt-replay-btn" aria-label="Replay 3D" title="Replay recent filtered packets in 3D slow-mo">↻</button>
+            <button type="button" class="dmt-ibtn" id="dmt-pause-btn" aria-label="Pause" title="Pause traffic capture">⏸</button>
+            <button type="button" class="dmt-ibtn" id="dmt-clear-btn" aria-label="Clear" title="Clear captured traffic &amp; ports">⌫</button>
+            <button type="button" class="dmt-ibtn" id="dmt-close-btn" aria-label="Minimize" title="Minimize to telemetry pill · Esc">—</button>
           </div>
         </header>
-        <div class="dmt-metrics" id="dmt-metrics"></div>
+        <div class="dmt-metrics" id="dmt-metrics"><b id="dmt-m-fps">—fps</b><span id="dmt-m-wire">0 B</span><span id="dmt-m-size">19.3KB</span><b id="dmt-m-morph">0m</b></div>
         <div class="dmt-bar">
           <div class="dmt-tabs">
-            <button type="button" class="dmt-tab on" data-tab="traffic">Traffic</button>
-            <button type="button" class="dmt-tab" data-tab="signals">Signals</button>
-            <button type="button" class="dmt-tab" data-tab="attrs">DM Attrs</button>
-            <button type="button" class="dmt-tab" data-tab="stage">3D Stage</button>
+            <button type="button" class="dmt-tab on" data-tab="traffic" title="HTTP, SSE &amp; morph traffic timeline">Traffic</button>
+            <button type="button" class="dmt-tab" data-tab="signals" title="Live dm.* &amp; _wc host signals">Signals</button>
+            <button type="button" class="dmt-tab" data-tab="attrs" title="Page [data-m-*] bindings">Attrs</button>
+            <button type="button" class="dmt-tab" data-tab="stage" title="3D reveal angle, depth, opacity &amp; slow-mo">3D</button>
           </div>
-          <input type="search" class="dmt-search" id="dmt-search" placeholder="Search endpoint, #target, signal, payload…" aria-label="Search devtools">
+          <input type="search" class="dmt-search" id="dmt-search" placeholder="Filter…" aria-label="Filter devtools">
           <div class="dmt-chips" id="dmt-chips"></div>
         </div>
         <div class="dmt-body" id="dmt-body"></div>
-        <footer class="dmt-foot"><span>Alt+Shift+D drawer · Alt+Shift+3 X-Ray</span><span id="dmt-slow-lbl">Slow-mo 0.38×</span></footer>
       </section>`
 
     doc.documentElement.appendChild(hostEl)
@@ -948,7 +993,9 @@
       const t = e.target
       if (t.dataset.cam) {
         state.view[t.dataset.cam] = +t.value
-        if (t.dataset.cam === 'slowMo') { const l = shadow.getElementById('dmt-slow-lbl'); if (l) l.textContent = `Slow-mo ${state.view.slowMo}×` }
+        if (t.dataset.cam === 'hudOpacity') {
+          for (const inp of shadow.querySelectorAll('input[data-cam="hudOpacity"]')) if (inp !== t) inp.value = t.value
+        }
         const b = t.previousElementSibling?.querySelector('b')
         if (b) b.textContent = `${t.value}${t.dataset.cam === 'ry' || t.dataset.cam === 'rx' ? '°' : t.dataset.cam === 'tx' ? 'vw' : t.dataset.cam === 'tz' ? 'px' : t.dataset.cam === 'scale' || t.dataset.cam === 'slowMo' ? '×' : ''}`
         apply3dVars()
@@ -990,7 +1037,7 @@
     open() { state.open = true; scheduleRender() },
     close() { state.open = false; scheduleRender() },
     toggle() { state.open = !state.open; scheduleRender() },
-    set3d(on) { state.mode3d = !!on; if (on && !state.open) state.open = true; scheduleRender() },
+    set3d(on) { state.mode3d = !!on; if (state.mode3d) state.open = false; scheduleRender() },
     toggle3d() { api.set3d(!state.mode3d) },
     setView(patch) { Object.assign(state.view, patch || {}); scheduleRender() },
     setFilter(patch) {
