@@ -42,7 +42,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
   await waitFor(() => window.dm && document.getElementById('m-ex-cel'))
   await new Promise((r) => setTimeout(r, 100))
 
-  const root = document.getElementById('m-ex-cel')
+  const root = document.getElementById('m-ex-cel'), cssRoot = document.documentElement
   assert(root, 'm-ex-cel root exists')
   assert.strictEqual(typeof window.dmWc, 'function', 'public dmWc exists')
   assert.strictEqual(typeof window.dmStyle, 'object', 'dmStyle helper exists')
@@ -79,7 +79,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
   accentTxt.value = 'oklch(40% .2 20)'
   accentTxt.dispatchEvent(new window.Event('input', { bubbles: true }))
   await waitFor(() => window.dm.mx.style.toneAccent === 'oklch(40% .2 20)')
-  assert.strictEqual(root.style.getPropertyValue('--tone-accent'), 'oklch(40% .2 20)', 'accent token updates root custom property inline')
+  assert.strictEqual(cssRoot.style.getPropertyValue('--tone-accent'), 'oklch(40% .2 20)', 'accent token updates root custom property inline')
   await waitFor(() => /^#[0-9a-f]{6}$/i.test(accentColor.value))
 
   const prevToneBg = window.dm.mx.style.toneBg
@@ -87,7 +87,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
   toneBgColor.dispatchEvent(new window.Event('input', { bubbles: true }))
   await waitFor(() => window.dm.mx.style.toneBg !== prevToneBg)
   await waitFor(() => !!toneBgColor.style.backgroundColor)
-  assert.strictEqual(root.style.getPropertyValue('--tone-bg'), window.dm.mx.style.toneBg, 'tone bg picker updates root custom property inline')
+  assert.strictEqual(cssRoot.style.getPropertyValue('--tone-bg'), window.dm.mx.style.toneBg, 'tone bg picker updates root custom property inline')
   toneBgTxt.value = 'oklch(96% .01 240)'
   toneBgTxt.dispatchEvent(new window.Event('input', { bubbles: true }))
   await waitFor(() => window.dm.mx.style.toneBg === 'oklch(96% .01 240)')
@@ -105,11 +105,11 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
   sizeRange.value = '6'
   sizeRange.dispatchEvent(new window.Event('input', { bubbles: true }))
   await waitFor(() => window.dm.mx.style.sizeCell === 6)
-  assert.strictEqual(root.style.getPropertyValue('--size-cell'), '6rem', 'cell size range updates root custom property inline')
+  assert.strictEqual(cssRoot.style.getPropertyValue('--size-cell'), '6rem', 'cell size range updates root custom property inline')
   radiusRange.value = '0'
   radiusRange.dispatchEvent(new window.Event('input', { bubbles: true }))
   await waitFor(() => window.dm.mx.style.radius3 === 0)
-  assert.strictEqual(root.style.getPropertyValue('--radius-3'), '0rem', 'radius range updates root custom property inline down to zero')
+  assert.strictEqual(cssRoot.style.getPropertyValue('--radius-3'), '0rem', 'radius range updates root custom property inline down to zero')
 
   // Stream lifecycle: Start enables Stop immediately and keeps it enabled across SSE ticks; Stop and Reset halt cleanly
   const ctrlBtns = Array.from(document.querySelectorAll('#mx-controls .controls button'))

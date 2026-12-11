@@ -4,27 +4,16 @@
   <meta charset="utf-8">
   <title>dmax — contacts: edit in a dialog</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
   <style>
-    :root { --ink: oklch(25% .03 255); --muted: oklch(50% .03 255); --line: oklch(88% .015 255); --bg: oklch(98.5% .006 250); --accent: oklch(55% .18 257); --bad: oklch(55% .2 25) }
-    body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg) }
-    main { margin: 0 auto; max-width: 46rem; padding: 1.25rem }
-    h1 { font-size: 1.4rem; margin: .25rem 0 }
-    h2 { font-size: 1.1rem; margin: 0 0 .5rem }
-    p { margin: .4rem 0 }
-    code { font: 13px ui-monospace, Consolas, monospace }
-    table { width: 100%; border-collapse: collapse }
-    th, td { padding: .3rem .5rem; border-bottom: 1px solid var(--line); text-align: left }
-    caption { text-align: left; color: var(--muted) }
-    button, input { font: inherit }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-    dialog { border: 1px solid var(--line); border-radius: .75rem; padding: 1rem 1.25rem }
-    dialog::backdrop { background: oklch(25% .03 255 / .4) }
-    dialog[open] { opacity: 1; transition: opacity .2s }
+    dialog { border: 1px solid var(--line); border-radius: var(--radius-2); padding: 1rem 1.25rem; background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-2) }
+    dialog::backdrop { background: oklch(15% .02 257 / .5) }
+    dialog[open] { opacity: 1; transition: opacity var(--dur-base) }
     @starting-style { dialog[open] { opacity: 0 } }
-    label { display: grid; gap: .15rem; margin: .5rem 0 }
+    label { display: grid; gap: .2rem; margin: .5rem 0 }
     input:user-invalid { outline: 2px solid var(--bad) }
     output { display: block; min-height: 1.5em; color: var(--bad) }
-    #toast { color: var(--muted); min-height: 1.5em }
+    #toast { color: var(--ink-dim); min-height: 1.5em }
   </style>
 </head>
 <body>

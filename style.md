@@ -149,5 +149,6 @@ When standard `dmStyle.defs` are present (alone or combined with `appDefs`), `va
 
 ## Interactive Studio & Examples
 
-- `examples/style-starter.html` — interactive Image-to-Theme studio, live APCA scorecard, UI specimen, tonal ramps, Design Guide & copyable recipes, and `:root` CSS export.
+- `examples/style-starter.html` — interactive Image-to-Theme studio, live APCA scorecard, UI specimen, tonal ramps, Design Guide & copyable recipes, and `:root` / dual `light-dark()` CSS export.
+- `examples/theme.css` — static dual-mode stylesheet generated directly from `dmStyle.exportCss(dmStyle.initVals(), dmStyle.defs, { dual: true })` and shared across the example pages (zero runtime JS, automatic Light/Dark mode).
 - `examples/m-ex-cel.html` — live streaming spreadsheet dogfooding `dmStyle.pin(...)`.
