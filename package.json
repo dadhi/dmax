@@ -22,8 +22,9 @@
     "test:m-ex-cel": "node tests/m-ex-cel.e2e.js",
     "test:examples": "node tests/examples.e2e.js",
     "test:style": "node tests/dmStyle.e2e.js",
+    "test:tools": "node tests/dmTools.e2e.js",
     "test:regress": "node --test \"tests/regress/*.test.js\"",
-    "test": "npm run test:actions && npm run test:fuzz && npm run test:headless && npm run test:size && npm run test:naming && npm run test:notebook && npm run test:wc && npm run test:host-scope && npm run test:auto-scan && npm run test:m-ex-cel && npm run test:examples && npm run test:style && npm run test:regress",
+    "test": "npm run test:actions && npm run test:fuzz && npm run test:headless && npm run test:size && npm run test:naming && npm run test:notebook && npm run test:wc && npm run test:host-scope && npm run test:auto-scan && npm run test:m-ex-cel && npm run test:examples && npm run test:style && npm run test:tools && npm run test:regress",
     "serve": "npx http-server -c-1 -p 8080"
   },
   "name": "dmax",

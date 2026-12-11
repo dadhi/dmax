@@ -55,6 +55,7 @@ async function buildOne(srcName, outBase, { wrap = false, mangleProps = null } =
 ;(async () => {
   await buildOne('dmax.js', 'dmax.min.js', { wrap: true, mangleProps: INTERNAL_PROPS_RE })
   await buildOne('dm-style.js', 'dm-style.min.js')
+  await buildOne('dm-tools.js', 'dm-tools.min.js')
 })().catch(err => {
   console.error(err && err.stack ? err.stack : err)
   process.exit(1)
