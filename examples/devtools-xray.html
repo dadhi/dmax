@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>dmax — 3D X-Ray DevTools Showcase (dm-tools.js)</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="./theme.css">
   <style>
     :root { --ex-max: 64rem; --sse: oklch(56% .2 305) }
@@ -36,7 +37,7 @@
         <button type="button" id="toggle-tools-btn">⚡ Open DevTools Drawer</button>
         <button type="button" class="sse" id="stream-btn"
                 data-m-get^sse^stat._stream@.click="/api/telemetry/stream"
-                data-m-ex:.="dm._stream.open ? '● Streaming SSE…' : 'Start Live SSE Stream'"></button>
+                data-m-ex:.="dm._stream.open ? '● Streaming SSE…' : 'Start Live SSE Stream'">Start Live SSE Stream</button>
         <button type="button" id="stop-stream-btn" data-m-ex:.disabled="!dm._stream.open" data-m-ex@.click="dm._stream.abort?.()">Stop SSE</button>
       </div>
     </section>
@@ -67,7 +68,7 @@
           <input type="text" name="note" value="canary rollout v2.4" aria-label="Deploy note" style="flex:1">
           <button type="submit" class="write" id="deploy-btn">Deploy</button>
         </form>
-        <div id="write-status" class="pill">Idle — submit to watch amber WRITE traffic</div>
+        <div id="write-status" class="pill" role="status">Idle — submit to watch amber WRITE traffic</div>
         <ul id="activity">
           <li id="act-0"><span>Initial cluster snapshot loaded</span><code>00:00</code></li>
         </ul>
@@ -82,7 +83,7 @@
           <div class="kpi"><small>P95 (ms)</small><strong data-m-ex:.="dm.metrics.p95">14</strong></div>
           <div class="kpi"><small>Errors %</small><strong data-m-ex:.="dm.metrics.err + '%'">0.12%</strong></div>
         </div>
-        <div id="alert-banner" class="pill">All regions nominal</div>
+        <div id="alert-banner" class="pill" role="status">All regions nominal</div>
       </section>
 
       <!-- 4. Direct Patch + Live WC Island -->
@@ -93,7 +94,7 @@
           <button type="button" id="ping-health" data-m-get@.click="/api/health">GET /api/health</button>
           <button type="button" class="write" id="purge-cache" data-m-delete@.click="/api/cache/42">DELETE /api/cache/42</button>
         </div>
-        <div id="health-box" class="pill">Ready for route pings</div>
+        <div id="health-box" class="pill" role="status">Ready for route pings</div>
         <template data-m-wc="dm-sla-meter" data-m-wc-props="label target:num healthy:bool">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:13.5px">
             <span><strong data-m-ex:.="wc.label || 'SLA'"></strong> · target <code data-m-ex:.="wc.target + '%'"></code></span>
@@ -135,16 +136,16 @@
           const t = new Date().toTimeString().slice(3, 8)
           acts.unshift({ id: seq++, text: note, at: t })
           if (acts.length > 4) acts.length = 4
-          const out = sse('dm-element', `<div id="write-status" class="pill">Deployed "${esc(note)}" at ${t}</div>`)
+          const out = sse('dm-element', `<div id="write-status" class="pill" role="status">Deployed "${esc(note)}" at ${t}</div>`)
             + sse('dm-element', `<ul id="activity">${acts.map((a) => `<li id="act-${a.id}"><span>${esc(a.text)}</span><code>${a.at}</code></li>`).join('')}</ul>`)
           return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'text/event-stream' : null }, text: async () => out }
         }
         if (m === 'GET' && /\/api\/health$/.test(p)) {
-          const out = sse('dm-element', `<div id="health-box" class="pill">200 OK · 4/4 regions green · tick #${seq++}</div>`)
+          const out = sse('dm-element', `<div id="health-box" class="pill" role="status">200 OK · 4/4 regions green · tick #${seq++}</div>`)
           return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'text/event-stream' : null }, text: async () => out }
         }
         if (m === 'DELETE' && /\/api\/cache\/\d+$/.test(p)) {
-          const out = sse('dm-element', `<div id="health-box" class="pill">Purged cache shard #42 (${seq++})</div>`)
+          const out = sse('dm-element', `<div id="health-box" class="pill" role="status">Purged cache shard #42 (${seq++})</div>`)
           return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'text/event-stream' : null }, text: async () => out }
         }
         if (m === 'GET' && /\/api\/telemetry\/stream$/.test(p)) {
@@ -156,7 +157,7 @@
                 tick++
                 const rps = 390 + ((tick * 37) % 140), p95 = 11 + ((tick * 5) % 14), err = +(0.05 + ((tick * 3) % 18) * 0.01).toFixed(2)
                 ctrl.enqueue(enc.encode(sse('dm-signals', JSON.stringify({ metrics: { rps, p95, err } }))))
-                if (tick % 2 === 0) ctrl.enqueue(enc.encode(sse('dm-element', `<div id="alert-banner" class="pill">SSE tick #${tick} · ${rps} rps · p95 ${p95}ms</div>`)))
+                if (tick % 2 === 0) ctrl.enqueue(enc.encode(sse('dm-element', `<div id="alert-banner" class="pill" role="status">SSE tick #${tick} · ${rps} rps · p95 ${p95}ms</div>`)))
                 if (tick >= 8) { closed = true; clearInterval(timer); ctrl.close() }
               }
               send()
