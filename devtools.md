@@ -9,6 +9,8 @@ Drop `<script src="dm-tools.js"></script>` (or `dist/dm-tools.min.js`) onto **an
 
 On the example pages, click the `⚡` button in the top navigation bar (or append `?devtools` to any example URL) to lazy-load `dm-tools.js` on demand, or open [examples/devtools-xray.html](examples/devtools-xray.html) for the full multi-endpoint showcase.
 
+The tools see traffic through `fetch` from the moment they load. Loaded on demand, they miss a stream that is already open: its frames and morphs show from its next reconnect. Load `dm-tools.js` before the page opens its streams to see them from the start.
+
 ## What It Tracks
 - **Traffic, SSE, Errors & Orphaned Targets:** Non-invasively intercepts `fetch()` (including streaming `ReadableStream` SSE frames, network rejections, and fake in-page servers), direct `applyDmaxPatchElements`, and `applyDmaxPatchSigs`. Classifies every packet by semantic role using `dm-style` hues (`GET` cyan, `WRITE` amber, `MORPH` emerald, `SIG` warm gold, `SSE` violet dot for live streams, `ERR` crimson for `4xx`/`5xx`, fetch errors, and orphaned `#missing` morph targets).
 - **Exception-First 2D Ambient Pill:** Quiet corner pill (`◫ 3D` + `⚡ count · wire`) that escalates only when something non-trivial happens (active `SSE` dot, crimson `ERR` indicator, or amber `<55fps` lag badge; full FPS/bundle/gzip breakdown in tooltip).
