@@ -950,11 +950,11 @@
     `.dmt-server{position:fixed;left:14px;top:50%;z-index:6;width:196px;max-height:min(56dvh,420px);display:none;grid-template-rows:auto 1fr;pointer-events:auto;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg);box-shadow:var(--sh3);backdrop-filter:blur(12px);transform:perspective(1100px) translateY(-50%) rotateY(16deg) rotateX(3deg);transform-origin:left center;overflow:hidden;contain:layout style}.dmt-server.show{display:grid}.dmt-server.right{left:auto;right:14px;transform:perspective(1100px) translateY(-50%) rotateY(-16deg) rotateX(3deg);transform-origin:right center}.dmt-server.custom{right:auto;transform:none;transition:none}`,
     `.dmt-srv-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px 6px;border-bottom:1px solid var(--ln);font:650 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--dim);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:var(--s1)}.dmt-srv-head:active{cursor:grabbing}`,
     `.dmt-ports{display:grid;gap:5px;padding:7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;align-content:start}.dmt-port{display:grid;gap:2px;width:100%;text-align:left;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);border-left:3px solid var(--ph);background:var(--s1);color:var(--ink);cursor:pointer}.dmt-port:hover{border-color:var(--ph);background:var(--s2)}.dmt-port.active{background:color-mix(in oklab,var(--ph) 18%,oklch(17.8% .009 257));border-color:var(--ph)}.dmt-port.dimmed{opacity:.44}.dmt-port.match{box-shadow:0 0 0 1px var(--ph),0 0 10px color-mix(in oklab,var(--ph) 28%,transparent)}.dmt-port-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}.dmt-led{width:6px;height:6px;border-radius:999px;background:var(--ph);box-shadow:0 0 6px var(--ph);flex:none}.dmt-port-meta{display:flex;justify-content:space-between;font:500 9.5px/1.2 var(--mono);color:var(--dim)}`,
-    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;height:32px;display:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:0 8px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);backdrop-filter:blur(14px);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);overflow:hidden}.dmt-horizon.show{display:flex}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-grp.grow{flex:0 1 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-sp{flex:1 1 4px;min-width:2px}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
-    `.dmt-hz-ic{padding:0 4px;min-width:20px}.dmt-grip{position:fixed;z-index:9;display:none;width:18px;height:18px;margin:-9px 0 0 -9px;padding:0;border-radius:4px;border:1px solid var(--ln-s);background:var(--bg);color:var(--ink);font:12px/1 var(--mono);cursor:nwse-resize;touch-action:none;pointer-events:auto}.dmt-grip.show{display:block}.dmt-grip[data-size]::after{content:attr(data-size);position:absolute;left:22px;top:0;padding:2px 5px;border-radius:4px;background:var(--bg);white-space:nowrap;font-size:10px}.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-btn.live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good)}.dmt-hz-btn.live:hover{background:var(--good-s);color:var(--ink)}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
+    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;height:32px;display:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:0 8px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);backdrop-filter:blur(14px);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);overflow-x:auto;scrollbar-width:none}.dmt-horizon.show{display:flex}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-grp.grow{flex:0 1 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-sp{flex:1 1 4px;min-width:2px}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
+    `.dmt-hz-ic{padding:0 4px;min-width:24px}.dmt-grip{position:fixed;z-index:9;display:none;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border-radius:4px;border:1px solid var(--ln-s);background:var(--bg);color:var(--ink);font:12px/1 var(--mono);cursor:nwse-resize;touch-action:none;pointer-events:auto}.dmt-grip.show{display:block}.dmt-grip[data-size]::after{content:attr(data-size);position:absolute;left:28px;top:0;padding:2px 5px;border-radius:4px;background:var(--bg);white-space:nowrap;font-size:10px}.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-btn.live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good)}.dmt-hz-btn.live:hover{background:var(--good-s);color:var(--ink)}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hz-srch-wrap{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 7px;border-radius:999px;border:1px solid var(--ln);background:var(--s1);flex:0 1 auto;min-width:0}.dmt-hz-srch-wrap:focus-within{border-color:var(--ac);outline:2px solid var(--ac);outline-offset:1px}.dmt-hz-srch{width:88px;border:0;background:transparent;color:var(--ink);font:10.5px/1 var(--mono)}.dmt-hz-srch:focus{width:118px}.dmt-hz-srch:focus-visible{outline:2px solid transparent}.dmt-hz-srch::placeholder,.dmt-search::placeholder{color:oklch(72% .01 257)}.dmt-hz-match{font-size:9.5px;color:var(--ac);white-space:nowrap}.dmt-lag{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:var(--warn-s);border:1px solid color-mix(in oklab,var(--warn) 65%,transparent);color:var(--warn);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hint-toast{position:fixed;left:50%;bottom:138px;transform:translateX(-50%);z-index:8;padding:4px 10px;border-radius:999px;border:1px solid var(--ln);background:oklch(14.5% .005 257/.88);color:var(--dim);font:500 10px/1.2 var(--mono);white-space:nowrap;pointer-events:none;box-shadow:var(--sh2);opacity:0}.dmt-hint-toast.show{opacity:1}`,
-    `@media (max-width:1120px){.dmt-hz-netcmp{display:none}}@media (max-width:960px){.dmt-horizon{left:8px;right:8px;padding:0 6px;gap:2px}.dmt-hz-sep{display:none}.dmt-hz-btn{padding:0 5px;font-size:9.5px}.dmt-hz-item{padding:2px 4px;font-size:9.5px}.dmt-hz-srch{width:54px}.dmt-hz-srch:focus{width:84px}.dmt-hz-flt{max-width:96px}}@media (max-width:680px){.dmt-horizon{overflow-x:auto;scrollbar-width:none}}`,
+    `@media (max-width:1120px){.dmt-hz-netcmp{display:none}}@media (max-width:960px){.dmt-horizon{left:8px;right:8px;padding:0 6px;gap:2px}.dmt-hz-sep{display:none}.dmt-hz-btn{padding:0 5px;font-size:9.5px}.dmt-hz-item{padding:2px 4px;font-size:9.5px}.dmt-hz-srch{width:54px}.dmt-hz-srch:focus{width:84px}.dmt-hz-flt{max-width:96px}}`,
     `.dmt-sse-dot,.dmt-err-dot{display:inline-block;width:5px;height:5px;border-radius:999px;flex:none}.dmt-sse-dot{background:var(--sse);box-shadow:0 0 5px var(--sse)}.dmt-err-dot{background:var(--bad);box-shadow:0 0 5px var(--bad)}`,
     `.dmt-err-badge,.dmt-warn-bad{display:inline-flex;align-items:center;background:var(--bad-s);color:var(--bad-i);white-space:nowrap}.dmt-err-badge{padding:1.5px 5px;border-radius:4px;border:1px solid color-mix(in oklab,var(--bad) 70%,transparent);font:700 9px/1.1 var(--mono)}.dmt-warn-bad{gap:3px;padding:1.5px 6px;border-radius:999px;border:1px solid color-mix(in oklab,var(--bad) 75%,transparent);font:650 9.5px/1.2 var(--mono)}`,
     `.dmt-tl-wrap{position:fixed;left:14px;right:14px;bottom:8px;z-index:11;display:none;gap:6px;pointer-events:none}.dmt-tl-wrap.show{display:grid}.dmt-tl-wrap.in2d{bottom:52px;left:auto;right:14px;width:min(640px,calc(100dvw - 28px))}@media (min-width:900px){.dmt-tl-wrap.in2d.shift-l{right:394px;width:min(540px,calc(100dvw - 412px))}}`,
@@ -1598,7 +1598,7 @@
   // Not user-select on <html>: an inherited property there restyles every element at each drag start and end (40-50 ms on 10k elements).
   const onSelectStart = (e) => { if (camDrag || gripDrag) e.preventDefault() }
   // The plane follows the window until the grip sizes it.
-  const onResize = () => { if (state.mode3d && !state.view.vw) fitView(); else if (state.srvPos) apply3dVars(); else if (state.cfgOpen) renderPopover() }
+  const onResize = () => { if (state.mode3d) { state.needFit ||= !state.view.vw; scheduleRender() } else if (state.cfgOpen) renderPopover() }
   const onGripDown = (e) => {
     e.preventDefault(); const [w, h] = planeSize(); gripDrag = { x: e.clientX, y: e.clientY, w, h }
     doc.documentElement.classList.add('dm-tools-orbiting')
@@ -1622,14 +1622,14 @@
   const onGripKey = (e) => {
     const k = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[e.key]
     if (!k) return
-    e.preventDefault(); const [w, h] = planeSize(); resizePlane(w + k[0], h + k[1])
+    e.preventDefault(); const [w, h] = planeSize(); resizePlane(w + k[0], h + k[1]); announce(`Page ${state.view.vw} by ${state.view.vh}`)
   }
 
   const boot = () => {
     installDmaxHooks()
     if (!origHandles.applyEls) win.addEventListener('load', installDmaxHooks, { once: true })
     for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.addEventListener(ev, trackUserEl, true)
-    doc.addEventListener('pointerdown', onOrbitDown); win.addEventListener('pointermove', onOrbitMove); win.addEventListener('pointerup', onOrbitUp)
+    doc.addEventListener('pointerdown', onOrbitDown); win.addEventListener('pointermove', onOrbitMove); win.addEventListener('pointerup', onOrbitUp); win.addEventListener('pointercancel', onOrbitUp)
     win.addEventListener('resize', onResize); doc.addEventListener('wheel', onVoidWheel, { passive: false })
     doc.addEventListener('dblclick', onVoidDblClick); doc.addEventListener('contextmenu', onVoidCtx); doc.addEventListener('keydown', onKey); doc.addEventListener('selectstart', onSelectStart)
     mount()
@@ -1651,7 +1651,11 @@
       scheduleRender()
     },
     toggle3d() { api.set3d(!state.mode3d) },
-    setView(patch) { Object.assign(state.view, patch || {}); scheduleRender() },
+    setView(patch) {
+      Object.assign(state.view, patch || {})
+      if (patch && ('tx' in patch || 'ty' in patch || 'scale' in patch)) state.needFit = false // a position the caller set wins over the fit
+      scheduleRender()
+    },
     setFilter(patch) {
       if (!patch) return
       if ('kind' in patch) state.filterKind = patch.kind || 'all'
@@ -1674,10 +1678,10 @@
       alive = false; clearTimeout(hintTimer); hintTimer = 0
       if (rafId && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(rafId); rafId = 0 }
       clearStageObjects(true); clearPops(); clearRings()
-      state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); applyCam(); stageEl?.remove(); stageEl = gripEl = null
+      state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); camDrag = gripDrag = null; applyCam(); stageEl?.remove(); stageEl = gripEl = null
       doc.documentElement.classList.remove('dm-tools-3d', 'dm-tools-orbiting')
       for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.removeEventListener(ev, trackUserEl, true)
-      doc.removeEventListener('pointerdown', onOrbitDown); win.removeEventListener('pointermove', onOrbitMove); win.removeEventListener('pointerup', onOrbitUp)
+      doc.removeEventListener('pointerdown', onOrbitDown); win.removeEventListener('pointermove', onOrbitMove); win.removeEventListener('pointerup', onOrbitUp); win.removeEventListener('pointercancel', onOrbitUp)
       win.removeEventListener('resize', onResize)
       if (onSrvMove) win.removeEventListener('pointermove', onSrvMove)
       if (onSrvUp) win.removeEventListener('pointerup', onSrvUp)

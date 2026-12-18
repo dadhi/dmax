@@ -108,6 +108,18 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   sr.querySelector('[data-cs="tu"]').click()
   await wait(40)
   assert(document.body.style.transform.includes('rotateX(12deg)'), 'the tilt icon tilts the plane back by 5 degrees')
+  // jsdom has no DOMMatrix: an identity projection is enough for the fit to run
+  window.DOMMatrix = class { transformPoint(p) { return { x: p.x, y: p.y, w: 1 } } }
+  window.dmTools.set3d(false); await wait(20)
+  window.dmTools.set3d(true); window.dmTools.setView({ tx: 100, ty: 7, scale: 0.5 })
+  await wait(40)
+  assert(document.body.style.transform.includes('translate3d(100px,7px') && document.body.style.transform.includes('scale(0.5)'), 'a position set right after entering 3D is not overwritten by the fit')
+  delete window.DOMMatrix
+  document.documentElement.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }))
+  window.dispatchEvent(new window.PointerEvent('pointercancel', { bubbles: true }))
+  const sel = new window.Event('selectstart', { bubbles: true, cancelable: true })
+  document.body.dispatchEvent(sel)
+  assert.strictEqual(sel.defaultPrevented, false, 'a cancelled drag ends: text selection works again')
   assert.strictEqual(host.style.getPropertyValue('--hud-op'), '0.72', 'setView updates --hud-op tool window transparency')
   assert(sr.getElementById('dmt-server').classList.contains('show'), '3D Routes plane shows in 3D mode')
   assert(sr.getElementById('dmt-server').textContent.includes('Routes'), 'Routes label used instead of Ports')

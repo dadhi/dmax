@@ -28,6 +28,6 @@ Toggle **◫ 3D** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
 ## Programmatic API (`window.dmTools`)
 - `dmTools.open()` / `close()` / `toggle()`
 - `dmTools.set3d(on)` / `toggle3d()`
-- `dmTools.setView({ ry, rx, tx, ty, tz, scale, vw, vh, opacity, hudOpacity, slowMo, net, solo, showGhosts, showLanes, showOutlines, showExcerpts, showWcs, showHeat })` (`tx`, `ty`, `vw`, `vh` in px; `vw`/`vh` 0 follow the window)
+- `dmTools.setView({ ry, rx, tx, ty, tz, scale, vw, vh, opacity, hudOpacity, slowMo, net, solo, showGhosts, showLanes, showOutlines, showExcerpts, showWcs, showHeat })` (`tx`, `ty`, `vw`, `vh` in px; `vw`/`vh` 0 follow the window; a `tx`, `ty` or `scale` given here wins over the fit on entering 3D)
 - `dmTools.setFilter({ kind, endpoint, query })`
 - `dmTools.replay(eventId?)`, `dmTools.highlight(elOrSel, kind?, label?)`, `dmTools.pause(on?)`, `dmTools.clear()`, `dmTools.getState()`, `dmTools.destroy()`
