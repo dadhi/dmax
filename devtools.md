@@ -26,7 +26,8 @@ Toggle **◫ 3D** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
 - **Modern Web Hygiene:** Passes `modern-web-guidance legacy-scan` with `0` findings; supports `prefers-reduced-motion`, `forced-colors`, keyboard navigation (`tablist`/`listbox` arrows, `:focus-visible`), `aria-live` status announcements, batched read→write `tick()`, and idle `rAF` pause.
 
 ## Programmatic API (`window.dmTools`)
-- `dmTools.open()` / `close()` / `toggle()`
+- `dmTools.open(from?)` / `close()` / `toggle(from?)`: the drawer grows out of `from` (the element that opened it) and shrinks back into it on close
+- On a page with the Style Studio, `dmStyle.pin(root, { tools: '/dm-tools.js', ... })` puts a `⚡` DevTools switch beside the style icon: nothing loads until it is switched on
 - `dmTools.set3d(on)` / `toggle3d()`
 - `dmTools.setView({ ry, rx, tx, ty, tz, scale, opacity, hudOpacity, slowMo, net, solo, showGhosts, showLanes, showOutlines, showExcerpts, showWcs, showHeat })`
 - `dmTools.setFilter({ kind, endpoint, query })`

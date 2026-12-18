@@ -61,10 +61,13 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert(eps.includes('/api/items/:id'), 'dynamic numeric POST endpoint normalized to /api/items/:id route')
 
   // Open drawer, switch tabs, filter by writes & endpoint, toggle 3D X-Ray + camera controls
-  window.dmTools.open()
+  const opener = document.getElementById('go')
+  opener.getBoundingClientRect = () => ({ left: 100, top: 40, width: 20, height: 20 })
+  window.dmTools.open(opener)
   await wait(20)
   const sr = host.shadowRoot
   assert(sr.getElementById('dmt-drawer').classList.contains('open'), 'drawer opens')
+  assert.strictEqual(sr.getElementById('dmt-drawer').style.transformOrigin, '110px 50px', 'drawer grows out of the centre of the button that opened it')
   assert(sr.querySelectorAll('.dmt-ev').length >= 4, 'traffic tab renders captured events')
 
   window.dmTools.setFilter({ kind: 'write' })
