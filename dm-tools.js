@@ -44,15 +44,15 @@
     '4g': { label: '4G',   rtt: 75,  bps: 1500000  },
     '3g': { label: '3G',   rtt: 260, bps: 180000   }
   }
-  const defaultCam = () => (win.innerWidth || 1280) >= 1000
-    ? { ry: -19, rx: 7, tx: 6, ty: 0, tz: -36, scale: 0.78, opacity: 0.96 }
-    : { ry: -14, rx: 5, tx: 4, ty: 0, tz: -20, scale: 0.80, opacity: 0.97 }
+  // Angles only: fitCam sizes and places the page plane for them.
+  const defaultCam = () => (win.innerWidth || 1280) >= 1000 ? { ry: -19, rx: 7, tz: -36, opacity: 0.96 } : { ry: -14, rx: 5, tz: -20, opacity: 0.97 }
   const CAM_PRESETS = {
     sweet: defaultCam,
-    deep: () => ({ ry: -38, rx: 12, tx: 10, ty: 1, tz: -90, scale: 0.76, opacity: 0.92 }),
-    iso:  () => ({ ry: -24, rx: 22, tx: 8,  ty: 3, tz: -60, scale: 0.78, opacity: 0.94 }),
-    flip: () => ({ ry: 22,  rx: 6,  tx: -7, ty: 0, tz: -20, scale: 0.84, opacity: 0.96 })
+    deep: () => ({ ry: -38, rx: 12, tz: -90, opacity: 0.92 }),
+    iso:  () => ({ ry: -24, rx: 22, tz: -60, opacity: 0.94 }),
+    flip: () => ({ ry: 22,  rx: 6,  tz: -20, opacity: 0.96 })
   }
+  const SC_MIN = 0.2, SC_MAX = 1.4
 
   const normEndpoint = (url) => {
     try {
@@ -169,16 +169,16 @@
     open: false, cfgOpen: false, mode3d: false, paused: false,
     tab: 'traffic', filterKind: 'all', filterEndpoint: '', search: '',
     selectedId: 0, scrubId: 0, showRoutes: true,
-    view: { ...defaultCam(), hudOpacity: 0.9, slowMo: 0.15, net: 'real', solo: false, showGhosts: true, showLanes: true, showOutlines: true, showExcerpts: false, showWcs: false, showHeat: false },
+    view: { ...defaultCam(), tx: 0, ty: 0, scale: 0.78, vw: 0, vh: 0, hudOpacity: 0.9, slowMo: 0.15, net: 'real', solo: false, showGhosts: true, showLanes: true, showOutlines: true, showExcerpts: false, showWcs: false, showHeat: false },
     events: [], routes: new Map(), heat: new Map(), morphTimes: [],
     morphCount: 0, wireBytes: 0, gzipBytes: 0, gzipRawBytes: 0, fullPageEstBytes: 0,
-    lastNetCmp: null, srvPos: null, userInteracted3d: false,
+    lastNetCmp: null, srvPos: null, userInteracted3d: false, needFit: true,
     fpsBase: 0, fps3d: 0, fpsLive: 0, activeSse: 0
   }
 
   let nextEvId = 1, nextRouteNum = 1, lastActionEl = null, lastActionAt = 0
   let hostEl = null, shadow = null, svgLanes = null, topoGroup = null, ghostGroup = null
-  let pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, serverPlane = null
+  let pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, serverPlane = null, stageEl = null, gripEl = null
   let tlWrap = null, tlDeck = null, tlTrack = null, tlTray = null, popoverEl = null
   let uiDirty = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, hintDismissed = false, hintTimer = 0
   let cachedDocBytes = 0, cachedDocBytesAt = 0, onSrvMove = null, onSrvUp = null
@@ -397,7 +397,7 @@
     ringedEls.clear()
   }
   const clearPops = () => {
-    for (const el of poppedEls) { clearTimeout(popTimers.get(el)); el.removeAttribute('data-dmt-pop'); el.style.removeProperty('--dmt-pop-z'); el.style.removeProperty('--dmt-pop-c') }
+    for (const el of poppedEls) { clearTimeout(popTimers.get(el)); el.removeAttribute('data-dmt-pop'); el.style.removeProperty('--dmt-pop-c') }
     poppedEls.clear()
   }
   const clearStageObjects = (clearPulses = false) => {
@@ -456,12 +456,13 @@
 
   const popElement = (el, kind) => {
     if (!state.mode3d || !el || el === doc.body || el === doc.documentElement || !el.style) return
-    const meta = KIND_META[kind] || KIND_META.morph, restZ = clamp((state.heat.get(el)?.count || 1) * 3, 4, 14)
-    el.setAttribute('data-dmt-pop', 'active'); el.style.setProperty('--dmt-pop-z', '34px'); el.style.setProperty('--dmt-pop-c', meta.color)
+    // A pop is a colored outline and shadow: the body scrolls (overflow), which flattens 3D, so a translateZ here never showed.
+    const meta = KIND_META[kind] || KIND_META.morph
+    el.setAttribute('data-dmt-pop', 'active'); el.style.setProperty('--dmt-pop-c', meta.color)
     poppedEls.add(el); clearTimeout(popTimers.get(el))
     popTimers.set(el, setTimeout(() => {
-      if (!el.isConnected || !state.mode3d) { el.removeAttribute('data-dmt-pop'); el.style.removeProperty('--dmt-pop-z'); el.style.removeProperty('--dmt-pop-c'); poppedEls.delete(el); return }
-      el.setAttribute('data-dmt-pop', 'rest'); el.style.setProperty('--dmt-pop-z', `${restZ}px`)
+      if (!el.isConnected || !state.mode3d) { el.removeAttribute('data-dmt-pop'); el.style.removeProperty('--dmt-pop-c'); poppedEls.delete(el); return }
+      el.setAttribute('data-dmt-pop', 'rest')
     }, 1150))
   }
 
@@ -908,20 +909,19 @@
 
   // ---- Compact Styles ----
   const STAGE_CSS = [
-    `html.dm-tools-3d{background:radial-gradient(60rem 36rem at 18% 45%,oklch(22.8% .06 257/.48),transparent 70%),radial-gradient(50rem 30rem at 82% 20%,oklch(22% .05 293/.36),transparent 72%),oklch(12.5% .006 257) !important;margin:0 !important;padding:0 !important;width:100% !important;height:100dvh !important;overflow:clip !important}`,
-    `html.dm-tools-3d body{position:relative;z-index:1;transform-style:preserve-3d;transform-origin:50% 45%;transform:perspective(1400px) translate3d(var(--dmt-tx,6dvw),var(--dmt-ty,0px),var(--dmt-tz,-36px)) rotateY(var(--dmt-ry,-19deg)) rotateX(var(--dmt-rx,7deg)) scale(var(--dmt-sc,.78));opacity:var(--dmt-op,.96);border-radius:14px;max-height:calc(100dvh - 96px);margin:44px auto !important;overflow:auto !important;box-shadow:0 36px 96px oklch(2% .01 257/.75),0 0 0 1px oklch(38% .014 257/.72),inset 0 1px 0 oklch(100% 0 0/.08)}`,
+    `html.dm-tools-3d{background:radial-gradient(60rem 36rem at 18% 45%,oklch(22.8% .06 257/.48),transparent 70%),radial-gradient(50rem 30rem at 82% 20%,oklch(22% .05 293/.36),transparent 72%),oklch(12.5% .006 257) !important;margin:0 !important;padding:0 !important;width:100% !important;height:100dvh !important;overflow:clip !important;cursor:grab}`,
+    `html.dm-tools-3d body{position:relative;z-index:1;cursor:auto;box-sizing:border-box;transform-origin:50% 50%;border-radius:14px;margin:0 !important;overflow:auto !important}`,
+    // The plane's shadow and edge sit on a twin behind the body: any box-shadow or outline on the scrolling body made each pan frame 110-180 ms against 20.
+    `dm-tools-stage>i{position:absolute;left:0;top:0;transform-origin:50% 50%;border-radius:14px;box-shadow:0 36px 96px oklch(2% .01 257/.75),0 0 0 1px oklch(38% .014 257/.72)}`,
     `[data-dmt-ring]{outline:2px solid var(--dmt-ring-c,oklch(74% .145 152)) !important;outline-offset:2px;box-shadow:0 0 0 3px color-mix(in oklab,var(--dmt-ring-c,oklch(74% .145 152)) 24%,transparent),0 0 14px color-mix(in oklab,var(--dmt-ring-c,oklch(74% .145 152)) 32%,transparent) !important}`,
-    `html.dm-tools-3d::before,html.dm-tools-3d::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none}`,
-    `html.dm-tools-3d::before{background:linear-gradient(to right,oklch(78% .06 257/.14) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(to bottom,oklch(78% .06 257/.14) 1px,transparent 1px) 0 0/48px 48px,radial-gradient(46% 30% at 48% 48%,oklch(48% .1 257/.18),transparent 72%);transform-origin:50% 62%;transform:perspective(1400px) translate3d(0,26dvh,-170px) rotateX(calc(72deg + var(--dmt-rx,6deg) * .45)) rotateZ(calc(var(--dmt-ry,-22deg) * -.18)) scale(1.65);-webkit-mask-image:radial-gradient(ellipse 72% 58% at 50% 52%,#000 18%,transparent 80%);mask-image:radial-gradient(ellipse 72% 58% at 50% 52%,#000 18%,transparent 80%)}`,
-    `html.dm-tools-3d::after{border-radius:16px;border:1px dashed oklch(48% .05 257/.38);background:radial-gradient(circle,oklch(72% .06 257/.22) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(135deg,oklch(21.4% .02 257/.3),oklch(17.8% .02 293/.22));transform-origin:50% 45%;transform:perspective(1400px) translate3d(calc(var(--dmt-tx,7dvw) - 3.5dvw),var(--dmt-ty,0px),calc(var(--dmt-tz,-20px) - 140px)) rotateY(var(--dmt-ry,-22deg)) rotateX(var(--dmt-rx,6deg)) scale(var(--dmt-sc,.84))}`,
-    `html.dm-tools-orbiting,html.dm-tools-orbiting *{user-select:none !important;cursor:grabbing !important}`,
+    `dm-tools-stage{display:none}html.dm-tools-3d dm-tools-stage{display:block;position:fixed;inset:0;z-index:0;pointer-events:none}dm-tools-stage::before,dm-tools-stage::after{content:'';position:absolute;inset:0;pointer-events:none}`,
+    `dm-tools-stage::before{background:linear-gradient(to right,oklch(78% .06 257/.14) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(to bottom,oklch(78% .06 257/.14) 1px,transparent 1px) 0 0/48px 48px,radial-gradient(46% 30% at 48% 48%,oklch(48% .1 257/.18),transparent 72%);transform-origin:50% 62%;transform:perspective(1400px) translate3d(0,26dvh,-170px) rotateX(calc(72deg + var(--dmt-rx,6deg) * .45)) rotateZ(calc(var(--dmt-ry,-22deg) * -.18)) scale(1.65);-webkit-mask-image:radial-gradient(ellipse 72% 58% at 50% 52%,#000 18%,transparent 80%);mask-image:radial-gradient(ellipse 72% 58% at 50% 52%,#000 18%,transparent 80%)}`,
+    `dm-tools-stage::after{border-radius:16px;border:1px dashed oklch(48% .05 257/.38);background:radial-gradient(circle,oklch(72% .06 257/.22) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(135deg,oklch(21.4% .02 257/.3),oklch(17.8% .02 293/.22));inset:auto;left:0;top:0;width:var(--dmt-pw,100%);height:var(--dmt-ph,100%);transform-origin:50% 50%;transform:perspective(1400px) translate3d(calc(var(--dmt-tx,7dvw) - 3.5dvw),var(--dmt-ty,0px),calc(var(--dmt-tz,-20px) - 140px)) rotateY(var(--dmt-ry,-22deg)) rotateX(var(--dmt-rx,6deg)) scale(var(--dmt-sc,.84))}`,
     `html.dm-tools-orbiting body{will-change:transform}`,
-    `html.dm-tools-orbiting body,html.dm-tools-orbiting::before,html.dm-tools-orbiting::after{transition:none !important}`,
-    `html.dm-tools-3d body :is(main,section,div,ul,form){transform-style:preserve-3d}`,
-    `html.dm-tools-3d [data-dmt-pop]{transform:translateZ(var(--dmt-pop-z,28px))}`,
-    `html.dm-tools-3d [data-dmt-pop="active"]{will-change:transform;box-shadow:0 20px 44px oklch(2% .01 257/.55),0 0 0 1.5px var(--dmt-pop-c,oklch(74% .145 152)),0 0 18px color-mix(in oklab,var(--dmt-pop-c,oklch(74% .145 152)) 30%,transparent) !important}`,
+    `html.dm-tools-orbiting body,html.dm-tools-orbiting dm-tools-stage>i,html.dm-tools-orbiting dm-tools-stage::before,html.dm-tools-orbiting dm-tools-stage::after{transition:none !important}`,
+    `html.dm-tools-3d [data-dmt-pop="active"]{box-shadow:0 20px 44px oklch(2% .01 257/.55),0 0 0 1.5px var(--dmt-pop-c,oklch(74% .145 152)),0 0 18px color-mix(in oklab,var(--dmt-pop-c,oklch(74% .145 152)) 30%,transparent) !important}`,
     `html.dm-tools-3d [data-dmt-pop="rest"]{box-shadow:0 8px 18px oklch(2% .01 257/.28),0 0 0 1px color-mix(in oklab,var(--dmt-pop-c,oklch(74% .145 152)) 36%,transparent)}`,
-    `@media (prefers-reduced-motion:no-preference){html.dm-tools-3d body{transition:transform 360ms cubic-bezier(.16,1,.3,1),opacity 220ms ease,box-shadow 360ms ease}html.dm-tools-3d::before,html.dm-tools-3d::after{transition:transform 360ms cubic-bezier(.16,1,.3,1)}html.dm-tools-3d [data-dmt-pop]{transition:transform 420ms cubic-bezier(.16,1,.3,1),box-shadow 420ms ease}[data-dmt-ring]{transition:outline-color 200ms ease,box-shadow 200ms ease}}`
+    `@media (prefers-reduced-motion:no-preference){html.dm-tools-3d body,dm-tools-stage>i{transition:transform 360ms cubic-bezier(.16,1,.3,1),opacity 220ms ease}dm-tools-stage::before,dm-tools-stage::after{transition:transform 360ms cubic-bezier(.16,1,.3,1)}html.dm-tools-3d [data-dmt-pop]{transition:box-shadow 420ms ease}[data-dmt-ring]{transition:outline-color 200ms ease,box-shadow 200ms ease}}`
   ].join('')
 
   const SHADOW_CSS = [
@@ -950,11 +950,11 @@
     `.dmt-server{position:fixed;left:14px;top:50%;z-index:6;width:196px;max-height:min(56dvh,420px);display:none;grid-template-rows:auto 1fr;pointer-events:auto;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg);box-shadow:var(--sh3);backdrop-filter:blur(12px);transform:perspective(1100px) translateY(-50%) rotateY(16deg) rotateX(3deg);transform-origin:left center;overflow:hidden;contain:layout style}.dmt-server.show{display:grid}.dmt-server.right{left:auto;right:14px;transform:perspective(1100px) translateY(-50%) rotateY(-16deg) rotateX(3deg);transform-origin:right center}.dmt-server.custom{right:auto;transform:none;transition:none}`,
     `.dmt-srv-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px 6px;border-bottom:1px solid var(--ln);font:650 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--dim);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:var(--s1)}.dmt-srv-head:active{cursor:grabbing}`,
     `.dmt-ports{display:grid;gap:5px;padding:7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;align-content:start}.dmt-port{display:grid;gap:2px;width:100%;text-align:left;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);border-left:3px solid var(--ph);background:var(--s1);color:var(--ink);cursor:pointer}.dmt-port:hover{border-color:var(--ph);background:var(--s2)}.dmt-port.active{background:color-mix(in oklab,var(--ph) 18%,oklch(17.8% .009 257));border-color:var(--ph)}.dmt-port.dimmed{opacity:.44}.dmt-port.match{box-shadow:0 0 0 1px var(--ph),0 0 10px color-mix(in oklab,var(--ph) 28%,transparent)}.dmt-port-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}.dmt-led{width:6px;height:6px;border-radius:999px;background:var(--ph);box-shadow:0 0 6px var(--ph);flex:none}.dmt-port-meta{display:flex;justify-content:space-between;font:500 9.5px/1.2 var(--mono);color:var(--dim)}`,
-    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;height:32px;display:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:0 8px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);backdrop-filter:blur(14px);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);overflow:hidden}.dmt-horizon.show{display:flex}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-grp.grow{flex:0 1 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-sp{flex:1 1 4px;min-width:2px}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
-    `.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-btn.live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good)}.dmt-hz-btn.live:hover{background:var(--good-s);color:var(--ink)}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
+    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;height:32px;display:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:0 8px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);backdrop-filter:blur(14px);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);overflow-x:auto;scrollbar-width:none}.dmt-horizon.show{display:flex}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-grp.grow{flex:0 1 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-sp{flex:1 1 4px;min-width:2px}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
+    `.dmt-hz-ic{padding:0 4px;min-width:24px}.dmt-grip{position:fixed;z-index:9;display:none;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border-radius:4px;border:1px solid var(--ln-s);background:var(--bg);color:var(--ink);font:12px/1 var(--mono);cursor:nwse-resize;touch-action:none;pointer-events:auto}.dmt-grip.show{display:block}.dmt-grip[data-size]::after{content:attr(data-size);position:absolute;left:28px;top:0;padding:2px 5px;border-radius:4px;background:var(--bg);white-space:nowrap;font-size:10px}.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-btn.live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good)}.dmt-hz-btn.live:hover{background:var(--good-s);color:var(--ink)}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hz-srch-wrap{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 7px;border-radius:999px;border:1px solid var(--ln);background:var(--s1);flex:0 1 auto;min-width:0}.dmt-hz-srch-wrap:focus-within{border-color:var(--ac);outline:2px solid var(--ac);outline-offset:1px}.dmt-hz-srch{width:88px;border:0;background:transparent;color:var(--ink);font:10.5px/1 var(--mono)}.dmt-hz-srch:focus{width:118px}.dmt-hz-srch:focus-visible{outline:2px solid transparent}.dmt-hz-srch::placeholder,.dmt-search::placeholder{color:oklch(72% .01 257)}.dmt-hz-match{font-size:9.5px;color:var(--ac);white-space:nowrap}.dmt-lag{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:var(--warn-s);border:1px solid color-mix(in oklab,var(--warn) 65%,transparent);color:var(--warn);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hint-toast{position:fixed;left:50%;bottom:138px;transform:translateX(-50%);z-index:8;padding:4px 10px;border-radius:999px;border:1px solid var(--ln);background:oklch(14.5% .005 257/.88);color:var(--dim);font:500 10px/1.2 var(--mono);white-space:nowrap;pointer-events:none;box-shadow:var(--sh2);opacity:0}.dmt-hint-toast.show{opacity:1}`,
-    `@media (max-width:1120px){.dmt-hz-netcmp{display:none}}@media (max-width:960px){.dmt-horizon{left:8px;right:8px;padding:0 6px;gap:2px}.dmt-hz-sep{display:none}.dmt-hz-btn{padding:0 5px;font-size:9.5px}.dmt-hz-item{padding:2px 4px;font-size:9.5px}.dmt-hz-srch{width:54px}.dmt-hz-srch:focus{width:84px}.dmt-hz-flt{max-width:96px}}@media (max-width:680px){.dmt-horizon{overflow-x:auto;scrollbar-width:none}}`,
+    `@media (max-width:1120px){.dmt-hz-netcmp{display:none}}@media (max-width:960px){.dmt-horizon{left:8px;right:8px;padding:0 6px;gap:2px}.dmt-hz-sep{display:none}.dmt-hz-btn{padding:0 5px;font-size:9.5px}.dmt-hz-item{padding:2px 4px;font-size:9.5px}.dmt-hz-srch{width:54px}.dmt-hz-srch:focus{width:84px}.dmt-hz-flt{max-width:96px}}`,
     `.dmt-sse-dot,.dmt-err-dot{display:inline-block;width:5px;height:5px;border-radius:999px;flex:none}.dmt-sse-dot{background:var(--sse);box-shadow:0 0 5px var(--sse)}.dmt-err-dot{background:var(--bad);box-shadow:0 0 5px var(--bad)}`,
     `.dmt-err-badge,.dmt-warn-bad{display:inline-flex;align-items:center;background:var(--bad-s);color:var(--bad-i);white-space:nowrap}.dmt-err-badge{padding:1.5px 5px;border-radius:4px;border:1px solid color-mix(in oklab,var(--bad) 70%,transparent);font:700 9px/1.1 var(--mono)}.dmt-warn-bad{gap:3px;padding:1.5px 6px;border-radius:999px;border:1px solid color-mix(in oklab,var(--bad) 75%,transparent);font:650 9.5px/1.2 var(--mono)}`,
     `.dmt-tl-wrap{position:fixed;left:14px;right:14px;bottom:8px;z-index:11;display:none;gap:6px;pointer-events:none}.dmt-tl-wrap.show{display:grid}.dmt-tl-wrap.in2d{bottom:52px;left:auto;right:14px;width:min(640px,calc(100dvw - 28px))}@media (min-width:900px){.dmt-tl-wrap.in2d.shift-l{right:394px;width:min(540px,calc(100dvw - 412px))}}`,
@@ -1013,12 +1013,71 @@
     state.cfgOpen = !!open; renderPopover(); syncCfgBtns()
   }
 
+  // The page plane is the body laid out at the window size (or the size the grip sets), so it shows as in 2D, then turned and scaled.
+  // The camera writes only the body's inline transform and the stage's own variables: a variable on <html> restyles every element
+  // of the page (about 90 ms a pointer move on a 10k-element page), the body's transform restyles the body alone.
+  let camRaf = 0, camSettle = 0, bodySaved = null
+  const planeSize = () => [state.view.vw || win.innerWidth || 1280, state.view.vh || win.innerHeight || 800]
+  const camTransform = (v) => `perspective(1400px) translate3d(${v.tx}px,${v.ty}px,${v.tz}px) rotateY(${v.ry}deg) rotateX(${v.rx}deg) scale(${v.scale})`
+  // Screen corners of the plane (top-left, top-right, bottom-right, bottom-left); null without DOMMatrix (jsdom).
+  const projectPlane = (v) => {
+    if (typeof win.DOMMatrix !== 'function') return null
+    const [w, h] = planeSize(), m = new win.DOMMatrix(camTransform(v))
+    return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([x, y]) => { const p = m.transformPoint({ x, y }); return [w / 2 + p.x / p.w, h / 2 + p.y / p.w] })
+  }
+  // Scales and centres the plane so it fills the free area between the top bar, the timeline and the Routes panel, without a scrollbar.
+  const fitCam = () => {
+    if (typeof win.DOMMatrix !== 'function') return
+    const v = state.view, W = win.innerWidth || 1280, deck = tlWrap?.getBoundingClientRect(), srv = state.showRoutes && !state.srvPos ? serverPlane?.getBoundingClientRect() : null
+    let l = 14, r = W - 14
+    const t = 48, b = deck?.height ? deck.top - 8 : (win.innerHeight || 800) - 14
+    if (srv?.width) { if (srv.left < W / 2) l = srv.right + 8; else r = srv.left - 8 }
+    v.tx = v.ty = 0; v.scale = 1
+    for (let i = 0; i < 4; i++) { // perspective is not linear in scale: a few rounds converge
+      const pts = projectPlane(v), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
+      v.scale = clamp(+(v.scale * Math.min((r - l) / (x1 - x0), (b - t) / (y1 - y0))).toFixed(4), SC_MIN, SC_MAX)
+      v.tx = Math.round(v.tx + (l + r - x0 - x1) / 2); v.ty = Math.round(v.ty + (t + b - y0 - y1) / 2)
+    }
+  }
+  const applyCam = () => {
+    camRaf = 0
+    const body = doc.body
+    if (!body) return
+    if (!state.mode3d) { if (bodySaved) { for (const [p, val, pri] of bodySaved) body.style.setProperty(p, val, pri); bodySaved = null } return }
+    bodySaved ||= ['transform', 'width', 'height', 'opacity'].map((p) => [p, body.style.getPropertyValue(p), body.style.getPropertyPriority(p)])
+    const v = state.view, [w, h] = planeSize()
+    body.style.setProperty('width', `${w}px`, 'important'); body.style.setProperty('height', `${h}px`, 'important')
+    const tf = camTransform(v); body.style.transform = tf; body.style.opacity = String(v.opacity)
+    const st = stageEl?.style
+    if (st) {
+      const tw = stageEl.firstChild.style; tw.width = `${w}px`; tw.height = `${h}px`; tw.transform = tf
+      st.setProperty('--dmt-ry', `${v.ry}deg`); st.setProperty('--dmt-rx', `${v.rx}deg`); st.setProperty('--dmt-tx', `${v.tx}px`); st.setProperty('--dmt-ty', `${v.ty}px`)
+      st.setProperty('--dmt-tz', `${v.tz}px`); st.setProperty('--dmt-sc', String(v.scale)); st.setProperty('--dmt-pw', `${w}px`); st.setProperty('--dmt-ph', `${h}px`)
+    }
+    const br = gripEl && projectPlane(v)?.[2]
+    if (br) { gripEl.style.left = `${Math.round(br[0])}px`; gripEl.style.top = `${Math.round(br[1])}px` }
+  }
+  // Drag, wheel and step moves: the camera on the next frame, the HUD (Routes side, popover) once the moves stop.
+  const moveCam = () => {
+    state.userInteracted3d = true
+    camRaf ||= win.requestAnimationFrame?.(applyCam) || (applyCam(), 0)
+    clearTimeout(camSettle); camSettle = setTimeout(() => { if (!camDrag && !gripDrag) scheduleRender() }, 160)
+  }
+  const fitView = (angles) => { if (angles) Object.assign(state.view, angles); state.needFit = true; state.userInteracted3d = true; scheduleRender() }
+  const camStep = (k) => {
+    const v = state.view, W = win.innerWidth || 1280, H = win.innerHeight || 800
+    if (k === 'in' || k === 'out') v.scale = clamp(+(v.scale * (k === 'in' ? 1.1 : 1 / 1.1)).toFixed(4), SC_MIN, SC_MAX)
+    else if (k === 'l' || k === 'r') v.tx = clamp(v.tx + (k === 'l' ? -48 : 48), -W, W)
+    else if (k === 'u' || k === 'd') v.ty = clamp(v.ty + (k === 'u' ? -48 : 48), -H, H)
+    else if (k === 'tu' || k === 'td') v.rx = clamp(v.rx + (k === 'tu' ? 5 : -5), -32, 60)
+    else if (k === 'rl' || k === 'rr') v.ry = clamp(v.ry + (k === 'rl' ? -6 : 6), -68, 68)
+    else if (k === 'fit') return fitView()
+    moveCam()
+  }
+
   const apply3dVars = () => {
-    const r = doc.documentElement, v = state.view
-    r.classList.toggle('dm-tools-3d', state.mode3d)
-    r.style.setProperty('--dmt-ry', `${v.ry}deg`); r.style.setProperty('--dmt-rx', `${v.rx}deg`)
-    r.style.setProperty('--dmt-tx', `${v.tx}dvw`); r.style.setProperty('--dmt-ty', `${v.ty}dvh`)
-    r.style.setProperty('--dmt-tz', `${v.tz}px`); r.style.setProperty('--dmt-sc', String(v.scale)); r.style.setProperty('--dmt-op', String(v.opacity))
+    const v = state.view
+    doc.documentElement.classList.toggle('dm-tools-3d', state.mode3d); gripEl?.classList.toggle('show', state.mode3d)
     if (hostEl) hostEl.style.setProperty('--hud-op', String(v.hudOpacity))
     if (serverPlane) {
       serverPlane.classList.toggle('show', state.mode3d && state.showRoutes)
@@ -1033,6 +1092,8 @@
     if (state.mode3d) ensureRaf()
     else clearPops()
     renderTray(); renderTopBar(); renderTimeline(false); renderPopover()
+    if (state.mode3d && state.needFit) { state.needFit = false; fitCam() }
+    applyCam()
   }
 
   const syncTopology = () => {
@@ -1310,10 +1371,11 @@
       + `<div class="dmt-hz-grp grow"><button type="button" class="dmt-hz-btn on" id="dmt-tb-srv" aria-pressed="true">Routes 0</button><button type="button" class="dmt-hz-btn warn dmt-hz-flt hid" id="dmt-tb-flt" data-clear-flt></button><span class="dmt-hz-sep"></span><span class="dmt-hz-item" id="dmt-tb-wire">0 B</span></div>`
       + `<span class="dmt-hz-sp"></span>`
       + `<div class="dmt-hz-grp"><label class="dmt-hz-srch-wrap" title="Live search across timeline &amp; routes"><span style="opacity:.7" aria-hidden="true">🔍</span><input type="search" class="dmt-hz-srch" id="dmt-top-search" placeholder="Search…" aria-label="Search timeline and routes"><span class="dmt-hz-match" id="dmt-tb-match"></span></label><button type="button" class="dmt-hz-btn" id="dmt-tb-net">Real</button><span class="dmt-hz-netcmp hid" id="dmt-tb-netcmp"></span><button type="button" class="dmt-hz-btn" id="dmt-tb-spd">0.15×</button><button type="button" class="dmt-hz-btn live" id="dmt-tb-live" title="Reset speed to real-time 1×">LIVE</button><span class="dmt-lag hid" id="dmt-tb-lag"></span></div>`
-      + `<span class="dmt-hz-sp"></span>`
+      + `<div class="dmt-hz-grp" role="group" aria-label="3D camera"><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="out" aria-label="Zoom out (Alt+-, wheel)" title="Zoom out (Alt+-, wheel)">−</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="in" aria-label="Zoom in (Alt+=, wheel)" title="Zoom in (Alt+=, wheel)">+</button><span class="dmt-hz-sep"></span><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="l" aria-label="Move left (Alt+←, Shift+drag)" title="Move left (Alt+←, Shift+drag)">←</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="u" aria-label="Move up (Alt+↑)" title="Move up (Alt+↑)">↑</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="d" aria-label="Move down (Alt+↓)" title="Move down (Alt+↓)">↓</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="r" aria-label="Move right (Alt+→)" title="Move right (Alt+→)">→</button><span class="dmt-hz-sep"></span><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="tu" aria-label="Tilt back (drag space up)" title="Tilt back (drag space up)">⤒</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="td" aria-label="Tilt forward (drag space down)" title="Tilt forward (drag space down)">⤓</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="rl" aria-label="Turn left (drag space left)" title="Turn left (drag space left)">↶</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="rr" aria-label="Turn right (drag space right)" title="Turn right (drag space right)">↷</button><button type="button" class="dmt-hz-btn dmt-hz-ic" data-cs="fit" aria-label="Fit the page in view" title="Fit the page in view">⤢</button></div><span class="dmt-hz-sp"></span>`
       + `<div class="dmt-hz-grp"><button type="button" class="dmt-hz-btn" id="dmt-tb-pause" aria-label="Pause traffic capture" aria-pressed="false" title="Pause traffic capture">⏸</button><button type="button" class="dmt-hz-btn" id="dmt-tb-clear" aria-label="Clear captured history and routes" title="Clear history &amp; routes">⌫</button><button type="button" class="dmt-hz-btn" id="dmt-tb-reset" aria-label="Reset 3D camera and routes position" title="Reset 3D camera &amp; Routes">↺</button><button type="button" class="dmt-hz-btn" id="dmt-tb-cfg" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button><button type="button" class="dmt-hz-btn on" id="dmt-tb-3d" title="Exit 3D stage (Alt+Shift+3)">2D</button><button type="button" class="dmt-hz-btn" id="dmt-tb-tools" aria-label="Toggle DevTools drawer" aria-expanded="false" title="Open DevTools drawer (Alt+Shift+D)">⚡</button></div>`
       + `</header>`
-      + `<div class="dmt-hint-toast" id="dmt-tb-hint" aria-hidden="true">Drag space: tilt · Shift/Right: pan · Wheel: zoom · Dbl-click: reset</div>`
+      + `<div class="dmt-hint-toast" id="dmt-tb-hint" aria-hidden="true">Drag space: tilt · Shift/Right: pan · Wheel: zoom · Dbl-click: reset · ⇲ corner: page size</div>`
+      + `<button type="button" class="dmt-grip" id="dmt-grip" aria-label="Page size: drag or arrow keys, double-click for the window size" title="Drag or arrow keys: page width and height · Double-click: window size">⇲</button>`
       + `<div class="dmt-popover" id="dmt-popover" popover="auto" role="dialog" aria-label="DevTools Settings">`
       + `<div class="dmt-pop-hd"><span>⚙ Settings</span><button type="button" class="dmt-ibtn" id="dmt-pop-close" popovertarget="dmt-popover" popovertargetaction="hide" aria-label="Close settings" title="Close settings">×</button></div>`
       + `<div class="dmt-pop-row"><div class="dmt-pop-lbl"><span>Camera</span></div><div class="dmt-chips"><button type="button" class="dmt-btn" data-preset="sweet">Default</button><button type="button" class="dmt-btn" data-preset="deep">Deep</button><button type="button" class="dmt-btn" data-preset="iso">Iso</button><button type="button" class="dmt-btn" data-preset="flip">Flip</button></div></div>`
@@ -1327,7 +1389,8 @@
       + `<div class="dmt-dock" id="dmt-dock"><button type="button" class="dmt-fab" id="dmt-fab-3d" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="Enter 3D stage (Alt+Shift+3)">◫ 3D</button><button type="button" class="dmt-fab" id="dmt-fab" aria-label="Toggle dmax DevTools" aria-expanded="false">⚡ <span class="dmt-pill-cnt" id="dmt-cnt">0</span><span class="dmt-pill-sep">·</span><span class="dmt-pill-wire" id="dmt-pill-wire">0 B</span><span class="dmt-pill-sse hid" id="dmt-pill-sse"></span><span class="dmt-pill-err hid" id="dmt-pill-err"></span><span class="dmt-lag hid" id="dmt-pill-lag"></span></button></div>`
       + `<section class="dmt-drawer" id="dmt-drawer" aria-label="dmax DevTools"><header class="dmt-head"><div class="dmt-head-l"><span class="dmt-status-dot" id="dmt-status-dot"></span><span class="dmt-status" id="dmt-status">Live · 0</span></div><div class="dmt-hbtns"><button type="button" class="dmt-ibtn" id="dmt-pause-btn" aria-label="Pause traffic capture" aria-pressed="false" title="Pause">⏸</button><button type="button" class="dmt-ibtn" id="dmt-clear-btn" aria-label="Clear" title="Clear">⌫</button><button type="button" class="dmt-ibtn" id="dmt-3d-btn" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="3D stage (Alt+Shift+3)">◫</button><button type="button" class="dmt-ibtn" id="dmt-cfg-btn" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button><button type="button" class="dmt-ibtn" id="dmt-close-btn" aria-label="Close" title="Minimize (Esc)">×</button></div></header><div class="dmt-metrics" id="dmt-metrics"><span id="dmt-m-wire">0 B</span><b id="dmt-m-morph">0m</b><span class="dmt-lag hid" id="dmt-m-lag"></span></div><div class="dmt-bar"><div class="dmt-tabs" role="tablist" aria-label="DevTools views"><button type="button" role="tab" aria-selected="true" tabindex="0" class="dmt-tab on" data-tab="traffic">Traffic 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="signals">Signals 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="wc">WC 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="attrs">Attrs 0</button></div><input type="search" class="dmt-search" id="dmt-search" placeholder="Filter…" aria-label="Filter devtools"><div class="dmt-chips" id="dmt-chips"></div></div><div class="dmt-body" id="dmt-body" role="tabpanel"></div></section>`
 
-    doc.documentElement.appendChild(hostEl)
+    stageEl = doc.createElement('dm-tools-stage'); stageEl.setAttribute('aria-hidden', 'true'); stageEl.append(doc.createElement('i'))
+    doc.documentElement.append(stageEl, hostEl)
     svgLanes = $('dmt-lanes'); topoGroup = $('dmt-topo'); ghostGroup = $('dmt-ghosts')
     wcLayer = $('dmt-wcs'); heatLayer = $('dmt-heat'); pktLayer = $('dmt-pkts'); pulseLayer = $('dmt-pulses')
     serverPlane = $('dmt-server'); tlWrap = $('dmt-tl-wrap'); tlDeck = $('dmt-tl-deck')
@@ -1367,7 +1430,9 @@
     on('dmt-tb-live', () => { setSlowMo(1); scheduleRender() })
     on('dmt-tb-pause', () => api.pause(!state.paused)); on('dmt-pause-btn', () => api.pause(!state.paused))
     on('dmt-tb-clear', () => api.clear()); on('dmt-clear-btn', () => api.clear())
-    on('dmt-tb-reset', () => { Object.assign(state.view, defaultCam()); state.srvPos = null; state.showRoutes = true; scheduleRender() })
+    on('dmt-tb-reset', resetCam)
+    gripEl = $('dmt-grip'); on('dmt-grip', onGripDown, 'pointerdown'); on('dmt-grip', onGripMove, 'pointermove'); on('dmt-grip', onGripUp, 'pointerup'); on('dmt-grip', onGripUp, 'pointercancel')
+    on('dmt-grip', onGripKey, 'keydown'); on('dmt-grip', () => { state.view.vw = state.view.vh = 0; fitView() }, 'dblclick')
     on('dmt-tb-3d', () => api.toggle3d()); on('dmt-3d-btn', () => api.toggle3d())
     on('dmt-tb-tools', () => api.toggle()); on('dmt-close-btn', () => api.close())
     on('dmt-top-search', (e) => syncSearch(e.target.value, true), 'input')
@@ -1449,10 +1514,10 @@
         return
       }
       if (d.replay) { e.stopPropagation(); replay(+d.replay); return }
+      if (d.cs) { camStep(d.cs); return }
       if (d.preset && CAM_PRESETS[d.preset]) {
-        state.userInteracted3d = true; Object.assign(state.view, CAM_PRESETS[d.preset]())
         if (d.preset === 'sweet') state.srvPos = null
-        state.mode3d = true; scheduleRender(); return
+        state.mode3d = true; fitView(CAM_PRESETS[d.preset]()); return
       }
       if (d.evId) { const id = +d.evId; state.selectedId = state.selectedId === id ? 0 : id; scheduleRender(); return }
       if (d.attrIdx != null) { const el = $('dmt-body')?._attrEls?.[+d.attrIdx]; if (el) focusEl(el, 'get', `<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}>`) }
@@ -1494,16 +1559,9 @@
     if (e.altKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { e.preventDefault(); api.toggle() }
     else if (e.altKey && e.shiftKey && e.key === '3') { e.preventDefault(); api.toggle3d() }
     else if (state.mode3d && e.altKey && /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(e.key)) {
-      e.preventDefault(); state.userInteracted3d = true
-      if (e.key === 'ArrowLeft') state.view.tx = clamp(+(state.view.tx - 2.5).toFixed(1), -36, 36)
-      if (e.key === 'ArrowRight') state.view.tx = clamp(+(state.view.tx + 2.5).toFixed(1), -36, 36)
-      if (e.key === 'ArrowUp') state.view.ty = clamp(+(state.view.ty - 2.5).toFixed(1), -30, 30)
-      if (e.key === 'ArrowDown') state.view.ty = clamp(+(state.view.ty + 2.5).toFixed(1), -30, 30)
-      apply3dVars()
+      e.preventDefault(); camStep(e.key[5].toLowerCase()) // ArrowLeft -> l, ArrowRight -> r, ArrowUp -> u, ArrowDown -> d
     } else if (state.mode3d && e.altKey && (e.key === '=' || e.key === '+' || e.key === '-')) {
-      e.preventDefault(); state.userInteracted3d = true; const d = e.key === '-' ? -1 : 1
-      state.view.scale = clamp(+(state.view.scale + d * 0.05).toFixed(2), 0.48, 1.15)
-      state.view.tz = clamp(Math.round(state.view.tz + d * 20), -220, 60); apply3dVars()
+      e.preventDefault(); camStep(e.key === '-' ? 'out' : 'in')
     } else if (state.mode3d && (e.key === '[' || e.key === ']') && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault(); scrubStep(e.key === '[' ? 'prev' : 'next')
     } else if (e.key === 'Escape') {
@@ -1514,7 +1572,7 @@
     }
   }
 
-  let camDrag = null
+  let camDrag = null, gripDrag = null
   const isVoidTarget = (t) => t === doc.documentElement
   const onOrbitDown = (e) => {
     if (!state.mode3d || (!isVoidTarget(e.target) && !e.altKey)) return
@@ -1524,34 +1582,56 @@
   }
   const onOrbitMove = (e) => {
     if (!camDrag) return
-    const dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y
-    if (camDrag.pan) {
-      state.view.tx = clamp(+(camDrag.tx + (dx / (win.innerWidth || 1280)) * 100).toFixed(1), -36, 36)
-      state.view.ty = clamp(+(camDrag.ty + (dy / (win.innerHeight || 800)) * 100).toFixed(1), -30, 30)
-    } else {
-      state.view.ry = clamp(Math.round(camDrag.ry + dx * 0.25), -68, 68)
-      state.view.rx = clamp(Math.round(camDrag.rx - dy * 0.22), -32, 38)
-    }
-    apply3dVars()
+    const v = state.view, dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y, W = win.innerWidth || 1280, H = win.innerHeight || 800
+    if (camDrag.pan) { v.tx = clamp(camDrag.tx + dx, -W, W); v.ty = clamp(camDrag.ty + dy, -H, H) }
+    else { v.ry = clamp(Math.round(camDrag.ry + dx * 0.25), -68, 68); v.rx = clamp(Math.round(camDrag.rx - dy * 0.22), -32, 60) }
+    moveCam()
   }
-  const onOrbitUp = () => { if (!camDrag) return; camDrag = null; doc.documentElement.classList.remove('dm-tools-orbiting') }
+  const onOrbitUp = () => { if (!camDrag) return; camDrag = null; doc.documentElement.classList.remove('dm-tools-orbiting'); scheduleRender() }
   const onVoidWheel = (e) => {
     if (!state.mode3d || (!isVoidTarget(e.target) && !e.altKey)) return
-    e.preventDefault(); state.userInteracted3d = true; const dir = e.deltaY > 0 ? -1 : 1
-    state.view.scale = clamp(+(state.view.scale + dir * 0.04).toFixed(2), 0.48, 1.15)
-    state.view.tz = clamp(Math.round(state.view.tz + dir * 18), -220, 60); apply3dVars()
+    e.preventDefault(); camStep(e.deltaY > 0 ? 'out' : 'in')
   }
-  const onVoidDblClick = (e) => { if (state.mode3d && isVoidTarget(e.target)) { Object.assign(state.view, defaultCam()); apply3dVars() } }
+  const resetCam = () => { state.view.vw = state.view.vh = 0; state.srvPos = null; state.showRoutes = true; fitView(defaultCam()) }
+  const onVoidDblClick = (e) => { if (state.mode3d && isVoidTarget(e.target)) resetCam() }
   const onVoidCtx = (e) => { if (state.mode3d && isVoidTarget(e.target)) e.preventDefault() }
-  const onResize = () => { if (state.srvPos) apply3dVars(); else if (state.cfgOpen) renderPopover() }
+  // Not user-select on <html>: an inherited property there restyles every element at each drag start and end (40-50 ms on 10k elements).
+  const onSelectStart = (e) => { if (camDrag || gripDrag) e.preventDefault() }
+  // The plane follows the window until the grip sizes it.
+  const onResize = () => { if (state.mode3d) { state.needFit ||= !state.view.vw; scheduleRender() } else if (state.cfgOpen) renderPopover() }
+  const onGripDown = (e) => {
+    e.preventDefault(); const [w, h] = planeSize(); gripDrag = { x: e.clientX, y: e.clientY, w, h }
+    doc.documentElement.classList.add('dm-tools-orbiting')
+    try { gripEl.setPointerCapture(e.pointerId) } catch { } // keeps the moves when the pointer leaves the small grip; absent for synthetic pointers
+  }
+  const onGripMove = (e) => {
+    if (!gripDrag) return
+    // A screen pixel is about 1/scale plane pixels (the turn is ignored).
+    resizePlane(Math.round(gripDrag.w + (e.clientX - gripDrag.x) / state.view.scale), Math.round(gripDrag.h + (e.clientY - gripDrag.y) / state.view.scale))
+    gripEl.dataset.size = `${state.view.vw}×${state.view.vh}`
+  }
+  // shortcut: the body takes the size, but the page's vh/vw units and media queries still follow the window; an iframe would be needed for that.
+  const resizePlane = (w, h) => {
+    const v = state.view, tl0 = projectPlane(v)?.[0]
+    v.vw = clamp(w, 320, 3840); v.vh = clamp(h, 240, 2160)
+    const tl1 = projectPlane(v)?.[0] // the origin is the plane's centre: keep the top-left corner where it was on screen
+    if (tl0 && tl1) { v.tx = Math.round(v.tx + tl0[0] - tl1[0]); v.ty = Math.round(v.ty + tl0[1] - tl1[1]) }
+    moveCam()
+  }
+  const onGripUp = () => { if (!gripDrag) return; gripDrag = null; delete gripEl.dataset.size; doc.documentElement.classList.remove('dm-tools-orbiting'); scheduleRender() }
+  const onGripKey = (e) => {
+    const k = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[e.key]
+    if (!k) return
+    e.preventDefault(); const [w, h] = planeSize(); resizePlane(w + k[0], h + k[1]); announce(`Page ${state.view.vw} by ${state.view.vh}`)
+  }
 
   const boot = () => {
     installDmaxHooks()
     if (!origHandles.applyEls) win.addEventListener('load', installDmaxHooks, { once: true })
     for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.addEventListener(ev, trackUserEl, true)
-    doc.addEventListener('pointerdown', onOrbitDown); win.addEventListener('pointermove', onOrbitMove); win.addEventListener('pointerup', onOrbitUp)
+    doc.addEventListener('pointerdown', onOrbitDown); win.addEventListener('pointermove', onOrbitMove); win.addEventListener('pointerup', onOrbitUp); win.addEventListener('pointercancel', onOrbitUp)
     win.addEventListener('resize', onResize); doc.addEventListener('wheel', onVoidWheel, { passive: false })
-    doc.addEventListener('dblclick', onVoidDblClick); doc.addEventListener('contextmenu', onVoidCtx); doc.addEventListener('keydown', onKey)
+    doc.addEventListener('dblclick', onVoidDblClick); doc.addEventListener('contextmenu', onVoidCtx); doc.addEventListener('keydown', onKey); doc.addEventListener('selectstart', onSelectStart)
     mount()
   }
 
@@ -1564,14 +1644,18 @@
     set3d(on) {
       state.mode3d = !!on; setCfgOpen(false); clearTimeout(hintTimer); hintTimer = 0
       if (state.mode3d) {
-        state.open = false; if (win.scrollX || win.scrollY) win.scrollTo?.(0, 0); doc.documentElement.scrollLeft = doc.documentElement.scrollTop = 0
+        state.open = false; state.needFit = true; if (win.scrollX || win.scrollY) win.scrollTo?.(0, 0); doc.documentElement.scrollLeft = doc.documentElement.scrollTop = 0
         if (!state.userInteracted3d && !hintDismissed) hintTimer = setTimeout(() => { hintDismissed = true; hintTimer = 0; renderHintToast() }, 6000)
         ensureRaf()
       } else { state.scrubId = 0; clearStageObjects(true); clearPops(); clearRings() }
       scheduleRender()
     },
     toggle3d() { api.set3d(!state.mode3d) },
-    setView(patch) { Object.assign(state.view, patch || {}); scheduleRender() },
+    setView(patch) {
+      Object.assign(state.view, patch || {})
+      if (patch && ('tx' in patch || 'ty' in patch || 'scale' in patch)) state.needFit = false // a position the caller set wins over the fit
+      scheduleRender()
+    },
     setFilter(patch) {
       if (!patch) return
       if ('kind' in patch) state.filterKind = patch.kind || 'all'
@@ -1594,13 +1678,14 @@
       alive = false; clearTimeout(hintTimer); hintTimer = 0
       if (rafId && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(rafId); rafId = 0 }
       clearStageObjects(true); clearPops(); clearRings()
+      state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); camDrag = gripDrag = null; applyCam(); stageEl?.remove(); stageEl = gripEl = null
       doc.documentElement.classList.remove('dm-tools-3d', 'dm-tools-orbiting')
       for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.removeEventListener(ev, trackUserEl, true)
-      doc.removeEventListener('pointerdown', onOrbitDown); win.removeEventListener('pointermove', onOrbitMove); win.removeEventListener('pointerup', onOrbitUp)
+      doc.removeEventListener('pointerdown', onOrbitDown); win.removeEventListener('pointermove', onOrbitMove); win.removeEventListener('pointerup', onOrbitUp); win.removeEventListener('pointercancel', onOrbitUp)
       win.removeEventListener('resize', onResize)
       if (onSrvMove) win.removeEventListener('pointermove', onSrvMove)
       if (onSrvUp) win.removeEventListener('pointerup', onSrvUp)
-      doc.removeEventListener('wheel', onVoidWheel); doc.removeEventListener('dblclick', onVoidDblClick); doc.removeEventListener('contextmenu', onVoidCtx); doc.removeEventListener('keydown', onKey)
+      doc.removeEventListener('wheel', onVoidWheel); doc.removeEventListener('dblclick', onVoidDblClick); doc.removeEventListener('contextmenu', onVoidCtx); doc.removeEventListener('keydown', onKey); doc.removeEventListener('selectstart', onSelectStart)
       hostEl?.remove(); hostEl = shadow = null; doc.getElementById('dm-tools-stage-css')?.remove()
       if (origHandles.applyEls) globalThis.applyDmaxPatchElements = origHandles.applyEls
       if (origHandles.applySigs) globalThis.applyDmaxPatchSigs = origHandles.applySigs
