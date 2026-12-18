@@ -126,10 +126,10 @@
 
   const toolsBtn = nav.querySelector('.dm-ex-tools')
   const loadTools = (openNow) => {
-    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) { if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(); return }
+    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) { if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(toolsBtn); return }
     const s = document.createElement('script')
     s.src = '../dm-tools.js'
-    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open() }
+    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn) }
     document.head.appendChild(s)
   }
   if (toolsBtn) toolsBtn.addEventListener('click', () => { try { sessionStorage.setItem('dmax.tools.auto', '1') } catch (_) {} loadTools(true) })
