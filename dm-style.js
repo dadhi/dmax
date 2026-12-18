@@ -641,7 +641,7 @@
     *{box-sizing:border-box}
     details.drawer{position:relative;display:grid;justify-items:end}
     button,select{font:inherit;color:inherit}
-    summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+    summary,.fab{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
     summary::-webkit-details-marker{display:none}
     .fab{display:inline-grid;place-items:center;inline-size:40px;block-size:40px;border-radius:999px;border:1px solid var(--_lns);background:color-mix(in oklab,var(--_bg) 86%,transparent);color:var(--_ink);box-shadow:var(--shadow-2,0 8px 24px #0002);backdrop-filter:blur(12px);transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}
     .fab.inline,:host([anchor='inline']) .fab{display:inline-flex;align-items:center;justify-content:center;gap:5px;inline-size:auto;min-inline-size:32px;block-size:32px;padding:0 9px;border-radius:var(--radius-1,8px);box-shadow:var(--shadow-1,0 1px 2px #0001);font-size:12px;font-weight:550;white-space:nowrap}
@@ -772,7 +772,7 @@
     const headHtml = titleTxt ? `<div class="head"><h2>${esc(titleTxt)}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}`
     const icon = esc(opts.icon != null ? String(opts.icon) : '◐'), trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${esc(opts.triggerLabel)}</span>` : ''
 
-    const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools: requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
+    const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools on or off (off drops what they captured): requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
 
     return dmWc(name, `<style>${panelShadowCss()}</style>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
       mode: 'open',
@@ -799,16 +799,17 @@
             if (document.getElementById('dm-tools-js')) return
             const s = Object.assign(document.createElement('script'), { id: 'dm-tools-js', src: opts.tools })
             // A removed script still runs once fetched: switched off during the load takes the tools down again.
-            s.onload = () => tg.getAttribute('aria-pressed') === 'true' ? open && tools()?.open(tg) : tools()?.destroy()
+            s.onload = () => tg.getAttribute('aria-pressed') === 'true' ? open && tools()?.open(tg.isConnected ? tg : null) : tools()?.destroy() // an unmounted switch has no box to grow from
             s.onerror = () => set(false)
             document.head.append(s)
           }
           const onTg = () => set(tg.getAttribute('aria-pressed') !== 'true', true)
           tg.addEventListener('click', onTg)
           cleanups.push(() => tg.removeEventListener('click', onTg))
-          let on = !!tools()
-          try { on ||= sessionStorage.getItem(KEY) === '1' } catch (_) {}
-          if (on) set(true, false)
+          // Tools the page loaded itself show as on without being remembered for the tab.
+          let on = false
+          try { on = sessionStorage.getItem(KEY) === '1' } catch (_) {}
+          if (tools()) tg.setAttribute('aria-pressed', 'true'); else if (on) set(true, false)
         }
 
         const preBox = root.querySelector('[data-app-presets]')

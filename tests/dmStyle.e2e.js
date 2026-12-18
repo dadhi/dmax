@@ -430,6 +430,13 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert(openedFrom === tg && !document.getElementById('dm-tools-js'), 'with the tools already on the page, switching on opens their drawer from the switch and loads nothing')
   window.sessionStorage.removeItem('dm-tools.on')
   delete window.dmTools
+  window.dmTools = { destroy: () => {}, open: () => {} }
+  const staticHost = document.createElement('div')
+  document.body.appendChild(staticHost)
+  window.dmStyle.pin(staticHost, { signal: 'viz7.style', open: 'viz7.open', panelName: 'viz-style-panel-7', anchor: 'inline', triggerLabel: '', title: '', tools: '/vendor/dm-tools.js' })
+  const staticTg = staticHost.querySelector('viz-style-panel-7').shadowRoot.querySelector('button.tg')
+  assert(staticTg.getAttribute('aria-pressed') === 'true' && window.sessionStorage.getItem('dm-tools.on') === null, 'tools the page loaded itself show as on without being remembered for the tab')
+  delete window.dmTools
 
   // mode: 'auto' tracks matchMedia('(prefers-color-scheme: dark)')
   let mqDark = true
