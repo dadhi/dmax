@@ -606,7 +606,7 @@
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
           return `<div class="contrast-card"><span class="contrast-sample" style="background:${vars[bg]};color:${vars[fg]}">Aa</span><div class="contrast-meta"><strong>${name}</strong><span>Lc ${c.absLc} · ${c.ratio}:1</span></div><span class="pill ${c.ratio >= 4.5 ? 'good' : 'warn'}">${c.grade}</span></div>`
         }).join('')
-        rolesEl.innerHTML = ''
+        rolesEl.replaceChildren()
         for (const [name, bg, fg] of ROLES) {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
           const card = mkBtn('sem-card', `<span>${name}</span><code>${bg} · Lc ${c.absLc} (${c.ratio}:1)</code>`, () => copyText(`var(${bg})`, bg))
@@ -640,7 +640,7 @@
       const swatchStrip = $('extracted-swatches'), sampleGallery = $('sample-gallery')
 
       const renderExtractedSwatches = () => {
-        swatchStrip.innerHTML = ''
+        swatchStrip.replaceChildren()
         if (!currentPalette) return
         currentPalette.swatches.forEach((sw, i) => {
           const btn = mkBtn('swatch-chip', `<span class="swatch-dot" style="background:${sw.hex}"></span><code>${sw.hex}</code>`, () => applySwatch(i, false))
@@ -667,7 +667,7 @@
       }
 
       const renderSamples = (activeId) => {
-        sampleGallery.innerHTML = ''
+        sampleGallery.replaceChildren()
         for (const s of dmStyle.sampleImages) {
           const btn = mkBtn('sample-btn', `<img src="${s.src}" alt="${s.name}"><span>${s.name}</span>`, () => { renderSamples(s.id); ingestImageSrc(s.src, s.name, s.caption, true) })
           btn.dataset.sampleId = s.id; btn.setAttribute('aria-pressed', String(s.id === activeId))
