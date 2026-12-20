@@ -39,3 +39,7 @@ self.addEventListener('fetch', (event) => {
   // ...your existing PWA fetch handler...
 })
 ```
+
+### 3. Embedded Widgets, Multi-Tab Isolation & Browser Support
+- **Never register a root-scoped SW from an embedded `dmax` widget inside a same-origin host dashboard:** a root Service Worker intercepts requests from the parent host app too. Use `dm-tools.js` (with `↗` pop-out) for embedded widgets, or restrict the SW to a dedicated subpath with `?prefix=/widget-api/` and open `/__dmt__/ui?client=<clientId>` to isolate traffic to a single window/frame (`FetchEvent.clientId`).
+- **Browser support:** Chrome/Edge 111+, Firefox 113+, Safari 16.2+ (requires HTTPS or `localhost`, Service Workers, and `ReadableStream.tee()`).

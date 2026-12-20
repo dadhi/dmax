@@ -30,9 +30,10 @@ function loadSw({ manual = false, query = '', fetchImpl } = {}) {
   return { sandbox, listeners }
 }
 
-function makeFetchEvent(url, method = 'GET', mode = 'cors') {
+function makeFetchEvent(url, method = 'GET', mode = 'cors', clientId = '') {
   let responded = null
   return {
+    clientId,
     request: { url, method, mode },
     respondWith(p) { responded = Promise.resolve(p) },
     getResponse: () => responded
@@ -127,4 +128,28 @@ test('dm-tools-sw supports DM_TOOLS_SW_MANUAL composition and rejects cross-orig
   assert.strictEqual(sandbox.dmToolsSwHandle(uiEv), true)
   const uiHtml = await (await uiEv.getResponse()).text()
   assert(uiHtml.includes('<script src="/dmax.js"></script>'), 'rejects cross-origin ?dmax= param and falls back to /dmax.js')
+})
+
+test('dm-tools-sw isolates traffic per clientId via ?client= so embedded widgets do not mix with parent dashboards', async () => {
+  const { listeners } = loadSw()
+  const onFetch = listeners.get('fetch')
+
+  const parentEv = makeFetchEvent('http://localhost/api/parent-metrics', 'GET', 'cors', 'parent-dash')
+  const widgetEv = makeFetchEvent('http://localhost/api/widget-items', 'POST', 'cors', 'widget-1')
+  onFetch(parentEv); await parentEv.getResponse()
+  onFetch(widgetEv); await widgetEv.getResponse()
+
+  const uiEv = makeFetchEvent('http://localhost/__dmt__/ui?client=widget-1')
+  onFetch(uiEv)
+  const uiHtml = await (await uiEv.getResponse()).text()
+  assert(uiHtml.includes('data-m-get^sse@_init="/__dmt__/stream?client=widget-1"'), 'UI threads ?client= through to SSE stream URL')
+
+  const streamEv = makeFetchEvent('http://localhost/__dmt__/stream?client=widget-1')
+  onFetch(streamEv)
+  const reader = (await streamEv.getResponse()).body.getReader()
+  const chunk = new TextDecoder().decode((await reader.read()).value)
+  assert(chunk.includes('/api/widget-items'), 'filtered stream includes target widget traffic')
+  assert(!chunk.includes('/api/parent-metrics'), 'filtered stream excludes parent dashboard traffic')
+  assert(chunk.includes('"count":1'), 'filtered stream reports isolated event count')
+  await reader.cancel()
 })

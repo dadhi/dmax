@@ -18,20 +18,31 @@
   const rawDmax = swUrl?.searchParams?.get('dmax') || '/dmax.js'
   const dmaxSrc = /^\/(?!\/)/.test(rawDmax) ? rawDmax : '/dmax.js' // same-origin path only (prevents script injection)
 
-  const pushAll = (chunk) => {
-    const bytes = enc.encode(chunk)
-    for (const ctrl of streams) {
-      try { ctrl.enqueue(bytes) } catch (_) { streams.delete(ctrl) }
+  const pushAll = () => {
+    for (const s of streams) {
+      try { s.ctrl.enqueue(enc.encode(snapshotSse(s.client))) } catch (_) { streams.delete(s) }
     }
   }
 
-  const snapshotSse = () => {
-    const sigs = JSON.stringify({ count: events.length, wire: fmtB(wireBytes), sse: activeSse, errs: errCount, routes: routes.size })
-    const rows = events.slice(0, 80).map((ev) => {
+  const snapshotSse = (clientId = '') => {
+    const src = clientId ? events.filter((ev) => ev.cid === clientId) : events
+    let wBytes = 0, errs = 0
+    const rMap = clientId ? new Map() : routes
+    if (clientId) {
+      for (const ev of src) {
+        wBytes += ev.bytes || 0
+        if (ev.kind === 'error') errs++
+        let r = rMap.get(ev.ep)
+        if (!r) { r = { id: rMap.size + 1, ep: ev.ep, count: 0, bytes: 0 }; rMap.set(ev.ep, r) }
+        r.count++; r.bytes += ev.bytes || 0
+      }
+    } else { wBytes = wireBytes; errs = errCount }
+    const sigs = JSON.stringify({ count: src.length, wire: fmtB(wBytes), sse: activeSse, errs, routes: rMap.size })
+    const rows = src.slice(0, 80).map((ev) => {
       const k = ev.kind
       return `<article id="ev-${ev.id}" data-m-v="v${ev.id}" class="ev" data-k="${k}" data-ep="${esc(ev.ep)}"><span class="tag">${esc(ev.verb)}</span><span class="ep">${esc(ev.ep)}</span><span class="ex">${esc(ev.ex)}</span><span class="b">${fmtB(ev.bytes)}</span></article>`
     }).join('')
-    const rList = Array.from(routes.values()).map((r) =>
+    const rList = Array.from(rMap.values()).map((r) =>
       `<span id="rt-${r.id}" data-m-v="r${r.id}-${r.count}-${r.bytes}" class="rt"><b>${esc(r.ep)}</b> <i>${r.count} · ${fmtB(r.bytes)}</i></span>`
     ).join('')
     return `event: dm-signals\ndata: ${sigs}\n\n`
@@ -43,7 +54,7 @@
     flushTimer = 0
     if (!dirty || !streams.size) return
     dirty = false
-    pushAll(snapshotSse())
+    pushAll()
   }
 
   const record = (ev) => {
@@ -59,7 +70,7 @@
     if (streams.size && !flushTimer) flushTimer = setTimeout(flushUi, 140)
   }
 
-  const tapSse = async (stream, ep) => {
+  const tapSse = async (stream, ep, cid = '') => {
     activeSse++; dirty = true
     if (streams.size && !flushTimer) flushTimer = setTimeout(flushUi, 140)
     const reader = stream.getReader()
@@ -78,7 +89,7 @@
           const verb = isSig ? 'SIG' : isEl ? 'MORPH' : 'SSE'
           const idMatch = isEl ? chunk.match(/\sid=["']([^"']+)["']/) : null
           const ex = idMatch ? `#${idMatch[1]}` : clip(chunk.replace(/^event:[^\n]*\n?/, '').replace(/^data:\s*/gm, ''), 48)
-          record({ kind, verb, ep, bytes: enc.encode(chunk).length, ex })
+          record({ kind, verb, ep, cid, bytes: enc.encode(chunk).length, ex })
         }
       }
     } catch (_) {}
@@ -87,7 +98,9 @@
   }
 
   // Declarative dmax UI served directly by the Service Worker (zero custom rendering JS)
-  const uiHtml = () => `<!doctype html>
+  const uiHtml = (clientId = '') => {
+    const streamUrl = clientId ? `/__dmt__/stream?client=${encodeURIComponent(clientId)}` : '/__dmt__/stream'
+    return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -117,7 +130,7 @@
 </style>
 </head>
 <body>
-<main data-m-si='{"count":0,"wire":"0 B","sse":0,"errs":0,"routes":0,"f":"all"}' data-m-get^sse@_init="/__dmt__/stream" data-m-ex:.dataset.f@f>
+<main data-m-si='{"count":0,"wire":"0 B","sse":0,"errs":0,"routes":0,"f":"all"}' data-m-get^sse@_init="${esc(streamUrl)}" data-m-ex:.dataset.f@f>
   <header>
     <strong>⚡ dmax SW DevTools</strong>
     <span class="stat"><b data-m-ex:.="dm.count">0</b> ev · <b data-m-ex:.="dm.wire">0 B</b> <span class="sse" hidden data-m-sh^hidden="dm.sse > 0">● SSE <span data-m-ex:.="dm.sse">0</span></span> <span class="err" hidden data-m-sh^hidden="dm.errs > 0">ERR <span data-m-ex:.="dm.errs">0</span></span></span>
@@ -137,6 +150,7 @@
 <script src="${esc(dmaxSrc)}"></script>
 </body>
 </html>`
+  }
 
   const shouldTap = (req, u) => {
     if (u.origin !== self.location?.origin) return false
@@ -149,36 +163,38 @@
   const handleFetch = (e) => {
     const u = new URL(e.request.url)
     if (u.pathname === '/__dmt__/ui') {
-      e.respondWith(new Response(uiHtml(), { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } }))
+      const cid = u.searchParams.get('client') || ''
+      e.respondWith(new Response(uiHtml(cid), { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' } }))
       return true
     }
     if (u.pathname === '/__dmt__/stream') {
+      const cid = u.searchParams.get('client') || ''
+      let sub = null
       const body = new ReadableStream({
-        start(ctrl) { streams.add(ctrl); ctrl.enqueue(enc.encode(snapshotSse())) },
-        cancel(ctrl) { streams.delete(ctrl) }
+        start(ctrl) { sub = { ctrl, client: cid }; streams.add(sub); ctrl.enqueue(enc.encode(snapshotSse(cid))) },
+        cancel() { if (sub) streams.delete(sub) }
       })
       e.respondWith(new Response(body, { headers: { 'content-type': 'text/event-stream;charset=utf-8', 'cache-control': 'no-cache' } }))
       return true
     }
     if (u.pathname === '/__dmt__/clear' && e.request.method === 'POST') {
       events.length = 0; routes.clear(); wireBytes = errCount = 0; dirty = false
-      const snap = snapshotSse()
-      pushAll(snap)
-      e.respondWith(new Response(snap, { headers: { 'content-type': 'text/event-stream;charset=utf-8' } }))
+      pushAll()
+      e.respondWith(new Response(snapshotSse(), { headers: { 'content-type': 'text/event-stream;charset=utf-8' } }))
       return true
     }
     if (!shouldTap(e.request, u)) return false
     e.respondWith((async () => {
-      const m = (e.request.method || 'GET').toUpperCase(), ep = normEp(u.pathname)
-      record({ kind: m === 'GET' || m === 'HEAD' ? 'get' : 'write', verb: m, ep, bytes: 0, ex: u.search || ep })
+      const m = (e.request.method || 'GET').toUpperCase(), ep = normEp(u.pathname), cid = e.clientId || ''
+      record({ kind: m === 'GET' || m === 'HEAD' ? 'get' : 'write', verb: m, ep, cid, bytes: 0, ex: u.search || ep })
       let res
       try { res = await fetch(e.request) }
-      catch (err) { record({ kind: 'error', verb: 'ERR', ep, bytes: 0, ex: clip(err?.message || 'Network error', 48) }); throw err }
+      catch (err) { record({ kind: 'error', verb: 'ERR', ep, cid, bytes: 0, ex: clip(err?.message || 'Network error', 48) }); throw err }
       const ct = res.headers.get('content-type') || ''
-      if (res.status >= 400) record({ kind: 'error', verb: String(res.status), ep, bytes: 0, ex: `HTTP ${res.status}` })
+      if (res.status >= 400) record({ kind: 'error', verb: String(res.status), ep, cid, bytes: 0, ex: `HTTP ${res.status}` })
       if (ct.includes('text/event-stream') && res.body && typeof res.body.tee === 'function') {
         const [forApp, forSw] = res.body.tee()
-        tapSse(forSw, ep)
+        tapSse(forSw, ep, cid)
         return new Response(forApp, { status: res.status, statusText: res.statusText, headers: res.headers })
       }
       return res
