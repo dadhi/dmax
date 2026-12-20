@@ -394,7 +394,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.strictEqual(cPills.length, 2, 'contrast bar renders two color-coded pills (Text + Accent)')
   assert(cPills[0].getAttribute('data-level') === 'good' && cPills[1].getAttribute('data-level') === 'good', 'default light theme pills are green (good)')
   assert.strictEqual(window.dmStyle.contrastLevel({ toneBg: 'oklch(80% .01 250)', toneInk: 'oklch(70% .01 250)' }, 'text'), 'bad', 'low-contrast text reports bad')
-  assert(proShadow.querySelector('style').textContent.includes('details.drawer[open] .fab .fab-ico{transform:rotate(90deg)}'), 'drawer open rotates trigger icon by 90deg')
+  assert(proShadow.querySelector('style').textContent.includes('details.drawer[open] .fab .fab-ico{transform:rotate(-90deg)}'), 'the open style icon turns its filled half down, toward the panel below it')
 
   const iconOnlyHost = document.createElement('div')
   document.body.appendChild(iconOnlyHost)
@@ -407,6 +407,36 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   iconPin.off()
   window.dmSet('viz5.style.toneAccent', 'oklch(40% .12 10)')
   assert.notStrictEqual(iconOnlyHost.style.getPropertyValue('--tone-accent'), 'oklch(40% .12 10)', 'off() unsubscribes pinned signal')
+
+  // tools: a DevTools switch beside the style icon loads dm-tools.js on first use, is kept for the tab, and takes the tools down when off
+  assert.strictEqual(iconFab.parentNode.querySelector('.tg'), null, 'no DevTools switch without opts.tools')
+  const toolsHost = document.createElement('div')
+  document.body.appendChild(toolsHost)
+  window.dmStyle.pin(toolsHost, { signal: 'viz6.style', open: 'viz6.open', panelName: 'viz-style-panel-6', anchor: 'inline', triggerLabel: '', title: '', tools: '/vendor/dm-tools.js' })
+  const tg = toolsHost.querySelector('viz-style-panel-6').shadowRoot.querySelector('button.tg')
+  assert(tg && tg.getAttribute('aria-pressed') === 'false' && !document.getElementById('dm-tools-js'), 'DevTools switch starts off and loads nothing')
+  tg.click()
+  const tScript = document.getElementById('dm-tools-js')
+  assert(tg.getAttribute('aria-pressed') === 'true' && tScript && tScript.getAttribute('src') === '/vendor/dm-tools.js', 'switching on loads dm-tools.js from opts.tools')
+  assert.strictEqual(window.sessionStorage.getItem('dm-tools.on'), '1', 'the DevTools switch is kept for the tab')
+  let destroyed = 0
+  window.dmTools = { destroy: () => { destroyed++ }, open: () => {} }
+  tg.click()
+  assert(tg.getAttribute('aria-pressed') === 'false' && !document.getElementById('dm-tools-js') && destroyed === 1, 'switching off destroys the tools and removes their script')
+  assert.strictEqual(window.sessionStorage.getItem('dm-tools.on'), null, 'switching off forgets the tab setting')
+  let openedFrom = null
+  window.dmTools = { destroy: () => {}, open: (from) => { openedFrom = from } }
+  tg.click()
+  assert(openedFrom === tg && !document.getElementById('dm-tools-js'), 'with the tools already on the page, switching on opens their drawer from the switch and loads nothing')
+  window.sessionStorage.removeItem('dm-tools.on')
+  delete window.dmTools
+  window.dmTools = { destroy: () => {}, open: () => {} }
+  const staticHost = document.createElement('div')
+  document.body.appendChild(staticHost)
+  window.dmStyle.pin(staticHost, { signal: 'viz7.style', open: 'viz7.open', panelName: 'viz-style-panel-7', anchor: 'inline', triggerLabel: '', title: '', tools: '/vendor/dm-tools.js' })
+  const staticTg = staticHost.querySelector('viz-style-panel-7').shadowRoot.querySelector('button.tg')
+  assert(staticTg.getAttribute('aria-pressed') === 'true' && window.sessionStorage.getItem('dm-tools.on') === null, 'tools the page loaded itself show as on without being remembered for the tab')
+  delete window.dmTools
 
   // mode: 'auto' tracks matchMedia('(prefers-color-scheme: dark)')
   let mqDark = true
