@@ -458,7 +458,7 @@ npm run bench:morph-sse                          # jsdom micro-bench (no browser
 | Bundle | Chrome / Edge | Firefox | Safari | Progressive enhancements & graceful fallbacks |
 | --- | --- | --- | --- | --- |
 | `dmax.js` | 92+ | 90+ | 15.4+ | `document.startViewTransition` (`^vt`) and Declarative Shadow DOM hydrate when supported; plain DOM morph and `attachShadow()` otherwise |
-| `dm-style.js` | 123+ | 120+ | 17.5+ | Uses CSS `light-dark()`, `oklch()`, and `color-mix()` for automatic light/dark theming |
+| `dm-style.js` | 92+ | 90+ | 15.4+ | Wide-gamut `oklch()` / `color-mix()` on Chrome 111+ / Firefox 113+ / Safari 16.2+, falling back automatically to gamut-mapped sRGB `#hex`/`rgba()` on older browsers; opt-in `exportCss(..., { dual: true })` emits `light-dark()` (Chrome 123+ / Firefox 120+ / Safari 17.5+) |
 | `dm-tools.js` | 111+ | 115+ | 16.2+ | Drawer body isolates into a zero-script `about:blank` `<iframe>` and falls back to Shadow DOM automatically under `sandbox="allow-scripts"` or strict `frame-src` CSP; `popover="auto"`, `@starting-style`, `content-visibility: auto`, `long-animation-frame` (Chrome/Edge 123+), and Document Picture-in-Picture `↗` pop-out (Chrome/Edge 116+, falling back to `window.open`) all degrade cleanly; 3D stage controls hide automatically when CSS 3D/`DOMMatrix` are unavailable or `data-3d="false"` is set |
 
 ## Files
