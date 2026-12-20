@@ -126,14 +126,13 @@
 
   const toolsBtn = nav.querySelector('.dm-ex-tools')
   const loadTools = (openNow) => {
-    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) { if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(); return }
-    const s = document.createElement('script')
-    s.src = '../dm-tools.js'
-    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open() }
+    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) { if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(toolsBtn); return }
+    const s = Object.assign(document.createElement('script'), { id: 'dm-tools-js', src: '../dm-tools.js' })
+    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn) }
     document.head.appendChild(s)
   }
-  if (toolsBtn) toolsBtn.addEventListener('click', () => { try { sessionStorage.setItem('dmax.tools.auto', '1') } catch (_) {} loadTools(true) })
-  if (location.search.includes('devtools') || (() => { try { return sessionStorage.getItem('dmax.tools.auto') === '1' } catch (_) { return false } })()) loadTools(false)
+  if (toolsBtn) toolsBtn.addEventListener('click', () => { try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {} loadTools(true) })
+  if (location.search.includes('devtools') || (() => { try { return sessionStorage.getItem('dm-tools.on') === '1' } catch (_) { return false } })()) loadTools(false)
 
   const menu = nav.querySelector('details.dm-ex-menu')
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false })
