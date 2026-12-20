@@ -181,6 +181,11 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(window.dmTools.getState().filterEndpoint, '', 'clear resets route filter')
   assert.strictEqual(window.dmTools.getState().filterKind, 'all', 'clear resets kind filter')
 
+  // Pop-out button present in drawer header
+  assert(sr.getElementById('dmt-popout-btn'), 'drawer header includes pop-out button')
+  assert.strictEqual(window.dmTools.getState().drawerMode, 'shadow', 'jsdom auto mode defaults cleanly to shadow drawer')
+  assert.strictEqual(window.dmTools.getState().supports3d, true, 'supports3d enabled by default')
+
   // Clean destroy restores DOM & fetch
   window.dmTools.destroy()
   assert.strictEqual(document.documentElement.classList.contains('dm-tools-3d'), false, 'destroy clears 3D class')
@@ -188,6 +193,28 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(document.querySelector('dm-tools-stage'), null, 'destroy removes the stage')
   assert.strictEqual(document.documentElement.querySelector('dm-tools-host'), null, 'destroy removes host')
   assert.strictEqual(window.dmTools, undefined, 'destroy removes global API')
+
+  // 2% escape hatches: data-3d="false", data-max-events, data-drawer="iframe" + graceful stripping
+  const domCfg = new JSDOM(`<!doctype html><body><div id="x">ok</div><script>window.dmToolsConfig={enable3d:false,maxEvents:50,drawer:'iframe'}</script><script>${dmTools}</script></body>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc })
+  const w2 = domCfg.window, d2 = w2.document
+  w2.TextEncoder = TextEncoder; w2.TextDecoder = TextDecoder
+  await wait(30)
+  const sr2 = d2.documentElement.querySelector('dm-tools-host').shadowRoot
+  assert.strictEqual(w2.dmTools.getState().supports3d, false, 'enable3d:false disables 3D support')
+  assert(sr2.getElementById('dmt-fab-3d').classList.contains('hid'), '3D dock button hidden when 3D disabled')
+  assert(sr2.getElementById('dmt-3d-btn').classList.contains('hid'), '3D drawer button hidden when 3D disabled')
+  w2.dmTools.set3d(true)
+  await wait(20)
+  assert.strictEqual(w2.dmTools.getState().mode3d, false, 'set3d(true) is a no-op when 3D disabled')
+  assert.strictEqual(w2.dmTools.getState().config.maxEvents, 50, 'maxEvents config respected')
+  w2.dmTools.open()
+  await wait(200)
+  // jsdom returns null for <iframe contentDocument> inside ShadowRoot — verify automatic graceful fallback to Shadow DOM without errors
+  assert.strictEqual(w2.dmTools.getState().drawerMode, 'shadow', 'unavailable iframe contentDocument falls back cleanly to shadow drawer')
+  assert.strictEqual(sr2.querySelector('iframe.dmt-body-frame'), null, 'failed iframe is removed cleanly after fallback')
+  assert.strictEqual(sr2.getElementById('dmt-body').classList.contains('hid'), false, 'shadow #dmt-body remains visible after fallback')
+  w2.dmTools.destroy()
+
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))
   console.log('dmTools smoke test passed')
 })().catch((err) => {
