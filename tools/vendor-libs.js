@@ -49,27 +49,56 @@ const LIBS = {
     out: 'uplot.js',
     pick: ['dist/uPlot.iife.min.js', 'dist/uPlot.iife.js', 'dist/uPlot.esm.js', 'dist/uPlot.cjs.js'],
     extras: [{ out: 'uplot.css', pick: ['dist/uPlot.min.css'] }]
+  },
+  htmx: {
+    pkg: 'htmx.org',
+    distTag: 'latest',
+    cdnPath: 'dist/htmx.min.js',
+    out: 'htmx.min.js'
+  },
+  htmx4: {
+    pkg: 'htmx.org',
+    distTag: 'next',
+    cdnPath: 'dist/htmx.min.js',
+    out: 'htmx4.min.js',
+    cdnExtras: [{ out: 'htmx4-sse.min.js', cdnPath: 'dist/ext/hx-sse.min.js' }]
+  },
+  idiomorph: {
+    pkg: 'idiomorph',
+    distTag: 'latest',
+    cdnPath: 'dist/idiomorph-ext.min.js',
+    out: 'idiomorph-ext.min.js'
+  },
+  'htmx-sse': {
+    pkg: 'htmx-ext-sse',
+    distTag: 'latest',
+    cdnPath: 'sse.js',
+    out: 'htmx-ext-sse.js'
+  },
+  alpine: {
+    pkg: 'alpinejs',
+    distTag: 'latest',
+    cdnPath: 'dist/cdn.min.js',
+    out: 'alpine.min.js'
   }
 }
 
 const args = new Set(process.argv.slice(2))
 if (args.has('-h') || args.has('--help')) {
-  console.log(`usage: node tools/vendor-libs.js [--all] [--fixi] [--datastar] [--uplot] [--with-moxi]\n\n` +
+  console.log(`usage: node tools/vendor-libs.js [--all] [--fixi] [--datastar] [--htmx] [--htmx4] [--idiomorph] [--htmx-sse] [--alpine] [--uplot] [--with-moxi]\n\n` +
     `defaults: datastar + fixi + paxi + rexi + ssexi\n` +
     `examples:\n` +
     `  node tools/vendor-libs.js\n` +
     `  node tools/vendor-libs.js --all\n` +
-    `  node tools/vendor-libs.js --datastar\n` +
-    `  node tools/vendor-libs.js --fixi\n` +
-    `  node tools/vendor-libs.js --fixi --with-moxi`)
+    `  node tools/vendor-libs.js --htmx --htmx4 --idiomorph --htmx-sse --alpine`)
   process.exit(0)
 }
 
-const hasNamed = [...args].some(a => /^--(?:datastar|fixi|paxi|rexi|ssexi|moxi|uplot)$/.test(a))
+const hasNamed = [...args].some(a => /^--(?:datastar|fixi|paxi|rexi|ssexi|moxi|uplot|htmx|htmx4|idiomorph|htmx-sse|alpine)$/.test(a))
 const selected = hasNamed
   ? [...args].map(a => a.slice(2)).filter(a => LIBS[a])
   : args.has('--all')
-    ? ['datastar', 'fixi', 'paxi', 'rexi', 'ssexi', 'moxi', 'uplot']
+    ? Object.keys(LIBS)
     : ['datastar', 'fixi', 'paxi', 'rexi', 'ssexi']
 if (args.has('--with-moxi') && !selected.includes('moxi')) selected.push('moxi')
 
@@ -171,7 +200,28 @@ async function vendorOne(name) {
     }
   }
   const meta = await get(`https://registry.npmjs.org/${encodeURIComponent(cfg.pkg)}`, true)
-  const version = pickVersion(meta, cfg.stable)
+  const version = (cfg.distTag && meta['dist-tags']?.[cfg.distTag]) || pickVersion(meta, cfg.stable)
+  if (cfg.cdnPath) {
+    const url = `https://cdn.jsdelivr.net/npm/${cfg.pkg}@${version}/${cfg.cdnPath}`
+    const out = path.join(VENDOR_DIR, cfg.out)
+    fs.writeFileSync(out, await get(url))
+    const extras = []
+    for (const ex of cfg.cdnExtras || []) {
+      const exUrl = `https://cdn.jsdelivr.net/npm/${cfg.pkg}@${version}/${ex.cdnPath}`
+      const exOut = path.join(VENDOR_DIR, ex.out)
+      fs.writeFileSync(exOut, await get(exUrl))
+      extras.push({ file: path.relative(ROOT, exOut).replace(/\\/g, '/'), source: ex.cdnPath })
+    }
+    return {
+      name,
+      pkg: cfg.pkg,
+      version,
+      url,
+      file: path.relative(ROOT, out).replace(/\\/g, '/'),
+      source: cfg.cdnPath,
+      extras
+    }
+  }
   const info = meta.versions?.[version]
   const tarball = info?.dist?.tarball
   if (!tarball) throw new Error(`No tarball for ${cfg.pkg}@${version}`)

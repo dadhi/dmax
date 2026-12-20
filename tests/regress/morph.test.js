@@ -46,6 +46,23 @@ test('prepending a keyed node does not move existing keyed siblings', async () =
   assert.deepStrictEqual(Array.from(ul.children, (e) => e.id), ['c', 'b', 'a'])
 })
 
+test('deleting the first keyed node or filtering keyed siblings does not move surviving nodes', async () => {
+  const { window, document } = await page('<ul id="l"><li id="a">A</li><li id="b">B</li><li id="c">C</li><li id="d">D</li></ul>')
+  const ul = document.getElementById('l')
+  let inserts = 0
+  const orig = ul.insertBefore.bind(ul)
+  ul.insertBefore = (n, ref) => (inserts++, orig(n, ref))
+  // Drop head + append tail: only 1 append, 0 moves of surviving b/c/d
+  patch(window, '<ul id="l"><li id="b">B</li><li id="c">C</li><li id="d">D</li><li id="e">E</li></ul>')
+  assert.strictEqual(inserts, 1)
+  assert.deepStrictEqual(Array.from(ul.children, (e) => e.id), ['b', 'c', 'd', 'e'])
+  // Filter middle/odd items out: 0 insertBefore moves of surviving b/d
+  inserts = 0
+  patch(window, '<ul id="l"><li id="b">B</li><li id="d">D</li></ul>')
+  assert.strictEqual(inserts, 0)
+  assert.deepStrictEqual(Array.from(ul.children, (e) => e.id), ['b', 'd'])
+})
+
 test('data-m-v skips unchanged subtrees (including empty stubs) and morphs when version changes', async () => {
   const { window, document } = await page('<div id="r"><section id="s" data-m-v="1"><p>kept</p></section><b id="n">0</b></div>')
   const kept = document.querySelector('#s p')

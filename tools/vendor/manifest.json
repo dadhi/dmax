@@ -48,7 +48,7 @@
     "file": "tools/vendor/moxi.js",
     "source": "moxi.js"
   },
-  "updatedAt": "2026-12-03T09:48:46.521Z",
+  "updatedAt": "2026-12-20T16:41:54.747Z",
   "uplot": {
     "name": "uplot",
     "pkg": "uplot",
@@ -60,6 +60,56 @@
       {
         "file": "tools/vendor/uplot.css",
         "source": "dist/uPlot.min.css"
+      }
+    ]
+  },
+  "htmx": {
+    "name": "htmx",
+    "pkg": "htmx.org",
+    "version": "2.0.11",
+    "url": "https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js",
+    "file": "tools/vendor/htmx.min.js",
+    "source": "dist/htmx.min.js",
+    "extras": []
+  },
+  "idiomorph": {
+    "name": "idiomorph",
+    "pkg": "idiomorph",
+    "version": "0.8.0",
+    "url": "https://cdn.jsdelivr.net/npm/idiomorph@0.8.0/dist/idiomorph-ext.min.js",
+    "file": "tools/vendor/idiomorph-ext.min.js",
+    "source": "dist/idiomorph-ext.min.js",
+    "extras": []
+  },
+  "htmx-sse": {
+    "name": "htmx-sse",
+    "pkg": "htmx-ext-sse",
+    "version": "2.2.4",
+    "url": "https://cdn.jsdelivr.net/npm/htmx-ext-sse@2.2.4/sse.js",
+    "file": "tools/vendor/htmx-ext-sse.js",
+    "source": "sse.js",
+    "extras": []
+  },
+  "alpine": {
+    "name": "alpine",
+    "pkg": "alpinejs",
+    "version": "3.17.6",
+    "url": "https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js",
+    "file": "tools/vendor/alpine.min.js",
+    "source": "dist/cdn.min.js",
+    "extras": []
+  },
+  "htmx4": {
+    "name": "htmx4",
+    "pkg": "htmx.org",
+    "version": "4.0.2",
+    "url": "https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js",
+    "file": "tools/vendor/htmx4.min.js",
+    "source": "dist/htmx.min.js",
+    "extras": [
+      {
+        "file": "tools/vendor/htmx4-sse.min.js",
+        "source": "dist/ext/hx-sse.min.js"
       }
     ]
   }
