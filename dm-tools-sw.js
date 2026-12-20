@@ -15,7 +15,8 @@
 
   const swUrl = (() => { try { return new URL(self.location?.href || 'http://localhost/dm-tools-sw.js') } catch (_) { return null } })()
   const prefix = swUrl?.searchParams?.get('prefix') || ''
-  const dmaxSrc = swUrl?.searchParams?.get('dmax') || '/dmax.js'
+  const rawDmax = swUrl?.searchParams?.get('dmax') || '/dmax.js'
+  const dmaxSrc = /^\/(?!\/)/.test(rawDmax) ? rawDmax : '/dmax.js' // same-origin path only (prevents script injection)
 
   const pushAll = (chunk) => {
     const bytes = enc.encode(chunk)
@@ -105,14 +106,14 @@
   button:hover,button[aria-pressed='true'],main[data-f='all'] button[data-k='all'],main[data-f='morph'] button[data-k='morph'],main[data-f='signal'] button[data-k='signal'],main[data-f='write'] button[data-k='write'],main[data-f='get'] button[data-k='get'],main[data-f='error'] button[data-k='error']{border-color:var(--ac);background:var(--s2);color:var(--ink)}
   #dmt-routes{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px;border-bottom:1px solid var(--ln)}
   .rt{padding:2px 7px;border-radius:999px;border:1px solid var(--ln);background:var(--s1);font-size:10px}.rt i{font-style:normal;color:var(--dim)}
-  #dmt-list{overflow:auto;padding:7px 10px;display:grid;gap:4px;align-content:start}
-  .ev{display:grid;grid-template-columns:52px minmax(90px,auto) 1fr auto;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;border:1px solid var(--ln);border-left:3px solid var(--c,var(--ac));background:var(--s1);contain:layout style;content-visibility:auto;contain-intrinsic-size:auto 26px}
+  #dmt-list{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:oklch(54% .014 257/.85) transparent;scrollbar-width:thin;padding:7px 10px;display:grid;gap:4px;align-content:start}
+  .ev{display:grid;grid-template-columns:52px minmax(90px,auto) 1fr auto;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;border:1px solid var(--ln);border-left:3px solid var(--c,var(--ac));background:var(--s1);contain:layout style;content-visibility:auto;contain-intrinsic-block-size:auto 26px}
   .ev[data-k='get']{--c:var(--ac)}.ev[data-k='write']{--c:var(--wr)}.ev[data-k='morph']{--c:var(--mo)}.ev[data-k='signal']{--c:var(--si)}.ev[data-k='sse']{--c:var(--ss)}.ev[data-k='error']{--c:var(--er)}
   .tag{font-weight:750;font-size:9.5px;color:var(--c)}.ep,.ex{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ex{color:var(--dim)}.b{color:var(--c);font-variant-numeric:tabular-nums;font-size:10px}
   .empty{color:var(--dim);padding:10px 4px}
   /* Pure CSS attribute-selector filtering (zero JS DOM rebuilds) */
   main[data-f='morph'] .ev:not([data-k='morph']),main[data-f='signal'] .ev:not([data-k='signal']),main[data-f='write'] .ev:not([data-k='write']),main[data-f='get'] .ev:not([data-k='get']),main[data-f='error'] .ev:not([data-k='error']){display:none}
-  @media (forced-colors:active){button[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}}
+  @media (forced-colors:active){button[aria-pressed='true'],main[data-f='all'] button[data-k='all'],main[data-f='morph'] button[data-k='morph'],main[data-f='signal'] button[data-k='signal'],main[data-f='write'] button[data-k='write'],main[data-f='get'] button[data-k='get'],main[data-f='error'] button[data-k='error']{forced-color-adjust:none;background:Highlight;color:HighlightText}}
 </style>
 </head>
 <body>

@@ -117,10 +117,14 @@ test('dm-tools-sw /__dmt__/ui boots cleanly with real dmax.js and drives CSS fil
   assert.strictEqual(document.querySelector('.stat b').textContent, '42', 'dm-signals updates count reactively')
 })
 
-test('dm-tools-sw supports DM_TOOLS_SW_MANUAL composition inside an existing PWA Service Worker', () => {
-  const { sandbox, listeners } = loadSw({ manual: true, query: '?prefix=/api/&dmax=/vendor/dmax.min.js' })
+test('dm-tools-sw supports DM_TOOLS_SW_MANUAL composition and rejects cross-origin ?dmax= injection', async () => {
+  const { sandbox, listeners } = loadSw({ manual: true, query: '?prefix=/api/&dmax=https://evil.example/x.js' })
   assert.strictEqual(listeners.has('fetch'), false, 'manual mode does not attach its own fetch listener')
   assert.strictEqual(typeof sandbox.dmToolsSwHandle, 'function', 'exposes self.dmToolsSwHandle')
   const nonApi = makeFetchEvent('http://localhost/other/endpoint')
   assert.strictEqual(sandbox.dmToolsSwHandle(nonApi), false, 'respects ?prefix=/api/ filter')
+  const uiEv = makeFetchEvent('http://localhost/__dmt__/ui')
+  assert.strictEqual(sandbox.dmToolsSwHandle(uiEv), true)
+  const uiHtml = await (await uiEv.getResponse()).text()
+  assert(uiHtml.includes('<script src="/dmax.js"></script>'), 'rejects cross-origin ?dmax= param and falls back to /dmax.js')
 })
