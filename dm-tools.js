@@ -67,25 +67,22 @@
     if (selector) return [selector]
     const out = [], raw = String(html || '').trim()
     if (!raw) return out
-    let parsed = false
+    // Fast regex path: avoids <template>.innerHTML DOM parsing on every SSE frame
+    const re = /<[a-z][\w-]*[^>]*\s(?:data-m-target|id)\s*=\s*(?:"([^"]+)"|'([^']+)')/gi
+    for (let m; (m = re.exec(raw)) && out.length < 6;) {
+      const val = m[1] || m[2]
+      const sel = m[0].includes('data-m-target') ? val : '#' + val
+      if (sel && !out.includes(sel)) out.push(sel)
+    }
+    if (out.length) return out
     try {
       const tpl = doc.createElement('template')
       tpl.innerHTML = raw
-      if (tpl.content?.children.length) {
-        parsed = true
-        for (const el of tpl.content.children) {
-          const t = el.getAttribute?.('data-m-target') || (el.id ? '#' + el.id : '')
-          if (t && !out.includes(t) && out.length < 6) out.push(t)
-        }
+      for (const el of (tpl.content?.children || [])) {
+        const t = el.getAttribute?.('data-m-target') || (el.id ? '#' + el.id : '')
+        if (t && !out.includes(t) && out.length < 6) out.push(t)
       }
     } catch (_) {}
-    if (!parsed) {
-      const re = /<[a-z][\w-]*[^>]*\sid\s*=\s*(?:"([^"]+)"|'([^']+)')/gi
-      for (let m; (m = re.exec(raw)) && out.length < 6;) {
-        const sel = '#' + (m[1] || m[2])
-        if (!out.includes(sel)) out.push(sel)
-      }
-    }
     return out
   }
 
@@ -176,21 +173,25 @@
     fpsBase: 0, fps3d: 0, fpsLive: 0, activeSse: 0
   }
 
+  const hasWaapi = typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function'
   let nextEvId = 1, nextRouteNum = 1, lastActionEl = null, lastActionAt = 0
   let openFrom = null, hostEl = null, shadow = null, svgLanes = null, topoGroup = null, ghostGroup = null
   let pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, serverPlane = null, stageEl = null, gripEl = null
   let tlWrap = null, tlDeck = null, tlTrack = null, tlTray = null, popoverEl = null
-  let uiDirty = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, hintDismissed = false, hintTimer = 0
-  let cachedDocBytes = 0, cachedDocBytesAt = 0, onSrvMove = null, onSrvUp = null
+  let uiDirty = false, uiTimer = 0, lastRenderAt = 0, was3d = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, hintDismissed = false, hintTimer = 0
+  let cachedDocBytes = 0, cachedRuntimeSizes = null, onSrvMove = null, onSrvUp = null, loafObs = null
+  let lastPopAt = 0, lastPulseAt = 0, lastPktSpawnAt = 0, lastGhostSpawnAt = 0, lastSigCacheAt = 0, cachedBodyRect = null, cachedBodyRectAt = 0
+  let topoKey = '', routesStructKey = '', tlRenderMetaKey = '', chipsKey = ''
+  const sigTargetCache = new Map(), routeAnchorCache = new Map(), tlSlotMap = new Map(), evRowMap = new Map()
+  const scanCache = { sig: null, sigAt: 0, wc: null, wcAt: 0, attr: null, attrAt: 0 }
   const activePackets = [], activeGhosts = [], activePulses = [], wcOverlays = [], topoLinks = []
   const popTimers = new WeakMap(), poppedEls = new Set(), ringTimers = new WeakMap(), ringedEls = new Set(), copyTimers = new WeakMap()
   const origHandles = { applyEls: null, applySigs: null, fetchDesc: null, innerFetch: null }
 
   const estDocBytes = () => {
-    const t = nowMs()
-    if (!cachedDocBytes || t - cachedDocBytesAt > 10000) {
-      cachedDocBytes = Math.max(2048, doc.documentElement?.outerHTML?.length || 8192)
-      cachedDocBytesAt = t
+    if (!cachedDocBytes) {
+      try { cachedDocBytes = performance.getEntriesByType('navigation')?.[0]?.decodedBodySize || 0 } catch (_) {}
+      if (!cachedDocBytes) cachedDocBytes = Math.max(4096, (doc.body?.childElementCount || 32) * 280)
     }
     return cachedDocBytes
   }
@@ -202,7 +203,8 @@
     queueMicrotask(() => { if (live.isConnected) live.textContent = msg })
   }
 
-  const needsRaf = () => alive && (state.mode3d || activePackets.length > 0 || activeGhosts.length > 0 || activePulses.length > 0 || wcOverlays.length > 0 || (state.view.showHeat && state.heat.size > 0))
+  // WAAPI runs packet/ghost/pulse motion on the compositor; rAF only tracks live WC/heat bounding boxes.
+  const needsRaf = () => alive && (wcOverlays.length > 0 || (state.view.showHeat && state.heat.size > 0))
   const ensureRaf = () => {
     if (!rafId && typeof win.requestAnimationFrame === 'function' && needsRaf()) {
       fpsFrames = 0; fpsLast = nowMs(); rafId = win.requestAnimationFrame(tick)
@@ -271,20 +273,36 @@
       if (state.filterEndpoint && ev.endpoint !== state.filterEndpoint) return false
     }
     const q = state.search.trim().toLowerCase()
-    return !q || `${ev.method || ''} ${ev.status || ''} ${ev.url || ''} ${ev.endpoint || ''} ${ev.excerpt || ''} ${(ev.targets || []).join(' ')} ${(ev.missingTargets || []).join(' ')} ${ev.payload || ''}`.toLowerCase().includes(q)
+    if (!q) return true
+    if (ev._hay === undefined) ev._hay = `${ev.method || ''} ${ev.status || ''} ${ev.url || ''} ${ev.endpoint || ''} ${ev.excerpt || ''} ${(ev.targets || []).join(' ')} ${(ev.missingTargets || []).join(' ')} ${ev.payload || ''}`.toLowerCase()
+    return ev._hay.includes(q)
   }
 
   const findSignalTargets = (raw) => {
-    const keys = walkJsonLeaves(raw).map(([p]) => p)
+    const keys = walkJsonLeaves(raw, 8).map(([p]) => p)
     if (!keys.length || !doc.body) return []
-    const hits = [], w = doc.createTreeWalker(doc.body, 1)
-    for (let n; (n = w.nextNode()) && hits.length < 4;) {
+    const now = nowMs(), hits = [], missing = []
+    for (const k of keys) {
+      const cached = sigTargetCache.get(k)
+      if (cached && now - lastSigCacheAt < 2500) {
+        if (cached.el?.isConnected) { hits.push(cached); if (hits.length >= 4) return hits }
+      } else missing.push(k)
+    }
+    if (!missing.length) return hits
+    lastSigCacheAt = now
+    const w = doc.createTreeWalker(doc.body, 1)
+    let walked = 0
+    for (let n; (n = w.nextNode()) && hits.length < 4 && walked < 2500; walked++) {
       for (const a of n.attributes) {
         if (!a.name.startsWith('data-m-') || a.name.startsWith('data-m-si')) continue
-        const hay = a.name + ' ' + a.value, hit = keys.find((k) => hay.includes('dm.' + k) || hay.includes('@' + k))
-        if (hit) { hits.push({ el: n, label: hit }); break }
+        const hay = a.name + ' ' + a.value, hit = missing.find((k) => hay.includes('dm.' + k) || hay.includes('@' + k))
+        if (hit) {
+          const entry = { el: n, label: hit }
+          sigTargetCache.set(hit, entry); hits.push(entry); break
+        }
       }
     }
+    for (const k of missing) if (!sigTargetCache.has(k)) sigTargetCache.set(k, { el: null, label: k })
     return hits
   }
 
@@ -309,7 +327,10 @@
     }
     const vis = evVisual(ev)
     state.events.unshift(ev)
-    if (state.events.length > 300) state.events.length = 300
+    if (state.events.length > 300) {
+      const dropped = state.events.pop()
+      if (dropped) { tlSlotMap.get(dropped.id)?.remove(); tlSlotMap.delete(dropped.id); evRowMap.get(dropped.id)?.remove(); evRowMap.delete(dropped.id) }
+    }
     const p = ensureRoute(ev.endpoint || '/direct', vis.kind)
     p.bytes += ev.bytes || 0
     if (ev.bytes > 0) {
@@ -319,27 +340,30 @@
         state.fullPageEstBytes += docLen
         if (prof.rtt > 0) state.lastNetCmp = { net: prof.label, bytes: ev.bytes, morphMs: Math.round(prof.rtt + (ev.bytes / prof.bps) * 1000), reloadMs: Math.round(prof.rtt + (docLen / prof.bps) * 1000) }
       }
-      if (ev.payload && ev.payload.length >= 64) {
+      // Sample gzip only when visible (avoids spawning hundreds of CompressionStreams during closed/high-rate bursts)
+      if ((state.open || state.mode3d) && ev.payload && ev.payload.length >= 64 && (ev.id % 8 === 0 || state.gzipRawBytes === 0)) {
         const rawLen = ev.bytes
-        gzipSize(ev.payload).then((gz) => { if (gz != null) { state.gzipBytes += gz; state.gzipRawBytes += rawLen; scheduleRender() } })
+        gzipSize(ev.payload).then((gz) => { if (gz != null) { state.gzipBytes += gz; state.gzipRawBytes += rawLen; scheduleRender(false) } })
       }
     }
     if (ev.dir === 'in' && ev._resolved) {
       const resolved = ev._resolved; delete ev._resolved
       state.morphCount += resolved.length
       for (const [sel, el] of resolved) {
-        if (!resolved.some(([, o]) => o !== el && o.contains(el))) { bumpHeat(el, sel); popElement(el, vis.kind); if (p.targets.size < 4) p.targets.add(el) }
+        if (!resolved.some(([, o]) => o !== el && o.contains(el))) { bumpHeat(el, sel); if (state.mode3d) popElement(el, vis.kind); if (p.targets.size < 4) p.targets.add(el) }
       }
-    } else if (ev.dir === 'in' && vis.kind === 'signal') {
+    } else if (state.mode3d && ev.dir === 'in' && vis.kind === 'signal') {
       for (const s of findSignalTargets(ev.payload).slice(0, 2)) { popElement(s.el, 'signal'); if (p.targets.size < 4) p.targets.add(s.el) }
     } else if (!p.targets.size && ev.sourceEl && ev.sourceEl !== doc.body && ev.sourceEl !== doc.documentElement) p.targets.add(ev.sourceEl)
     if (ev.morphMs != null) { state.morphTimes.push(ev.morphMs); if (state.morphTimes.length > 60) state.morphTimes.shift() }
-    scheduleRender()
+    scheduleRender(false)
     if (matchesEv(ev)) {
       if (state.mode3d) spawnPacket(ev)
-      else if (state.view.showOutlines && ev.dir === 'in' && ev.targets?.length) {
+      else if (state.open && state.view.showOutlines && ev.dir === 'in' && ev.targets?.length && nowMs() - lastPulseAt >= 180) {
+        lastPulseAt = nowMs()
         const missingSet = new Set(ev.missingTargets || [])
-        for (const sel of ev.targets) if (!missingSet.has(sel)) pulseTarget(sel, vis.kind, `${sel} · ${fmtB(ev.bytes || 0)}${ev.morphMs != null ? ' · ' + ev.morphMs.toFixed(1) + 'ms' : ''}`, ev.id)
+        const sel = ev.targets.find((t) => !missingSet.has(t))
+        if (sel) pulseTarget(sel, vis.kind, `${sel} · ${fmtB(ev.bytes || 0)}${ev.morphMs != null ? ' · ' + ev.morphMs.toFixed(1) + 'ms' : ''}`, ev.id)
       }
     } else if (state.mode3d && state.view.showGhosts) {
       const tSel = ev.targets?.[0] || ''
@@ -358,8 +382,14 @@
     return r
   }
 
+  const getBodyRect = () => {
+    const t = nowMs()
+    if (!cachedBodyRect || t - cachedBodyRectAt > 250) { cachedBodyRect = doc.body?.getBoundingClientRect?.() || null; cachedBodyRectAt = t }
+    return cachedBodyRect
+  }
+
   const pageTargetAnchor = (el, bodyRect, vw = win.innerWidth || 1280, vh = win.innerHeight || 800, rectCache) => {
-    const br = bodyRect || doc.body?.getBoundingClientRect?.() || { left: vw * 0.35, right: vw - 40, top: 40, bottom: vh - 60 }
+    const br = bodyRect || getBodyRect() || { left: vw * 0.35, right: vw - 40, top: 40, bottom: vh - 60 }
     const xLo = clamp(br.left + 28, 100, vw - 120), xHi = clamp(br.right - 28, xLo + 40, vw - 96), yLo = 52, yHi = Math.max(120, vh - 74)
     const r = getElRect(el, rectCache)
     if (!r || (!r.width && !r.height)) return { x: (xLo + xHi) * 0.5, y: clamp(vh * 0.45, yLo, yHi), offscreen: '' }
@@ -371,14 +401,15 @@
 
   const routeAnchor = (ep, bodyRect, vw = win.innerWidth || 1280, vh = win.innerHeight || 800, routeCache) => {
     if (routeCache?.has(ep)) return routeCache.get(ep)
+    if (routeAnchorCache.has(ep)) return routeAnchorCache.get(ep)
     const btn = serverPlane?.querySelector(`[data-route="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(ep) : ep.replace(/"/g, '\\"')}"]`)
-    const br = bodyRect || doc.body?.getBoundingClientRect?.(), pageMidX = br ? br.left + br.width * 0.5 : vw * 0.55
+    const br = bodyRect || getBodyRect(), pageMidX = br ? br.left + br.width * 0.5 : vw * 0.55
     let out
     if (btn) {
       const r = btn.getBoundingClientRect()
       out = { x: (r.left + r.width * 0.5) > pageMidX ? r.left + 6 : r.right - 6, y: clamp(r.top + r.height * 0.5, 48, vh - 68) }
     } else out = { x: state.view.ry > 6 ? vw - 180 : 180, y: clamp(vh * 0.42, 48, vh - 68) }
-    routeCache?.set(ep, out)
+    routeAnchorCache.set(ep, out); routeCache?.set(ep, out)
     return out
   }
 
@@ -402,11 +433,18 @@
   }
   const clearStageObjects = (clearPulses = false) => {
     frozenPkt = null
-    for (const p of activePackets) { p.cardEl.remove(); p.pathEl?.remove() }
+    for (const p of activePackets) { p.anim?.cancel(); p.laneAnim?.cancel(); p.cardEl.remove(); p.pathEl?.remove() }
     activePackets.length = 0
-    for (const g of activeGhosts) { g.pathEl.remove(); g.dotEl.remove() }
+    for (const g of activeGhosts) { g.anim?.cancel(); g.pathEl?.remove(); g.dotEl?.remove() }
     activeGhosts.length = 0
-    if (clearPulses) { for (const pu of activePulses) pu.boxEl.remove(); activePulses.length = 0 }
+    if (clearPulses) { for (const pu of activePulses) { pu.anim?.cancel(); clearTimeout(pu.timer); pu.boxEl.remove() }; activePulses.length = 0 }
+  }
+
+  const startWaapiPulse = (pu, el, dur) => {
+    const finish = () => { el.remove(); const i = activePulses.indexOf(pu); if (i >= 0) activePulses.splice(i, 1) }
+    if (!hasWaapi) { pu.timer = setTimeout(finish, dur); return }
+    const a = el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 0 }], { duration: dur, fill: 'forwards' })
+    pu.anim = a; a.onfinish = finish
   }
 
   const pulseTarget = (elOrSel, kind = 'morph', label = '', evId = 0) => {
@@ -418,6 +456,7 @@
     const meta = KIND_META[kind] || KIND_META.morph
     const offscreen = r.bottom < 44 ? '↑' : r.top > vh - 64 ? '↓' : ''
     const dur = Math.round(1300 / Math.max(0.25, state.view.slowMo))
+    if (activePulses.length >= 6) { const old = activePulses.shift(); old?.anim?.cancel(); old?.boxEl.remove() }
     if (offscreen) {
       const box = doc.createElement('button'), a = pageTargetAnchor(el, null, vw, vh)
       box.type = 'button'; box.className = 'dmt-edge-pulse'; box.style.setProperty('--pc', meta.color)
@@ -425,7 +464,8 @@
       box.textContent = `${offscreen} ${clip(label || (el.id ? '#' + el.id : el.tagName.toLowerCase()), 34)}`
       box.title = evId ? 'Click to scroll to target & inspect payload' : 'Target is scrolled outside view — click to scroll'
       box.addEventListener('click', (e) => { e.stopPropagation(); el.scrollIntoView?.(scrollOpt()); if (evId) selectTimelineEv(evId, false) })
-      pulseLayer.appendChild(box); activePulses.push({ el, boxEl: box, t0: nowMs(), dur, offscreen, hovered: false }); ensureRaf()
+      const pu = { el, boxEl: box, t0: nowMs(), dur, offscreen, hovered: false, anim: null }
+      pulseLayer.appendChild(box); activePulses.push(pu); startWaapiPulse(pu, box, dur)
       return
     }
     el.setAttribute('data-dmt-ring', '1'); el.style?.setProperty('--dmt-ring-c', meta.color); ringedEls.add(el)
@@ -437,11 +477,11 @@
     tag.className = 'dmt-pulse-float' + (evId ? ' clickable' : '')
     tag.style.setProperty('--pc', meta.color); tag.textContent = clip(label, 42)
     tag.style.transform = `translate3d(${clamp(r.left, 16, vw - 220).toFixed(1)}px, ${Math.max(42, r.top - 22).toFixed(1)}px, 0)`
-    const pu = { el, boxEl: tag, t0: nowMs(), dur, offscreen: '', isTag: true, hovered: false }
-    tag.addEventListener('pointerenter', () => { pu.hovered = true; tag.style.opacity = '1' })
-    tag.addEventListener('pointerleave', () => { pu.hovered = false; pu.t0 = nowMs() - pu.dur * 0.25 })
+    const pu = { el, boxEl: tag, t0: nowMs(), dur, offscreen: '', isTag: true, hovered: false, anim: null }
+    tag.addEventListener('pointerenter', () => { pu.hovered = true; pu.anim?.pause(); tag.style.opacity = '1' })
+    tag.addEventListener('pointerleave', () => { pu.hovered = false; pu.t0 = nowMs() - pu.dur * 0.25; tag.style.opacity = ''; pu.anim?.play() })
     if (evId) { tag.title = 'Click to inspect payload (hover pauses fade)'; tag.addEventListener('click', (e) => { e.stopPropagation(); selectTimelineEv(evId, false) }) }
-    pulseLayer.appendChild(tag); activePulses.push(pu); ensureRaf()
+    pulseLayer.appendChild(tag); activePulses.push(pu); startWaapiPulse(pu, tag, dur)
   }
 
   const dropActivePackets = (keepCount = 0) => {
@@ -450,12 +490,15 @@
       const p = activePackets[i]
       if (p.frozen) continue
       if (kept < keepCount) { kept++; continue }
-      p.cardEl.remove(); p.pathEl?.remove(); activePackets.splice(i, 1)
+      p.anim?.cancel(); p.laneAnim?.cancel(); p.cardEl.remove(); p.pathEl?.remove(); activePackets.splice(i, 1)
     }
   }
 
   const popElement = (el, kind) => {
     if (!state.mode3d || !el || el === doc.body || el === doc.documentElement || !el.style) return
+    const now = nowMs()
+    if (now - lastPopAt < 150) return // throttle host DOM attribute mutations during high-rate SSE bursts
+    lastPopAt = now
     // A pop is a colored outline and shadow: the body scrolls (overflow), which flattens 3D, so a translateZ here never showed.
     const meta = KIND_META[kind] || KIND_META.morph
     el.setAttribute('data-dmt-pop', 'active'); el.style.setProperty('--dmt-pop-c', meta.color)
@@ -520,24 +563,47 @@
     if (next) {
       if (frozenPkt && frozenPkt !== p) toggleFreezePacket(frozenPkt, false)
       p.frozen = true; p.frozenU = clamp((nowMs() - p.t0) / p.dur, 0.02, 0.98)
+      p.anim?.pause(); p.laneAnim?.pause()
       p.cardEl.style.opacity = '1'; if (p.pathEl) p.pathEl.style.opacity = '0.95'
       frozenPkt = p; state.scrubId = p.ev.id
     } else {
       p.frozen = false; p.t0 = nowMs() - (p.frozenU || 0.5) * p.dur
       if (frozenPkt === p) frozenPkt = null
-      ensureRaf()
+      p.cardEl.style.opacity = ''; if (p.pathEl) p.pathEl.style.opacity = ''
+      if (p.anim) { p.anim.play(); p.laneAnim?.play() } else ensureRaf()
     }
     renderPacketCard(p); renderTray(); renderTimeline(false)
   }
 
+  const buildArcKeyframes = (p0, p3, dir, vw, vh) => {
+    const kf = [], steps = 8
+    for (let i = 0; i <= steps; i++) {
+      const raw = i / steps, u = raw < 0.5 ? 4 * raw * raw * raw : 1 - ((-2 * raw + 2) ** 3) / 2
+      const arc = bezierArc(p0, p3, dir, vh, u)
+      const alpha = u < 0.08 ? u / 0.08 : u > 0.88 ? (1 - u) / 0.12 : 1
+      kf.push({
+        transform: `translate3d(${clamp(arc.x, 86, vw - 86).toFixed(1)}px, ${clamp(arc.y, 44, vh - 66).toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.88 + Math.sin(u * Math.PI) * 0.18).toFixed(3)})`,
+        opacity: +alpha.toFixed(3)
+      })
+    }
+    return kf
+  }
+
   const spawnGhost = (ev, targetEl, kind, muted = false) => {
-    if (!ghostGroup || !state.mode3d || !state.view.showGhosts || (!muted && state.view.slowMo >= 0.95)) return
-    const col = (KIND_META[kind] || KIND_META.get).color
+    if (!ghostGroup || !state.mode3d || !state.view.showGhosts || (!muted && state.view.slowMo >= 0.95) || !hasWaapi) return
+    const now = nowMs()
+    if (now - lastGhostSpawnAt < 90 && activeGhosts.length >= 3) return
+    lastGhostSpawnAt = now
+    const col = (KIND_META[kind] || KIND_META.get).color, dur = muted ? 520 : 210
     const pathEl = svgEl('path', muted ? 'dmt-ghost-lane muted' : 'dmt-ghost-lane', 'stroke', col)
-    const dotEl = svgEl('circle', 'dmt-ghost-dot', 'fill', col, muted ? '3.2' : '4.2')
-    ghostGroup.append(pathEl, dotEl)
-    activeGhosts.push({ dir: ev.dir, routeEp: ev.endpoint || '/direct', targetEl, t0: nowMs(), dur: muted ? 520 : 210, muted, pathEl, dotEl })
-    ensureRaf()
+    const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, br = getBodyRect()
+    const aRoute = routeAnchor(ev.endpoint || '/direct', br, vw, vh), aPage = pageTargetAnchor(targetEl, br, vw, vh)
+    pathEl.setAttribute('d', bezierArc(ev.dir === 'out' ? aPage : aRoute, ev.dir === 'out' ? aRoute : aPage, ev.dir, vh, 0).d)
+    ghostGroup.append(pathEl)
+    const g = { pathEl, anim: null }
+    const anim = pathEl.animate([{ opacity: muted ? 0.34 : 0.78 }, { opacity: 0 }], { duration: dur, fill: 'forwards' })
+    g.anim = anim; activeGhosts.push(g)
+    anim.onfinish = () => { pathEl.remove(); const i = activeGhosts.indexOf(g); if (i >= 0) activeGhosts.splice(i, 1) }
   }
 
   const bumpHeat = (el, sel) => {
@@ -563,8 +629,11 @@
     if (state.heat.size) ensureRaf()
   }
 
-  const spawnPacket = (ev) => {
+  const spawnPacket = (ev, force = false) => {
     if (!pktLayer || !svgLanes) return
+    const now = nowMs()
+    if (!force && now - lastPktSpawnAt < 110 && activePackets.length >= 3) return
+    lastPktSpawnAt = now
     dropActivePackets(state.view.solo ? 0 : 4)
     const vis = evVisual(ev), sigTargets = (!ev.targets?.length && vis.kind === 'signal') ? findSignalTargets(ev.payload) : []
     const rawEntries = ev.targets?.length
@@ -573,6 +642,7 @@
       : [{ sel: '', el: resolveTargetEl('', ev.sourceEl) }]
     const entries = rawEntries.filter((e, idx, arr) => !arr.some((o, j) => j !== idx && o.el && e.el && o.el !== e.el && o.el.contains(e.el))).slice(0, state.view.solo ? 1 : 2)
     const dur = Math.max(240, Math.round((vis.fromSse || vis.kind === 'sse' ? 560 : 680) / Math.max(0.05, state.view.slowMo)))
+    const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, br = hasWaapi ? getBodyRect() : null
 
     entries.forEach(({ sel, el: tEl }, idx) => {
       spawnGhost(ev, tEl, vis.kind)
@@ -581,15 +651,38 @@
       const card = doc.createElement('button')
       card.type = 'button'; card.className = 'dmt-car'; card.style.setProperty('--cc', vis.color)
       card.title = 'Click mid-air to lock & inspect (other traffic keeps running)'
-      const pkt = { ev, dir: ev.dir, kind: vis.kind, routeEp: ev.endpoint || '/direct', targetSel: sel, targetEl: tEl, t0: nowMs() + idx * 140, dur, cardEl: card, pathEl, pulsed: false, frozen: false, frozenU: 0, offscreen: '' }
-      renderPacketCard(pkt)
+      const pkt = { ev, dir: ev.dir, kind: vis.kind, routeEp: ev.endpoint || '/direct', targetSel: sel, targetEl: tEl, t0: now + idx * 140, dur, cardEl: card, pathEl, pulsed: false, frozen: false, frozenU: 0, offscreen: '', anim: null, laneAnim: null }
+      if (hasWaapi) {
+        const aRoute = routeAnchor(pkt.routeEp, br, vw, vh), aPage = pageTargetAnchor(tEl, br, vw, vh)
+        pkt.offscreen = aPage.offscreen
+        const p0 = ev.dir === 'out' ? aPage : aRoute, p3 = ev.dir === 'out' ? aRoute : aPage
+        if (pathEl) {
+          pathEl.setAttribute('d', bezierArc(p0, p3, ev.dir, vh, 0).d)
+          pkt.laneAnim = pathEl.animate([{ opacity: 0 }, { opacity: 0.72, offset: 0.1 }, { opacity: 0.72, offset: 0.88 }, { opacity: 0 }], { duration: dur, delay: idx * 140, fill: 'forwards' })
+        }
+        renderPacketCard(pkt)
+        pktLayer.appendChild(card)
+        const anim = card.animate(buildArcKeyframes(p0, p3, ev.dir, vw, vh), { duration: dur, delay: idx * 140, fill: 'forwards' })
+        pkt.anim = anim
+        anim.onfinish = () => {
+          if (pkt.frozen) return
+          if (!pkt.pulsed && pkt.dir === 'in' && alive && state.mode3d) {
+            pkt.pulsed = true
+            if (!pkt.ev.missingTargets?.includes(pkt.targetSel)) pulseTarget(pkt.targetEl, pkt.kind, `${pkt.targetSel || pkt.ev.endpoint} · ${fmtB(pkt.ev.bytes || 0)}${pkt.ev.morphMs != null ? ' · ' + pkt.ev.morphMs.toFixed(1) + 'ms' : ''}`, pkt.ev.id)
+          }
+          pkt.cardEl.remove(); pkt.pathEl?.remove()
+          const i = activePackets.indexOf(pkt); if (i >= 0) activePackets.splice(i, 1)
+        }
+      } else {
+        renderPacketCard(pkt)
+        pktLayer.appendChild(card)
+      }
       card.addEventListener('click', (e) => { e.stopPropagation(); toggleFreezePacket(pkt); state.selectedId = ev.id; if (state.open) scheduleRender() })
-      pktLayer.appendChild(card); activePackets.push(pkt)
+      activePackets.push(pkt)
     })
-    ensureRaf()
   }
 
-  // ---- Animation loop (batched READS then WRITES; pauses cleanly when idle) ----
+  // ---- Lightweight overlay tracking loop (runs ONLY when WC or Heat overlays are enabled) ----
   let fpsFrames = 0, fpsLast = nowMs()
   const tick = (t) => {
     rafId = 0
@@ -599,66 +692,9 @@
       state.fpsLive = fps; if (state.mode3d) state.fps3d = fps; else state.fpsBase = fps
       fpsFrames = 0; fpsLast = t; updateFpsBadge()
     }
-
-    // Phase 1: READS (cached once/frame)
-    const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, bodyRect = doc.body?.getBoundingClientRect?.()
-    const routeCache = new Map(), rectCache = new Map()
-    const pktMoves = [], pktLanded = [], ghostMoves = [], pulseMoves = [], topoMoves = [], wcMoves = [], heatMoves = []
-
-    for (let i = activePackets.length - 1; i >= 0; i--) {
-      const p = activePackets[i]
-      if (p.frozen || t < p.t0) continue
-      const raw = (t - p.t0) / p.dur
-      if (raw >= 1) pktLanded.push(i)
-      else pktMoves.push([p, raw, routeAnchor(p.routeEp, bodyRect, vw, vh, routeCache), pageTargetAnchor(p.targetEl, bodyRect, vw, vh, rectCache)])
-    }
-    for (let i = activeGhosts.length - 1; i >= 0; i--) {
-      const g = activeGhosts[i], u = (t - g.t0) / g.dur
-      ghostMoves.push(u >= 1 ? [i, null] : [i, u, routeAnchor(g.routeEp, bodyRect, vw, vh, routeCache), pageTargetAnchor(g.targetEl, bodyRect, vw, vh, rectCache)])
-    }
-    for (let i = activePulses.length - 1; i >= 0; i--) {
-      const pu = activePulses[i]
-      pulseMoves.push([i, pu, (pu.el.isConnected && !pu.offscreen && pu.isTag) ? getElRect(pu.el, rectCache) : null])
-    }
-    if (state.mode3d && state.view.showLanes && topoLinks.length) {
-      for (const lk of topoLinks) topoMoves.push(lk.el.isConnected ? [lk, routeAnchor(lk.ep, bodyRect, vw, vh, routeCache), pageTargetAnchor(lk.el, bodyRect, vw, vh, rectCache)] : [lk, null, null])
-    }
+    const vh = win.innerHeight || 800, rectCache = new Map(), wcMoves = [], heatMoves = []
     for (const w of wcOverlays) wcMoves.push([w, w.el.isConnected ? getElRect(w.el, rectCache) : null])
     if (state.view.showHeat && state.heat.size) for (const [el, h] of state.heat.entries()) if (h.boxEl) heatMoves.push([h, el.isConnected ? getElRect(el, rectCache) : null])
-
-    // Phase 2: WRITES (transform-only positioning)
-    for (const p of activePackets) if (!p.frozen && t < p.t0) p.cardEl.style.opacity = '0'
-    for (const [p, raw, aRoute, aPage] of pktMoves) {
-      if (p.offscreen !== aPage.offscreen) { p.offscreen = aPage.offscreen; renderPacketCard(p) }
-      const u = raw < 0.5 ? 4 * raw * raw * raw : 1 - ((-2 * raw + 2) ** 3) / 2
-      const arc = bezierArc(p.dir === 'out' ? aPage : aRoute, p.dir === 'out' ? aRoute : aPage, p.dir, vh, u)
-      const alpha = u < 0.08 ? u / 0.08 : u > 0.88 ? (1 - u) / 0.12 : 1
-      p.cardEl.style.opacity = alpha.toFixed(3)
-      p.cardEl.style.transform = `translate3d(${clamp(arc.x, 86, vw - 86).toFixed(1)}px, ${clamp(arc.y, 44, vh - 66).toFixed(1)}px, 0) translate(-50%, -50%) scale(${(0.88 + Math.sin(u * Math.PI) * 0.18).toFixed(3)})`
-      if (p.pathEl) { p.pathEl.setAttribute('d', arc.d); p.pathEl.style.opacity = (alpha * 0.72).toFixed(3) }
-    }
-    for (const [i, u, aRoute, aPage] of ghostMoves) {
-      const g = activeGhosts[i]
-      if (u == null) { g.pathEl.remove(); g.dotEl.remove(); activeGhosts.splice(i, 1); continue }
-      const arc = bezierArc(g.dir === 'out' ? aPage : aRoute, g.dir === 'out' ? aRoute : aPage, g.dir, vh, u)
-      g.pathEl.setAttribute('d', arc.d); g.pathEl.style.opacity = String((1 - u) * (g.muted ? 0.34 : 0.78))
-      g.dotEl.setAttribute('cx', arc.x.toFixed(1)); g.dotEl.setAttribute('cy', arc.y.toFixed(1)); g.dotEl.style.opacity = String((1 - u * 0.5) * (g.muted ? 0.45 : 1))
-    }
-    for (const [i, pu, r] of pulseMoves) {
-      if (!pu.el.isConnected) { pu.boxEl.remove(); activePulses.splice(i, 1); continue }
-      if (r) pu.boxEl.style.transform = `translate3d(${clamp(r.left, 16, vw - 220).toFixed(1)}px, ${Math.max(42, r.top - 22).toFixed(1)}px, 0)`
-      if (pu.hovered) { pu.boxEl.style.opacity = '1'; continue }
-      const u = (t - pu.t0) / pu.dur
-      if (u >= 1) { pu.boxEl.remove(); activePulses.splice(i, 1); continue }
-      pu.boxEl.style.opacity = String(u < 0.12 ? u / 0.12 : (1 - (u - 0.12) / 0.88) ** 1.4)
-    }
-    for (const [lk, a0, a1] of topoMoves) {
-      if (!a0) { lk.pathEl.style.display = lk.dotEl.style.display = 'none'; continue }
-      const dx = a1.x - a0.x
-      lk.pathEl.style.display = lk.dotEl.style.display = ''
-      lk.pathEl.setAttribute('d', `M ${a0.x.toFixed(1)} ${a0.y.toFixed(1)} C ${(a0.x + dx * 0.42).toFixed(1)} ${a0.y.toFixed(1)}, ${(a0.x + dx * 0.62).toFixed(1)} ${a1.y.toFixed(1)}, ${a1.x.toFixed(1)} ${a1.y.toFixed(1)}`)
-      lk.dotEl.setAttribute('cx', a1.x.toFixed(1)); lk.dotEl.setAttribute('cy', a1.y.toFixed(1))
-    }
     const syncBox = (item, r) => {
       if (!r || r.width < 4 || r.height < 4 || r.bottom < 30 || r.top > vh - 40) { item.boxEl.style.display = 'none'; return }
       item.boxEl.style.display = 'block'
@@ -669,17 +705,6 @@
     }
     for (const [w, r] of wcMoves) syncBox(w, r)
     for (const [h, r] of heatMoves) syncBox(h, r)
-
-    for (const i of pktLanded) {
-      const p = activePackets[i]
-      if (!p.pulsed && p.dir === 'in') {
-        p.pulsed = true
-        if (!p.ev.missingTargets?.includes(p.targetSel)) {
-          pulseTarget(p.targetEl, p.kind, `${p.targetSel || p.ev.endpoint} · ${fmtB(p.ev.bytes || 0)}${p.ev.morphMs != null ? ' · ' + p.ev.morphMs.toFixed(1) + 'ms' : ''}`, p.ev.id)
-        }
-      }
-      p.cardEl.remove(); p.pathEl?.remove(); activePackets.splice(i, 1)
-    }
     if (needsRaf()) rafId = win.requestAnimationFrame(tick)
   }
 
@@ -894,6 +919,7 @@
   }
 
   const runtimeSizes = () => {
+    if (cachedRuntimeSizes) return cachedRuntimeSizes
     try {
       let total = 0; const parts = []
       for (const r of performance.getEntriesByType('resource')) {
@@ -902,9 +928,9 @@
           if (xfer) { total += xfer; parts.push(`${r.name.split('/').pop().split('?')[0]}: ${fmtB(xfer)}`) }
         }
       }
-      if (parts.length) return { short: fmtB(total), detail: parts.join(' · ') }
+      if (parts.length) return (cachedRuntimeSizes = { short: fmtB(total), detail: parts.join(' · ') })
     } catch (_) {}
-    return { short: '19.3KB', detail: 'dmax.min.js: 19.3 KB br (83% smaller than 113 KB raw)' }
+    return (cachedRuntimeSizes = { short: '19.3KB', detail: 'dmax.min.js: 19.3 KB br (83% smaller than 113 KB raw)' })
   }
 
   // ---- Compact Styles ----
@@ -931,7 +957,7 @@
     `@supports not (scrollbar-color:auto){::-webkit-scrollbar{width:5px;height:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:oklch(54% .014 257/.85);border-radius:99px}}`,
     `.hid{display:none !important}.dmt-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}`,
     `svg.dmt-lanes,.dmt-pkts,.dmt-pulses,.dmt-wcs{position:fixed;inset:0;pointer-events:none}svg.dmt-lanes{width:100%;height:100%;z-index:2}.dmt-pkts{z-index:5}.dmt-pulses,.dmt-wcs{z-index:3}`,
-    `.dmt-lane,.dmt-topo,.dmt-ghost-lane{fill:none;stroke-linecap:round}.dmt-lane{stroke-width:2;stroke-dasharray:5 5;filter:drop-shadow(0 0 4px currentColor)}.dmt-lane.frozen{stroke-dasharray:none;stroke-width:2.5;animation:none}.dmt-topo{stroke-width:1.15;stroke-dasharray:2 6}.dmt-ghost-lane{stroke-width:1.5;filter:drop-shadow(0 0 4px currentColor)}.dmt-ghost-lane.muted{stroke-width:1.1;stroke-dasharray:3 5;filter:none}.dmt-ghost-dot{filter:drop-shadow(0 0 5px currentColor)}@keyframes dmt-flow{to{stroke-dashoffset:-20}}`,
+    `.dmt-lane,.dmt-topo,.dmt-ghost-lane{fill:none;stroke-linecap:round}.dmt-lane{stroke-width:2;stroke-dasharray:5 5}.dmt-lane.frozen{stroke-dasharray:none;stroke-width:2.5;animation:none}.dmt-topo{stroke-width:1.15;stroke-dasharray:2 6}.dmt-ghost-lane{stroke-width:1.5}.dmt-ghost-lane.muted{stroke-width:1.1;stroke-dasharray:3 5}@keyframes dmt-flow{to{stroke-dashoffset:-20}}`,
     `.dmt-car-dir,.dmt-car-ex,.dmt-port-ep,.dmt-tl-d,.dmt-status,.dmt-ev-ep,.dmt-ev-ex,.dmt-wc-pr span,.dmt-hz-flt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`,
     `.dmt-car-b,.dmt-port-meta,.dmt-horizon,.dmt-hz-btn,.dmt-lag,.dmt-tray-meta,.dmt-tl-deck,.dmt-fab,.dmt-metrics,.dmt-ev-meta{font-variant-numeric:tabular-nums}`,
     `.dmt-hz-btn.on,.dmt-fab.on,.dmt-ibtn.on,.dmt-btn.on,.dmt-chip.on{background:var(--ac-s);border-color:var(--ac);color:var(--ink)}`,
@@ -947,10 +973,10 @@
     `.dmt-heat-box{border:1.5px solid var(--hc);background:color-mix(in oklab,var(--hc) 11%,transparent)}.dmt-heat-tag{position:absolute;top:-19px;right:0;padding:1px 6px;border-radius:4px;background:var(--bg-s);border:1px solid var(--hc);color:var(--hc);font:650 9.5px/1.2 var(--mono);white-space:nowrap;pointer-events:auto;cursor:help}`,
     `.dmt-car{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;display:grid;gap:2px;min-width:132px;max-width:244px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cc);background:var(--bg-s);color:var(--ink);box-shadow:var(--sh2),0 0 12px color-mix(in oklab,var(--cc) 26%,transparent);text-align:left;font:550 10.5px/1.2 var(--mono)}.dmt-car:hover{filter:brightness(1.12)}.dmt-car.frozen{z-index:9;border:2px solid var(--bad);box-shadow:0 0 0 3px color-mix(in oklab,var(--bad) 28%,transparent),var(--sh3)}`,
     `.dmt-car-pin,.dmt-car-warn{font-size:10px;color:var(--bad-i)}.dmt-car-top{display:flex;align-items:center;gap:5px}.dmt-car-badge{padding:1.5px 5px;border-radius:3px;background:var(--cc);color:var(--on-s);font-weight:800;font-size:9.5px;letter-spacing:.03em}.dmt-car-dir{font-size:10px;font-weight:600}.dmt-car-b{margin-left:auto;color:var(--cc);font-size:9.5px;font-weight:650;white-space:nowrap}.dmt-car-ex{color:var(--dim);font-size:9.5px}`,
-    `.dmt-server{position:fixed;left:14px;top:50%;z-index:6;width:196px;max-height:min(56dvh,420px);display:none;grid-template-rows:auto 1fr;pointer-events:auto;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg);box-shadow:var(--sh3);backdrop-filter:blur(12px);transform:perspective(1100px) translateY(-50%) rotateY(16deg) rotateX(3deg);transform-origin:left center;overflow:hidden;contain:layout style}.dmt-server.show{display:grid}.dmt-server.right{left:auto;right:14px;transform:perspective(1100px) translateY(-50%) rotateY(-16deg) rotateX(3deg);transform-origin:right center}.dmt-server.custom{right:auto;transform:none;transition:none}`,
+    `.dmt-server{position:fixed;left:14px;top:50%;z-index:6;width:196px;max-height:min(56dvh,420px);display:none;grid-template-rows:auto 1fr;pointer-events:auto;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh3);transform:perspective(1100px) translateY(-50%) rotateY(16deg) rotateX(3deg);transform-origin:left center;overflow:hidden;contain:layout paint style}.dmt-server.show{display:grid}.dmt-server.right{left:auto;right:14px;transform:perspective(1100px) translateY(-50%) rotateY(-16deg) rotateX(3deg);transform-origin:right center}.dmt-server.custom{right:auto;transform:none;transition:none}`,
     `.dmt-srv-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px 6px;border-bottom:1px solid var(--ln);font:650 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--dim);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:var(--s1)}.dmt-srv-head:active{cursor:grabbing}`,
     `.dmt-ports{display:grid;gap:5px;padding:7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;align-content:start}.dmt-port{display:grid;gap:2px;width:100%;text-align:left;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);border-left:3px solid var(--ph);background:var(--s1);color:var(--ink);cursor:pointer}.dmt-port:hover{border-color:var(--ph);background:var(--s2)}.dmt-port.active{background:color-mix(in oklab,var(--ph) 18%,oklch(17.8% .009 257));border-color:var(--ph)}.dmt-port.dimmed{opacity:.44}.dmt-port.match{box-shadow:0 0 0 1px var(--ph),0 0 10px color-mix(in oklab,var(--ph) 28%,transparent)}.dmt-port-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}.dmt-led{width:6px;height:6px;border-radius:999px;background:var(--ph);box-shadow:0 0 6px var(--ph);flex:none}.dmt-port-meta{display:flex;justify-content:space-between;font:500 9.5px/1.2 var(--mono);color:var(--dim)}`,
-    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;height:32px;display:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:0 8px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);backdrop-filter:blur(14px);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);overflow-x:auto;scrollbar-width:none}.dmt-horizon.show{display:flex}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-grp.grow{flex:0 1 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-sp{flex:1 1 4px;min-width:2px}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
+    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;height:32px;display:none;flex-wrap:nowrap;align-items:center;gap:4px;min-width:0;padding:0 8px;border-radius:999px;border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);overflow-x:auto;scrollbar-width:none;contain:layout paint style}.dmt-horizon.show{display:flex}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-grp.grow{flex:0 1 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-sp{flex:1 1 4px;min-width:2px}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
     `.dmt-hz-ic{padding:0 4px;min-width:24px}.dmt-grip{position:fixed;z-index:9;display:none;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border-radius:4px;border:1px solid var(--ln-s);background:var(--bg);color:var(--ink);font:12px/1 var(--mono);cursor:nwse-resize;touch-action:none;pointer-events:auto}.dmt-grip.show{display:block}.dmt-grip[data-size]::after{content:attr(data-size);position:absolute;left:28px;top:0;padding:2px 5px;border-radius:4px;background:var(--bg);white-space:nowrap;font-size:10px}.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-btn.live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good)}.dmt-hz-btn.live:hover{background:var(--good-s);color:var(--ink)}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hz-srch-wrap{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 7px;border-radius:999px;border:1px solid var(--ln);background:var(--s1);flex:0 1 auto;min-width:0}.dmt-hz-srch-wrap:focus-within{border-color:var(--ac);outline:2px solid var(--ac);outline-offset:1px}.dmt-hz-srch{width:88px;border:0;background:transparent;color:var(--ink);font:10.5px/1 var(--mono)}.dmt-hz-srch:focus{width:118px}.dmt-hz-srch:focus-visible{outline:2px solid transparent}.dmt-hz-srch::placeholder,.dmt-search::placeholder{color:oklch(72% .01 257)}.dmt-hz-match{font-size:9.5px;color:var(--ac);white-space:nowrap}.dmt-lag{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:var(--warn-s);border:1px solid color-mix(in oklab,var(--warn) 65%,transparent);color:var(--warn);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hint-toast{position:fixed;left:50%;bottom:138px;transform:translateX(-50%);z-index:8;padding:4px 10px;border-radius:999px;border:1px solid var(--ln);background:oklch(14.5% .005 257/.88);color:var(--dim);font:500 10px/1.2 var(--mono);white-space:nowrap;pointer-events:none;box-shadow:var(--sh2);opacity:0}.dmt-hint-toast.show{opacity:1}`,
@@ -958,21 +984,21 @@
     `.dmt-sse-dot,.dmt-err-dot{display:inline-block;width:5px;height:5px;border-radius:999px;flex:none}.dmt-sse-dot{background:var(--sse);box-shadow:0 0 5px var(--sse)}.dmt-err-dot{background:var(--bad);box-shadow:0 0 5px var(--bad)}`,
     `.dmt-err-badge,.dmt-warn-bad{display:inline-flex;align-items:center;background:var(--bad-s);color:var(--bad-i);white-space:nowrap}.dmt-err-badge{padding:1.5px 5px;border-radius:4px;border:1px solid color-mix(in oklab,var(--bad) 70%,transparent);font:700 9px/1.1 var(--mono)}.dmt-warn-bad{gap:3px;padding:1.5px 6px;border-radius:999px;border:1px solid color-mix(in oklab,var(--bad) 75%,transparent);font:650 9.5px/1.2 var(--mono)}`,
     `.dmt-tl-wrap{position:fixed;left:14px;right:14px;bottom:8px;z-index:11;display:none;gap:6px;pointer-events:none}.dmt-tl-wrap.show{display:grid}.dmt-tl-wrap.in2d{bottom:52px;left:auto;right:14px;width:min(640px,calc(100dvw - 28px))}@media (min-width:900px){.dmt-tl-wrap.in2d.shift-l{right:394px;width:min(540px,calc(100dvw - 412px))}}`,
-    `.dmt-tray{display:none;gap:6px;padding:8px 10px;border-radius:var(--r2);border:1px solid var(--tc,var(--ln-s));background:oklch(14.5% .005 257/.96);color:var(--ink);box-shadow:var(--sh3);backdrop-filter:blur(16px);pointer-events:auto;contain:layout style;font:10.5px/1.3 var(--mono)}.dmt-tray.show{display:grid}.dmt-tray.frozen,.dmt-tray.is-err{border-color:var(--bad);box-shadow:var(--sh3),0 0 18px color-mix(in oklab,var(--bad) 22%,transparent)}.dmt-tray-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dmt-tray-badge{padding:2px 6px;border-radius:4px;background:var(--tc);color:var(--on-s);font-weight:800;font-size:9.5px;letter-spacing:.03em}.dmt-tray-sse{display:inline-flex;align-items:center;gap:4px;padding:1.5px 5px;border-radius:999px;border:1px solid color-mix(in oklab,var(--sse) 58%,transparent);background:var(--sse-s);color:var(--sse);font-weight:700;font-size:8.5px;letter-spacing:.04em}.dmt-tray-ep{font-weight:650}.dmt-tray-meta{color:var(--dim);font-size:10px}.dmt-tray-tgts{display:flex;flex-wrap:wrap;gap:4px}`,
+    `.dmt-tray{display:none;gap:6px;padding:8px 10px;border-radius:var(--r2);border:1px solid var(--tc,var(--ln-s));background:oklch(14.5% .005 257/.96);color:var(--ink);box-shadow:var(--sh3);pointer-events:auto;contain:layout paint style;font:10.5px/1.3 var(--mono)}.dmt-tray.show{display:grid}.dmt-tray.frozen,.dmt-tray.is-err{border-color:var(--bad);box-shadow:var(--sh3),0 0 18px color-mix(in oklab,var(--bad) 22%,transparent)}.dmt-tray-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dmt-tray-badge{padding:2px 6px;border-radius:4px;background:var(--tc);color:var(--on-s);font-weight:800;font-size:9.5px;letter-spacing:.03em}.dmt-tray-sse{display:inline-flex;align-items:center;gap:4px;padding:1.5px 5px;border-radius:999px;border:1px solid color-mix(in oklab,var(--sse) 58%,transparent);background:var(--sse-s);color:var(--sse);font-weight:700;font-size:8.5px;letter-spacing:.04em}.dmt-tray-ep{font-weight:650}.dmt-tray-meta{color:var(--dim);font-size:10px}.dmt-tray-tgts{display:flex;flex-wrap:wrap;gap:4px}`,
     `.dmt-lk-tgt{display:inline-flex;align-items:center;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid color-mix(in oklab,var(--tc,var(--ac)) 80%,transparent);background:color-mix(in oklab,var(--tc,var(--ac)) 16%,oklch(17.8% .009 257));color:var(--ink);font:600 9.5px/1.2 var(--mono);cursor:pointer}.dmt-lk-tgt:hover{background:var(--tc,var(--ac));color:var(--on-s)}.dmt-tray-acts{margin-left:auto;display:flex;gap:4px;align-items:center}.dmt-btn-go{background:var(--warn);color:var(--on-s);border-color:transparent;font-weight:750}`,
     `.dmt-pre,.dmt-tray-pre{margin:0;border:1px solid var(--ln);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;word-break:break-word;color:var(--ink);user-select:text;cursor:text}.dmt-tray-pre{padding:6px 8px;border-radius:var(--r1);background:oklch(12% .005 257/.96);font:10px/1.38 var(--mono);max-height:112px}.dmt-pre{padding:5px 6px;border-radius:5px;background:oklch(12% .005 257/.92);font:10px/1.3 var(--mono);max-height:125px}`,
-    `.dmt-tl-deck{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:6px;height:140px;padding:0 7px;pointer-events:none;font:550 10px/1 var(--mono);color:var(--dim)}.dmt-tl-rail{position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg);backdrop-filter:blur(14px);box-shadow:var(--sh2);pointer-events:auto;z-index:0}.dmt-tl-nav{position:relative;z-index:2;display:inline-flex;align-items:center;gap:4px;height:34px;pointer-events:auto}.dmt-tl-btn{display:inline-grid;place-items:center;min-height:24px;min-width:24px;padding:0 6px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:600 10px/1 var(--mono);cursor:pointer}.dmt-tl-btn:disabled{opacity:.35;cursor:default}.dmt-tl-live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good);background:var(--good-s)}.dmt-tl-live:hover{border-color:var(--good);color:var(--ink)}`,
+    `.dmt-tl-deck{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:6px;height:140px;padding:0 7px;pointer-events:none;font:550 10px/1 var(--mono);color:var(--dim)}.dmt-tl-rail{position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh2);pointer-events:auto;z-index:0;contain:strict}.dmt-tl-nav{position:relative;z-index:2;display:inline-flex;align-items:center;gap:4px;height:34px;pointer-events:auto}.dmt-tl-btn{display:inline-grid;place-items:center;min-height:24px;min-width:24px;padding:0 6px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:600 10px/1 var(--mono);cursor:pointer}.dmt-tl-btn:disabled{opacity:.35;cursor:default}.dmt-tl-live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good);background:var(--good-s)}.dmt-tl-live:hover{border-color:var(--good);color:var(--ink)}`,
     `.dmt-tl-track{position:relative;z-index:1;display:flex;align-items:flex-end;height:140px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:0 48px 8px 24px;pointer-events:auto}.dmt-tl-empty{line-height:20px;color:var(--dim);padding:0 8px;pointer-events:none}`,
-    `.dmt-tl-slot{position:relative;flex:none;width:118px;height:28px;margin-right:-82px;padding:0;border:0;background:transparent;cursor:pointer;pointer-events:auto;transform:rotate(-45deg);transform-origin:0 100%;z-index:1}.dmt-tl-slot:last-child{margin-right:0}.dmt-tl-slot::after{content:'';position:absolute;left:0;bottom:0;width:14px;height:3px;border-radius:2px;background:var(--pc);opacity:0;transform:rotate(45deg);transform-origin:0 100%;pointer-events:none}.dmt-tl-slot:hover,.dmt-tl-slot:focus-visible{z-index:20}.dmt-tl-slot.active{z-index:15}.dmt-tl-slot.active:hover{z-index:22}.dmt-tl-slot.nomatch{opacity:.42}.dmt-tl-slot.nomatch:hover{opacity:1}.dmt-tl-slot:hover::after,.dmt-tl-slot:focus-visible::after,.dmt-tl-slot.active::after{opacity:.92;box-shadow:0 0 8px var(--pc)}`,
+    `.dmt-tl-slot{position:relative;flex:none;width:118px;height:28px;margin-right:-82px;padding:0;border:0;background:transparent;cursor:pointer;pointer-events:auto;transform:rotate(-45deg);transform-origin:0 100%;z-index:1;contain:layout style;content-visibility:auto;contain-intrinsic-size:118px 28px}.dmt-tl-slot:last-child{margin-right:0}.dmt-tl-slot::after{content:'';position:absolute;left:0;bottom:0;width:14px;height:3px;border-radius:2px;background:var(--pc);opacity:0;transform:rotate(45deg);transform-origin:0 100%;pointer-events:none}.dmt-tl-slot:hover,.dmt-tl-slot:focus-visible{z-index:20}.dmt-tl-slot.active{z-index:15}.dmt-tl-slot.active:hover{z-index:22}.dmt-tl-slot.nomatch{opacity:.42}.dmt-tl-slot.nomatch:hover{opacity:1}.dmt-tl-slot:hover::after,.dmt-tl-slot:focus-visible::after,.dmt-tl-slot.active::after{opacity:.92;box-shadow:0 0 8px var(--pc)}`,
     `.dmt-tl-plate{position:absolute;left:0;bottom:0;width:118px;height:28px;display:inline-flex;align-items:stretch;border-radius:5px;border:1px solid color-mix(in oklab,var(--pc) 72%,transparent);background:oklch(16% .008 257/.95);color:var(--ink);font:600 9.5px/1.15 var(--mono);text-align:left;overflow:hidden;box-shadow:-3px 3px 10px oklch(2% .01 257/.58);transform-origin:0 100%;transform:translateX(0) scale(1)}.dmt-tl-slot.match .dmt-tl-plate{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc),0 0 10px color-mix(in oklab,var(--pc) 38%,transparent);transform:translateX(8px)}.dmt-tl-slot:hover .dmt-tl-plate,.dmt-tl-slot:focus-visible .dmt-tl-plate{transform:translateX(16px) scale(1.04);border-color:var(--pc);background:oklch(21.4% .01 257/.98);box-shadow:var(--sh2),0 0 12px color-mix(in oklab,var(--pc) 38%,transparent)}.dmt-tl-slot.active .dmt-tl-plate{transform:translateX(22px) scale(1.06);border:1.5px solid var(--pc);background:color-mix(in oklab,var(--pc) 18%,oklch(17.8% .009 257/.98));box-shadow:var(--sh3),0 0 14px color-mix(in oklab,var(--pc) 44%,transparent)}`,
     `.dmt-tl-v{flex:none;display:inline-flex;align-items:center;justify-content:center;width:15px;height:100%;background:var(--pc);color:var(--on-s);font-weight:850;font-size:7px;line-height:1;letter-spacing:.01em;writing-mode:vertical-rl}.dmt-tl-body{flex:1;min-width:0;display:grid;align-content:center;gap:1.5px;padding:2px 6px 2px 5px}.dmt-tl-d{font-size:9.5px;font-weight:600;line-height:1.15}.dmt-tl-sub{display:flex;align-items:center;gap:4px;min-width:0;font-size:8.5px;line-height:1;white-space:nowrap}.dmt-tl-b{color:var(--pc);font-weight:650;flex:none}.dmt-tl-id{margin-left:auto;color:var(--dim);font-size:8px;flex:none}.dmt-tl-stat{white-space:nowrap;padding:0 4px;font-size:9.5px;color:var(--dim)}`,
-    `.dmt-dock{position:fixed;bottom:14px;right:14px;z-index:10;display:flex;align-items:center;gap:6px;pointer-events:auto;opacity:.88}.dmt-dock:hover,.dmt-dock.active{opacity:1}.dmt-fab{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:550 11px/1 var(--mono);cursor:pointer;box-shadow:var(--sh2);backdrop-filter:blur(12px);white-space:nowrap}.dmt-fab:hover{border-color:var(--ac);background:var(--s1)}.dmt-pill-sep{color:var(--ln-s)}.dmt-pill-cnt{color:var(--ac);font-weight:700}.dmt-pill-wire{color:var(--dim)}.dmt-pill-sse{display:inline-flex;align-items:center;gap:3px;color:var(--sse);font-weight:650;font-size:10px}.dmt-pill-err{display:inline-flex;align-items:center;gap:3px;color:var(--bad-i);font-weight:700;font-size:10px}`,
-    `.dmt-popover{position:fixed;inset:auto 14px 58px auto;margin:0;z-index:12;width:258px;display:none;gap:8px;padding:9px 10px;border-radius:var(--r2);border:1px solid var(--ln-s);background:oklch(16% .008 257/.96);color:var(--ink);box-shadow:var(--sh3);backdrop-filter:blur(16px);pointer-events:auto;contain:layout style;font:500 10.5px/1.3 var(--mono)}.dmt-popover.open{display:grid}.dmt-popover:popover-open{display:grid}.dmt-popover.in3d{top:44px;bottom:auto}.dmt-pop-hd{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:10.5px;padding-bottom:4px;border-bottom:1px solid var(--ln)}.dmt-pop-row{display:grid;gap:4px}.dmt-pop-lbl{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}.dmt-pop-row input[type=range]{width:100%;min-height:24px;height:24px;accent-color:var(--ac);cursor:pointer;margin:0}.dmt-pop-chks{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}.dmt-pop-chks label{display:inline-flex;align-items:center;gap:5px;min-height:24px;cursor:pointer}.dmt-pop-chks input{accent-color:var(--ac);cursor:pointer;margin:0}`,
-    `.dmt-drawer{position:fixed;bottom:52px;right:14px;transform-origin:100% 100%;z-index:10;width:min(368px,calc(100dvw - 24px));max-height:min(66dvh,540px);display:none;flex-direction:column;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg);box-shadow:var(--sh3);backdrop-filter:blur(16px);pointer-events:auto;overflow:hidden;contain:layout style}.dmt-drawer.in3d.flip{transform-origin:0 0}.dmt-drawer.in3d{transform-origin:100% 0;top:44px;bottom:auto;width:min(340px,calc(100dvw - 24px));max-height:min(54dvh,440px)}.dmt-drawer.in3d :is(#dmt-metrics,#dmt-search,#dmt-pause-btn,#dmt-clear-btn,#dmt-3d-btn,#dmt-cfg-btn){display:none}.dmt-drawer.flip{left:14px;right:auto}.dmt-drawer.open{display:flex}`,
+    `.dmt-dock{position:fixed;bottom:14px;right:14px;z-index:10;display:flex;align-items:center;gap:6px;pointer-events:auto;opacity:.88}.dmt-dock:hover,.dmt-dock.active{opacity:1}.dmt-fab{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--ln);background:var(--bg-s);color:var(--ink);font:550 11px/1 var(--mono);cursor:pointer;box-shadow:var(--sh2);white-space:nowrap}.dmt-fab:hover{border-color:var(--ac);background:var(--s1)}.dmt-pill-sep{color:var(--ln-s)}.dmt-pill-cnt{color:var(--ac);font-weight:700}.dmt-pill-wire{color:var(--dim)}.dmt-pill-sse{display:inline-flex;align-items:center;gap:3px;color:var(--sse);font-weight:650;font-size:10px}.dmt-pill-err{display:inline-flex;align-items:center;gap:3px;color:var(--bad-i);font-weight:700;font-size:10px}`,
+    `.dmt-popover{position:fixed;inset:auto 14px 58px auto;margin:0;z-index:12;width:258px;display:none;gap:8px;padding:9px 10px;border-radius:var(--r2);border:1px solid var(--ln-s);background:oklch(16% .008 257/.96);color:var(--ink);box-shadow:var(--sh3);pointer-events:auto;contain:layout paint style;font:500 10.5px/1.3 var(--mono)}.dmt-popover.open{display:grid}.dmt-popover:popover-open{display:grid}.dmt-popover.in3d{top:44px;bottom:auto}.dmt-pop-hd{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:10.5px;padding-bottom:4px;border-bottom:1px solid var(--ln)}.dmt-pop-row{display:grid;gap:4px}.dmt-pop-lbl{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}.dmt-pop-row input[type=range]{width:100%;min-height:24px;height:24px;accent-color:var(--ac);cursor:pointer;margin:0}.dmt-pop-chks{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}.dmt-pop-chks label{display:inline-flex;align-items:center;gap:5px;min-height:24px;cursor:pointer}.dmt-pop-chks input{accent-color:var(--ac);cursor:pointer;margin:0}`,
+    `.dmt-drawer{position:fixed;bottom:52px;right:14px;transform-origin:100% 100%;z-index:10;width:min(368px,calc(100dvw - 24px));max-height:min(66dvh,540px);display:none;flex-direction:column;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh3);pointer-events:auto;overflow:hidden;contain:layout paint style}.dmt-drawer.in3d.flip{transform-origin:0 0}.dmt-drawer.in3d{transform-origin:100% 0;top:44px;bottom:auto;width:min(340px,calc(100dvw - 24px));max-height:min(54dvh,440px)}.dmt-drawer.in3d :is(#dmt-metrics,#dmt-search,#dmt-pause-btn,#dmt-clear-btn,#dmt-3d-btn,#dmt-cfg-btn){display:none}.dmt-drawer.flip{left:14px;right:auto}.dmt-drawer.open{display:flex}`,
     `.dmt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-bottom:1px solid var(--ln);background:var(--s1);flex:none}.dmt-head-l{display:flex;align-items:center;gap:6px;min-width:0}.dmt-status{font:650 10.5px/1 var(--mono)}.dmt-status-dot{width:6px;height:6px;border-radius:999px;background:var(--good);flex:none}.dmt-status-dot.paused{background:var(--warn)}.dmt-hbtns{display:flex;align-items:center;gap:3px;flex-shrink:0}.dmt-ibtn{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 12px/1 var(--mono);cursor:pointer}.dmt-btn{display:inline-flex;align-items:center;justify-content:center;min-height:24px;padding:0 7px;border-radius:5px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:600 10px/1.15 var(--mono);cursor:pointer}`,
     `.dmt-metrics{display:flex;align-items:center;justify-content:space-between;gap:8px;height:26px;padding:0 10px;border-bottom:1px solid var(--ln);background:var(--s1);font:500 10.5px/1 var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;flex:none}.dmt-metrics span{overflow:hidden;text-overflow:ellipsis;cursor:help}.dmt-metrics b{color:var(--ink);font-weight:600;cursor:help}`,
     `.dmt-bar{display:grid;gap:5px;padding:6px 9px;border-bottom:1px solid var(--ln);flex:none}.dmt-tabs{display:flex;gap:3px}.dmt-tab{flex:1;min-height:24px;padding:0 5px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap}.dmt-tab:hover{color:var(--ink)}.dmt-tab.on{background:var(--s2);border-color:var(--ln-s);color:var(--ink)}.dmt-search{width:100%;min-height:26px;padding:4px 7px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:11px/1.25 var(--mono)}.dmt-search:focus{border-color:var(--ac)}.dmt-chips{display:flex;flex-wrap:wrap;gap:3px;align-items:center}.dmt-chip{display:inline-flex;align-items:center;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--dim);font:600 9.5px/1.15 var(--mono);cursor:pointer}.dmt-chip:hover{color:var(--ink);border-color:var(--ln-s)}.dmt-chip.err{border-color:color-mix(in oklab,var(--bad) 70%,transparent);background:var(--bad-s);color:var(--bad-i)}.dmt-chip.err.on{border-color:var(--bad);color:var(--ink)}`,
-    `.dmt-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:7px 9px;display:grid;gap:5px;align-content:start}.dmt-ev{display:grid;gap:2px;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);border-left:2.5px solid var(--ec);background:var(--s1)}.dmt-ev:hover,.dmt-ev.sel{border-color:var(--ec);background:var(--s2)}.dmt-ev-btn{display:grid;gap:2px;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}.dmt-ev-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}.dmt-ev-tag{padding:1px 4px;border-radius:3px;background:color-mix(in oklab,var(--ec) 18%,transparent);color:var(--ec);font-size:9px;flex:none}.dmt-ev-ep{flex:1}.dmt-ev-meta{color:var(--dim);font-size:9.5px;white-space:nowrap}.dmt-ev-ex{font:10px/1.25 var(--mono);color:var(--dim)}.dmt-ev-detail{margin-top:4px;padding-top:4px;border-top:1px dashed var(--ln);display:grid;gap:4px}`,
+    `.dmt-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:7px 9px;display:grid;gap:5px;align-content:start}.dmt-ev{display:grid;gap:2px;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);border-left:2.5px solid var(--ec);background:var(--s1);contain:layout style;content-visibility:auto;contain-intrinsic-size:auto 42px}.dmt-ev:hover,.dmt-ev.sel{border-color:var(--ec);background:var(--s2)}.dmt-ev-btn{display:grid;gap:2px;width:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}.dmt-ev-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}.dmt-ev-tag{padding:1px 4px;border-radius:3px;background:color-mix(in oklab,var(--ec) 18%,transparent);color:var(--ec);font-size:9px;flex:none}.dmt-ev-ep{flex:1}.dmt-ev-meta{color:var(--dim);font-size:9.5px;white-space:nowrap}.dmt-ev-ex{font:10px/1.25 var(--mono);color:var(--dim)}.dmt-ev-detail{margin-top:4px;padding-top:4px;border-top:1px dashed var(--ln);display:grid;gap:4px}`,
     `.dmt-sig,.dmt-attr{display:grid;gap:2px;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);background:var(--s1);font:10.5px/1.25 var(--mono);color:var(--ink)}.dmt-sig-row{display:flex;align-items:center;gap:5px;justify-content:space-between}.dmt-sig input{flex:1;min-width:0;min-height:24px;padding:2px 5px;border-radius:4px;border:1px solid var(--ln);background:var(--s2);color:var(--ink);font:10.5px var(--mono)}.dmt-wc-jump{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:26px;padding:4px 8px;border-radius:var(--r1);border:1px solid color-mix(in oklab,var(--sse) 55%,transparent);background:var(--sse-s);color:var(--ink);font:600 10px/1.2 var(--mono);cursor:pointer;text-align:left}.dmt-wc-jump:hover{border-color:var(--sse)}.dmt-attr{width:100%;text-align:left;cursor:pointer}.dmt-attr:hover{border-color:var(--ac);background:var(--s2)}.dmt-attr-k{color:var(--good)}.dmt-attr-v{color:var(--dim)}`,
     `.dmt-wc{display:grid;gap:4px;padding:6px 8px;border-radius:var(--r1);border:1px solid var(--ln);border-left:2.5px solid var(--sse);background:var(--s1);font:10.5px/1.25 var(--mono)}.dmt-wc-hd{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;min-height:24px;padding:0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}.dmt-wc-hd:hover strong{color:var(--ac)}.dmt-wc-mode{padding:1px 4px;border-radius:3px;background:var(--sse-s);color:var(--sse);font-size:9px}.dmt-wc-props{display:grid;gap:3px;padding-top:3px;border-top:1px dashed var(--ln)}.dmt-wc-pr{display:grid;grid-template-columns:minmax(5.5rem,auto) 1fr;align-items:center;gap:6px;font-size:10px}.dmt-wc-pr span{color:var(--dim)}.dmt-wc-pr input:not([type=checkbox]){width:100%;min-width:0;min-height:24px;padding:2px 5px;border-radius:4px;border:1px solid var(--ln);background:var(--s2);color:var(--ink);font:10px var(--mono)}.dmt-wc-pr input[type=checkbox]{justify-self:start;accent-color:var(--ac);cursor:pointer;margin:0}.dmt-empty{padding:14px 6px;text-align:center;color:var(--dim);font:11px/1.4 var(--mono)}`,
     `@media (prefers-reduced-motion:no-preference){.dmt-lane{animation:dmt-flow .8s linear infinite}.dmt-topo,.dmt-topo-dot,.dmt-dock{transition:opacity 180ms ease}.dmt-hint-toast{transition:opacity 240ms ease}.dmt-server{transition:left 220ms ease,right 220ms ease,transform 220ms ease}.dmt-drawer{transition:left 240ms ease,right 240ms ease,display 220ms,opacity 180ms ease,scale 220ms cubic-bezier(.2,.9,.3,1);transition-behavior:allow-discrete}.dmt-drawer:not(.open){opacity:0;scale:.05}@starting-style{.dmt-drawer.open{opacity:0;scale:.05}}.dmt-port{transition:border-color 120ms,transform 100ms,opacity 120ms}.dmt-port:hover{transform:translateX(2px)}.dmt-hz-srch{transition:width 180ms cubic-bezier(.2,0,0,1)}.dmt-tl-slot,.dmt-tl-slot::after{transition:opacity 140ms ease}.dmt-tl-plate{transition:transform 150ms cubic-bezier(.16,1,.3,1),background 130ms ease,border-color 130ms ease,box-shadow 130ms ease}.dmt-popover:popover-open{opacity:1;transition:opacity 140ms ease,overlay 140ms allow-discrete,display 140ms allow-discrete}@starting-style{.dmt-popover:popover-open{opacity:0}}}`,
@@ -1077,8 +1103,14 @@
 
   const apply3dVars = () => {
     const v = state.view
-    doc.documentElement.classList.toggle('dm-tools-3d', state.mode3d); gripEl?.classList.toggle('show', state.mode3d)
     if (hostEl) hostEl.style.setProperty('--hud-op', String(v.hudOpacity))
+    if (!state.mode3d && !was3d) {
+      if (state.scrubId) { renderTray(); renderTimeline(false) }
+      return
+    }
+    was3d = state.mode3d
+    cachedBodyRect = null; routeAnchorCache.clear()
+    doc.documentElement.classList.toggle('dm-tools-3d', state.mode3d); gripEl?.classList.toggle('show', state.mode3d)
     if (serverPlane) {
       serverPlane.classList.toggle('show', state.mode3d && state.showRoutes)
       if (state.srvPos) {
@@ -1089,17 +1121,36 @@
         serverPlane.classList.toggle('right', v.ry > 6)
       }
     }
-    if (state.mode3d) ensureRaf()
-    else clearPops()
+    if (!state.mode3d) clearPops()
     renderTray(); renderTopBar(); renderTimeline(false); renderPopover()
     if (state.mode3d && state.needFit) { state.needFit = false; fitCam() }
     applyCam()
+    if (state.mode3d) positionTopology()
+  }
+
+  const positionTopology = () => {
+    if (!topoLinks.length || !state.mode3d) return
+    const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, br = getBodyRect(), rectCache = new Map()
+    for (const lk of topoLinks) {
+      if (!lk.el?.isConnected) { lk.pathEl.style.display = lk.dotEl.style.display = 'none'; continue }
+      const a0 = routeAnchor(lk.ep, br, vw, vh), a1 = pageTargetAnchor(lk.el, br, vw, vh, rectCache), dx = a1.x - a0.x
+      lk.pathEl.style.display = lk.dotEl.style.display = ''
+      lk.pathEl.setAttribute('d', `M ${a0.x.toFixed(1)} ${a0.y.toFixed(1)} C ${(a0.x + dx * 0.42).toFixed(1)} ${a0.y.toFixed(1)}, ${(a0.x + dx * 0.62).toFixed(1)} ${a1.y.toFixed(1)}, ${a1.x.toFixed(1)} ${a1.y.toFixed(1)}`)
+      lk.dotEl.setAttribute('cx', a1.x.toFixed(1)); lk.dotEl.setAttribute('cy', a1.y.toFixed(1))
+    }
   }
 
   const syncTopology = () => {
     if (!topoGroup) return
+    if (!state.mode3d || !state.view.showLanes) {
+      if (topoLinks.length) { topoGroup.replaceChildren(); topoLinks.length = 0; topoKey = '' }
+      return
+    }
+    let key = state.filterEndpoint + '|'
+    for (const r of state.routes.values()) key += r.endpoint + ':' + r.targets.size + ';'
+    if (key === topoKey) return
+    topoKey = key
     topoGroup.replaceChildren(); topoLinks.length = 0
-    if (!state.mode3d || !state.view.showLanes) return
     for (const r of state.routes.values()) {
       const col = `oklch(74% .13 ${r.hue})`, op = state.filterEndpoint ? (state.filterEndpoint === r.endpoint ? 0.62 : 0.06) : 0.24
       for (const el of r.targets) {
@@ -1109,6 +1160,7 @@
         topoGroup.append(pathEl, dotEl); topoLinks.push({ ep: r.endpoint, el, pathEl, dotEl })
       }
     }
+    positionTopology()
   }
 
   const renderHintToast = () => $('dmt-tb-hint')?.classList.toggle('show', state.mode3d && !state.userInteracted3d && !hintDismissed && !state.scrubId)
@@ -1150,6 +1202,19 @@
 
   const updateTlLiveBtn = () => $('dmt-tl-last')?.classList.toggle('hid', tlPinnedEnd || !state.events.length)
 
+  const makeTlSlot = (ev, hasQ) => {
+    const vis = evVisual(ev), preview = evPreview(ev, vis), isActive = ev.id === state.scrubId
+    const isMatch = hasQ && matchesEv(ev, true), dim = !matchesEv(ev)
+    const btn = doc.createElement('button')
+    btn.type = 'button'; btn.setAttribute('role', 'option'); btn.setAttribute('aria-selected', String(isActive))
+    btn.className = `dmt-tl-slot${isActive ? ' active' : ''}${isMatch ? ' match' : ''}${dim && !isActive ? ' nomatch' : ''}`
+    btn.dataset.tlId = String(ev.id); btn.dataset.tlKind = vis.kind
+    btn.style.setProperty('--pc', vis.color)
+    btn.title = `#${ev.id} ${vis.verb}${vis.fromSse && vis.kind !== 'sse' ? ' (SSE)' : ''} ${preview} · ${fmtB(ev.bytes || 0)}`
+    btn.innerHTML = `<span class="dmt-tl-plate"><span class="dmt-tl-v">${esc(vis.shortVerb)}</span><span class="dmt-tl-body"><span class="dmt-tl-d">${esc(clip(preview, 22))}</span><span class="dmt-tl-sub">${sseDotHtml(vis)}${vis.hasMissing ? '<span style="color:var(--bad-i)" title="Orphaned target">⚠</span>' : ''}<span class="dmt-tl-b">${fmtB(ev.bytes || 0)}</span><span class="dmt-tl-id">#${ev.id}</span></span></span></span>`
+    return btn
+  }
+
   const renderTimeline = (scrollToActive = false) => {
     if (!tlWrap || !tlTrack) return
     const in3d = state.mode3d, hasScrub = !!state.scrubId
@@ -1160,25 +1225,47 @@
     renderHintToast()
     if (!in3d) return
 
-    const list = state.events.toReversed(), hasQ = !!state.search.trim(), total = list.length, prevScroll = tlTrack.scrollLeft
-    const activeIdx = state.scrubId ? list.findIndex((e) => e.id === state.scrubId) : -1
-    tlTrack.innerHTML = !total
-      ? `<span class="dmt-tl-empty">Interact with the page to record timeline cards…</span>`
-      : list.map((ev) => {
-        const vis = evVisual(ev), preview = evPreview(ev, vis), isActive = ev.id === state.scrubId
-        const isMatch = hasQ && matchesEv(ev, true), dim = !matchesEv(ev)
-        return `<button type="button" role="option" aria-selected="${isActive}" class="dmt-tl-slot${isActive ? ' active' : ''}${isMatch ? ' match' : ''}${dim && !isActive ? ' nomatch' : ''}" data-tl-id="${ev.id}" data-tl-kind="${vis.kind}" style="--pc:${vis.color}" title="#${ev.id} ${esc(vis.verb)}${vis.fromSse && vis.kind !== 'sse' ? ' (SSE)' : ''} ${esc(preview)} · ${fmtB(ev.bytes || 0)}"><span class="dmt-tl-plate"><span class="dmt-tl-v">${esc(vis.shortVerb)}</span><span class="dmt-tl-body"><span class="dmt-tl-d">${esc(clip(preview, 22))}</span><span class="dmt-tl-sub">${sseDotHtml(vis)}${vis.hasMissing ? '<span style="color:var(--bad-i)" title="Orphaned target">⚠</span>' : ''}<span class="dmt-tl-b">${fmtB(ev.bytes || 0)}</span><span class="dmt-tl-id">#${ev.id}</span></span></span></span></button>`
-      }).join('')
+    const total = state.events.length, hasQ = !!state.search.trim()
+    if (!total) {
+      if (tlSlotMap.size || !tlTrack.querySelector('.dmt-tl-empty')) {
+        tlSlotMap.clear(); tlTrack.innerHTML = `<span class="dmt-tl-empty">Interact with the page to record timeline cards…</span>`
+      }
+    } else {
+      tlTrack.querySelector('.dmt-tl-empty')?.remove()
+      // Append only events not yet in tlSlotMap (newest-last order without rebuilding existing cards)
+      let appended = 0
+      const frag = doc.createDocumentFragment()
+      for (let i = total - 1; i >= 0; i--) {
+        const ev = state.events[i]
+        if (tlSlotMap.has(ev.id)) continue
+        const btn = makeTlSlot(ev, hasQ)
+        tlSlotMap.set(ev.id, btn); frag.appendChild(btn); appended++
+      }
+      if (appended) tlTrack.appendChild(frag)
+      // Update active/match/nomatch classes in place only when filter/search/selection changed
+      const metaKey = `${state.scrubId}|${state.filterKind}|${state.filterEndpoint}|${state.search}`
+      if (metaKey !== tlRenderMetaKey) {
+        tlRenderMetaKey = metaKey
+        for (let i = 0; i < total; i++) {
+          const ev = state.events[i], btn = tlSlotMap.get(ev.id)
+          if (!btn) continue
+          const isActive = ev.id === state.scrubId, isMatch = hasQ && matchesEv(ev, true), dim = !matchesEv(ev)
+          btn.setAttribute('aria-selected', String(isActive))
+          btn.classList.toggle('active', isActive)
+          btn.classList.toggle('match', isMatch)
+          btn.classList.toggle('nomatch', dim && !isActive)
+        }
+      }
+      if (scrollToActive && state.scrubId) tlSlotMap.get(state.scrubId)?.scrollIntoView?.(scrollOpt())
+      else if (appended && tlPinnedEnd && !state.scrubId) tlTrack.scrollLeft = 1e9 // avoids forcing sync scrollWidth layout
+    }
 
+    const activeIdx = state.scrubId ? (total - 1 - state.events.findIndex((e) => e.id === state.scrubId)) : -1
     const statEl = $('dmt-tl-stat'), bPrev = $('dmt-tl-prev'), bNext = $('dmt-tl-next')
-    if (statEl) statEl.textContent = activeIdx >= 0 ? `${activeIdx + 1}/${total}` : `${total}`
+    if (statEl) statEl.textContent = (state.scrubId && activeIdx >= 0 && activeIdx < total) ? `${activeIdx + 1}/${total}` : `${total}`
     if (bPrev) bPrev.disabled = !total || activeIdx === 0
-    if (bNext) bNext.disabled = !total || (activeIdx >= 0 && activeIdx === total - 1)
+    if (bNext) bNext.disabled = !total || (state.scrubId && activeIdx === total - 1)
     updateTlLiveBtn()
-
-    if (scrollToActive && state.scrubId) tlTrack.querySelector(`[data-tl-id="${state.scrubId}"]`)?.scrollIntoView?.(scrollOpt())
-    else if (tlPinnedEnd && !state.scrubId) tlTrack.scrollLeft = tlTrack.scrollWidth
-    else tlTrack.scrollLeft = prevScroll
   }
 
   const scrubStep = (dir, focusSlot = false) => {
@@ -1196,8 +1283,22 @@
     if (focusSlot) el?.focus?.()
   }
 
-  // ---- UI Rendering ----
-  const scheduleRender = () => { if (uiDirty || !shadow) return; uiDirty = true; queueMicrotask(() => { uiDirty = false; renderUI() }) }
+  // ---- UI Rendering (immediate on user actions, coalesced at ~7 Hz during SSE bursts) ----
+  const flushRender = () => { uiDirty = false; uiTimer = 0; lastRenderAt = nowMs(); if (alive) renderUI() }
+  const scheduleRender = (immediate = true) => {
+    if (!shadow || !alive) return
+    if (immediate) {
+      if (uiTimer) { clearTimeout(uiTimer); uiTimer = 0 }
+      if (uiDirty) return
+      uiDirty = true
+      queueMicrotask(flushRender)
+      return
+    }
+    if (uiDirty || uiTimer) return
+    const elapsed = nowMs() - lastRenderAt
+    if (elapsed >= 140) { uiDirty = true; queueMicrotask(flushRender) }
+    else uiTimer = setTimeout(flushRender, 140 - elapsed)
+  }
   const medianMorph = () => state.morphTimes.length ? state.morphTimes.toSorted((a, b) => a - b)[state.morphTimes.length >> 1].toFixed(1) + 'ms' : '—'
 
   const buildDockTooltip = () => {
@@ -1220,8 +1321,25 @@
   }
 
   const renderServerRoutes = () => {
-    if (!serverPlane) return
+    if (!serverPlane || !state.mode3d || !state.showRoutes) return
     const routes = Array.from(state.routes.values()), activeEp = state.filterEndpoint, q = state.search.trim().toLowerCase()
+    const structKey = `${activeEp}|${q}|${routes.map((r) => r.endpoint).join(',')}`
+    if (structKey === routesStructKey && routes.length) {
+      // In-place text update without rebuilding DOM or invalidating route anchors
+      const btns = serverPlane.querySelectorAll('.dmt-port')
+      if (btns.length === routes.length) {
+        for (let i = 0; i < routes.length; i++) {
+          const r = routes[i], meta = btns[i].lastElementChild
+          if (meta) {
+            const cTxt = `${r.count}${r.sseOpen ? ' · SSE' : ''}`, bTxt = fmtB(r.bytes)
+            if (meta.firstChild.textContent !== cTxt) meta.firstChild.textContent = cTxt
+            if (meta.lastChild.textContent !== bTxt) meta.lastChild.textContent = bTxt
+          }
+        }
+        return
+      }
+    }
+    routesStructKey = structKey; routeAnchorCache.clear()
     serverPlane.innerHTML = `<div class="dmt-srv-head" data-srv-drag title="Drag to move Routes panel"><span>⋮⋮ Routes</span><span>${routes.length}</span></div>`
       + (routes.length ? `<div class="dmt-ports">${routes.map((r) => {
         const sel = activeEp === r.endpoint, hit = q && r.endpoint.toLowerCase().includes(q), dim = (activeEp && !sel) || (q && !hit)
@@ -1244,21 +1362,48 @@
     for (const chk of popoverEl.querySelectorAll('input[data-cam-chk]')) chk.checked = !!v[chk.dataset.camChk]
   }
 
+  const makeEvRow = (ev, sel) => {
+    const vis = evVisual(ev)
+    const warnPills = ev.missingTargets?.length ? ev.missingTargets.map((t) => `<span class="dmt-warn-bad" title="Orphaned morph target">⚠ ${esc(t)}</span>`).join('') : ''
+    const mInfo = ev.morphMs != null ? ` · ${ev.morphMs.toFixed(1)}ms` : ev.durMs != null ? ` · ${ev.durMs}ms` : ''
+    const div = doc.createElement('div')
+    div.className = `dmt-ev${sel ? ' sel' : ''}`
+    div.style.setProperty('--ec', vis.color); div.style.setProperty('--tc', vis.color)
+    div._sel = sel; div._evId = ev.id
+    div.innerHTML = `<button type="button" class="dmt-ev-btn" data-ev-id="${ev.id}" aria-expanded="${sel}"><div class="dmt-ev-top"><span class="dmt-ev-tag">${esc((ev.dir === 'out' ? '↑ ' : '↓ ') + vis.verb)}</span>${sseDotHtml(vis)}<span class="dmt-ev-ep">${esc(ev.endpoint || ev.url)}</span>${warnPills}<span class="dmt-ev-meta">${fmtB(ev.bytes || 0)}${mInfo}</span></div><div class="dmt-ev-ex">${esc(ev.excerpt || '')}</div></button>${sel ? `<div class="dmt-ev-detail"><div class="dmt-chips"><button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button><button type="button" class="dmt-btn" data-replay="${ev.id}" title="Replay in 3D">↻ 3D</button><button type="button" class="dmt-btn" data-route-pick="${esc(ev.endpoint || '')}" title="Filter to route">Route</button>${buildTargetChips(ev, vis)}</div><pre class="dmt-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre></div>` : ''}`
+    return div
+  }
+
   const renderTabBody = (scans) => {
     const body = $('dmt-body')
     if (!body) return
     const ae = shadow.activeElement
     if (body._renderedTab === state.tab && ae?.tagName === 'INPUT' && body.contains(ae) && (ae.dataset.sigEdit != null || ae.dataset.wcProp != null)) return
+    const switched = body._renderedTab !== state.tab
     body._renderedTab = state.tab
 
     if (state.tab === 'traffic') {
-      const list = state.events.filter((e) => matchesEv(e))
-      body.innerHTML = !list.length ? `<div class="dmt-empty">No matching traffic</div>` : list.slice(0, 60).map((ev) => {
-        const vis = evVisual(ev), sel = state.selectedId === ev.id
-        const warnPills = ev.missingTargets?.length ? ev.missingTargets.map((t) => `<span class="dmt-warn-bad" title="Orphaned morph target">⚠ ${esc(t)}</span>`).join('') : ''
-        const mInfo = ev.morphMs != null ? ` · ${ev.morphMs.toFixed(1)}ms` : ev.durMs != null ? ` · ${ev.durMs}ms` : ''
-        return `<div class="dmt-ev${sel ? ' sel' : ''}" style="--ec:${vis.color};--tc:${vis.color}"><button type="button" class="dmt-ev-btn" data-ev-id="${ev.id}" aria-expanded="${sel}"><div class="dmt-ev-top"><span class="dmt-ev-tag">${esc((ev.dir === 'out' ? '↑ ' : '↓ ') + vis.verb)}</span>${sseDotHtml(vis)}<span class="dmt-ev-ep">${esc(ev.endpoint || ev.url)}</span>${warnPills}<span class="dmt-ev-meta">${fmtB(ev.bytes || 0)}${mInfo}</span></div><div class="dmt-ev-ex">${esc(ev.excerpt || '')}</div></button>${sel ? `<div class="dmt-ev-detail"><div class="dmt-chips"><button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button><button type="button" class="dmt-btn" data-replay="${ev.id}" title="Replay in 3D">↻ 3D</button><button type="button" class="dmt-btn" data-route-pick="${esc(ev.endpoint || '')}" title="Filter to route">Route</button>${buildTargetChips(ev, vis)}</div><pre class="dmt-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre></div>` : ''}</div>`
-      }).join('')
+      const list = state.events.filter((e) => matchesEv(e)).slice(0, 60)
+      if (!list.length) { evRowMap.clear(); body.innerHTML = `<div class="dmt-empty">No matching traffic</div>`; return }
+      if (switched) { body.replaceChildren(); evRowMap.clear() }
+      else body.querySelector('.dmt-empty')?.remove()
+      // Keyed incremental reconciliation: reuse unchanged .dmt-ev nodes instead of 60-card innerHTML teardown
+      const keep = new Set()
+      let cursor = body.firstElementChild
+      for (const ev of list) {
+        const sel = state.selectedId === ev.id
+        keep.add(ev.id)
+        let row = evRowMap.get(ev.id)
+        if (!row || row._sel !== sel) {
+          const nextRow = makeEvRow(ev, sel)
+          if (row && row.parentNode === body) { body.replaceChild(nextRow, row); if (cursor === row) cursor = nextRow }
+          row = nextRow; evRowMap.set(ev.id, row)
+        }
+        if (row !== cursor) body.insertBefore(row, cursor)
+        else cursor = cursor.nextElementSibling
+      }
+      while (cursor) { const next = cursor.nextElementSibling; cursor.remove(); cursor = next }
+      for (const id of evRowMap.keys()) if (!keep.has(id)) evRowMap.delete(id)
       return
     }
 
@@ -1296,9 +1441,25 @@
     }
   }
 
+  const getCachedScan = (kind, force = false) => {
+    const now = nowMs(), ttl = 1500
+    if (kind === 'sig') {
+      if (!force && scanCache.sig && now - scanCache.sigAt < ttl) return scanCache.sig
+      scanCache.sigAt = now; return (scanCache.sig = scanSignals())
+    }
+    if (kind === 'wc') {
+      if (!force && scanCache.wc && now - scanCache.wcAt < ttl) return scanCache.wc
+      scanCache.wcAt = now; return (scanCache.wc = scanWcs())
+    }
+    if (!force && scanCache.attr && now - scanCache.attrAt < ttl) return scanCache.attr
+    scanCache.attrAt = now; return (scanCache.attr = scanDmAttrs())
+  }
+
   const renderUI = () => {
     if (!shadow) return
-    apply3dVars(); renderServerRoutes(); syncWcOverlays(); syncHeatOverlays()
+    apply3dVars(); renderServerRoutes()
+    if (state.view.showWcs || wcOverlays.length) syncWcOverlays()
+    if (state.view.showHeat || heatLayer?.childElementCount) syncHeatOverlays()
     const errCount = state.events.reduce((n, e) => n + (evHasError(e) ? 1 : 0), 0)
     const dock = $('dmt-dock'), fab = $('dmt-fab'), fab3d = $('dmt-fab-3d'), drw = $('dmt-drawer')
     if (dock) { dock.classList.toggle('hid', state.mode3d); dock.classList.toggle('active', state.open) }
@@ -1319,6 +1480,7 @@
     }
     openFrom = null
     if (drw) drw.classList.toggle('open', state.open)
+    if (!state.open && !state.mode3d) { if (state.cfgOpen) renderPopover(); return }
 
     $('dmt-status-dot')?.classList.toggle('paused', state.paused)
     const stTxt = $('dmt-status')
@@ -1335,22 +1497,36 @@
     updateFpsBadge()
 
     if (state.open) {
-      const sigData = scanSignals(), wcList = scanWcs(), attrList = scanDmAttrs()
-      const counts = { traffic: state.events.length, signals: sigData.dm.length, wc: wcList.length, attrs: attrList.length }
+      // Only scan the DOM for the active tab (throttled), avoiding 3× O(N_dom) TreeWalkers on every SSE frame
+      const scans = {}
+      if (state.tab === 'signals') scans.sigData = getCachedScan('sig')
+      else if (state.tab === 'wc') scans.wcList = getCachedScan('wc')
+      else if (state.tab === 'attrs') scans.attrList = getCachedScan('attr')
+      const dmLen = globalThis.dm && typeof globalThis.dm === 'object' ? Object.keys(globalThis.dm).length : 0
+      const counts = {
+        traffic: state.events.length,
+        signals: scans.sigData ? scans.sigData.dm.length : dmLen,
+        wc: (scans.wcList || scanCache.wc)?.length,
+        attrs: (scans.attrList || scanCache.attr)?.length
+      }
       const labels = { traffic: 'Traffic', signals: 'Signals', wc: 'WC', attrs: 'Attrs' }
       for (const btn of shadow.querySelectorAll('.dmt-tab')) {
         const k = btn.dataset.tab, on = k === state.tab
         btn.classList.toggle('on', on); btn.setAttribute('aria-selected', String(on)); btn.tabIndex = on ? 0 : -1
-        if (k in labels) btn.textContent = `${labels[k]} ${counts[k]}`
+        if (k in labels) btn.textContent = counts[k] != null ? `${labels[k]} ${counts[k]}` : labels[k]
       }
       const chips = $('dmt-chips')
       if (chips) {
         chips.style.display = state.tab === 'traffic' ? 'flex' : 'none'
-        const kinds = errCount > 0 || state.filterKind === 'error' ? [...KIND_CHIPS, ['error', `Err${errCount ? ' ' + errCount : ''}`]] : KIND_CHIPS
-        chips.innerHTML = kinds.map(([k, l]) => `<button type="button" class="dmt-chip${k === 'error' ? ' err' : ''}${state.filterKind === k ? ' on' : ''}" aria-pressed="${state.filterKind === k}" data-kind="${k}">${l}</button>`).join('')
-          + (!state.mode3d && state.filterEndpoint ? `<button type="button" class="dmt-chip on" aria-pressed="true" data-clear-ep title="Clear route filter">${esc(state.filterEndpoint)} ×</button>` : '')
+        const ck = `${state.tab}|${state.filterKind}|${state.filterEndpoint}|${state.mode3d}|${errCount}`
+        if (ck !== chipsKey) {
+          chipsKey = ck
+          const kinds = errCount > 0 || state.filterKind === 'error' ? [...KIND_CHIPS, ['error', `Err${errCount ? ' ' + errCount : ''}`]] : KIND_CHIPS
+          chips.innerHTML = kinds.map(([k, l]) => `<button type="button" class="dmt-chip${k === 'error' ? ' err' : ''}${state.filterKind === k ? ' on' : ''}" aria-pressed="${state.filterKind === k}" data-kind="${k}">${l}</button>`).join('')
+            + (!state.mode3d && state.filterEndpoint ? `<button type="button" class="dmt-chip on" aria-pressed="true" data-clear-ep title="Clear route filter">${esc(state.filterEndpoint)} ×</button>` : '')
+        }
       }
-      renderTabBody({ sigData, wcList, attrList })
+      renderTabBody(scans)
     }
     renderPopover()
   }
@@ -1358,7 +1534,7 @@
   const replay = (evId) => {
     if (!state.mode3d) api.set3d(true)
     const list = evId ? state.events.filter((e) => e.id === evId) : state.events.filter((e) => matchesEv(e)).slice(0, 6).toReversed()
-    list.forEach((ev, idx) => setTimeout(() => spawnPacket(ev), idx * 240))
+    list.forEach((ev, idx) => setTimeout(() => spawnPacket(ev, true), idx * 240))
     scheduleRender()
   }
 
@@ -1416,6 +1592,7 @@
       state.view.slowMo = next
       for (const p of activePackets) {
         if (p.frozen || now < p.t0) continue
+        if (p.anim) { p.anim.playbackRate = next / prev; if (p.laneAnim) p.laneAnim.playbackRate = next / prev }
         const u = clamp((now - p.t0) / p.dur, 0, 0.99)
         p.dur = Math.max(260, Math.round(p.dur * (prev / next))); p.t0 = now - u * p.dur
       }
@@ -1644,6 +1821,16 @@
     doc.addEventListener('pointerdown', onOrbitDown); win.addEventListener('pointermove', onOrbitMove); win.addEventListener('pointerup', onOrbitUp); win.addEventListener('pointercancel', onOrbitUp)
     win.addEventListener('resize', onResize); doc.addEventListener('wheel', onVoidWheel, { passive: false })
     doc.addEventListener('dblclick', onVoidDblClick); doc.addEventListener('contextmenu', onVoidCtx); doc.addEventListener('keydown', onKey); doc.addEventListener('selectstart', onSelectStart)
+    if (typeof PerformanceObserver === 'function') {
+      try {
+        loafObs = new PerformanceObserver((list) => {
+          let worst = 0
+          for (const e of list.getEntries()) if (e.duration > worst) worst = e.duration
+          if (worst >= 50) { state.fpsLive = Math.max(1, Math.round(1000 / worst)); if (state.mode3d) state.fps3d = state.fpsLive; else state.fpsBase = state.fpsLive; updateFpsBadge() }
+        })
+        loafObs.observe({ type: 'long-animation-frame', buffered: false })
+      } catch (_) { loafObs = null }
+    }
     mount()
   }
 
@@ -1680,6 +1867,7 @@
     clear() {
       clearStageObjects(true)
       state.events.length = 0; state.routes.clear(); state.heat.clear()
+      tlSlotMap.clear(); evRowMap.clear(); routeAnchorCache.clear(); sigTargetCache.clear(); topoKey = routesStructKey = tlRenderMetaKey = chipsKey = ''
       state.wireBytes = state.gzipBytes = state.gzipRawBytes = state.fullPageEstBytes = state.morphCount = 0
       state.morphTimes.length = 0; state.selectedId = state.scrubId = 0
       state.filterEndpoint = ''; state.filterKind = 'all'; state.lastNetCmp = null
@@ -1688,7 +1876,8 @@
     replay, highlight: pulseTarget,
     getState: () => ({ ...state, routes: Array.from(state.routes.values()), heatTargets: state.heat.size, activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
     destroy() {
-      alive = false; clearTimeout(hintTimer); hintTimer = 0
+      alive = false; clearTimeout(hintTimer); hintTimer = 0; clearTimeout(uiTimer); uiTimer = 0
+      try { loafObs?.disconnect() } catch (_) {} loafObs = null
       if (rafId && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(rafId); rafId = 0 }
       clearStageObjects(true); clearPops(); clearRings()
       state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); camDrag = gripDrag = null; applyCam(); stageEl?.remove(); stageEl = gripEl = null

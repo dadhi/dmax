@@ -9,6 +9,7 @@
     "build:min": "node tools/minify-dmax.js",
     "test:min": "node tools/minify-dmax.js",
     "bench:browser": "node tools/bench-browser.js",
+    "bench:devtools": "node tools/bench-devtools.js",
     "bench:morph-sse": "node tools/bench-morph-sse.js",
     "test:actions": "node tests/actions.e2e.js",
     "test:fuzz": "node tests/fuzz.deterministic.js",
