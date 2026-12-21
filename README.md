@@ -62,7 +62,7 @@ Links:
 
 | Directive | Purpose |
 | --- | --- |
-| `data-m-si` | initial signal state (`^persist` / `^persist.<key>` for `localStorage`, `^session` for `sessionStorage`, `^query` for URL query sync) |
+| `data-m-si` | initial signal state (`^persist` / `^persist.<key>` for `localStorage`, `^session` for `sessionStorage`, `^query` for URL query sync via `replaceState`, `^query.push` for `pushState` history entries) |
 | `data-m-ex` | read/write signals and DOM props through expressions |
 | `data-m-cl` | toggle classes from signals |
 | `data-m-sh` | show/hide elements (`^hidden` toggles the native `hidden` attribute with zero inline style writes; `^until-found` sets `hidden="until-found"`) |
@@ -313,7 +313,7 @@ Add `^sse` to switch an action into SSE mode. See `protocol.md` for wire shapes.
 ```
 
 SSE events:
-- `dm-element` -- raw HTML, default mode `outer`, target from root `id` (multi-root patches may carry per-element `data-m-mode` / `data-m-target`)
+- `dm-element` -- raw HTML, default mode `outer`, target from root `id` (multi-root patches may carry per-element `data-m-mode` / `data-m-target`; multiple `dm-element` frames in one SSE batch coalesce into a single `^vt` View Transition; multiline HTML such as `<pre><code>` must prefix each line with `data: ` or escape `\n` as `&#10;`)
 - `dm-elements` -- named `data:` fields (`html` / `dmElements` / `elements`, `selector`, `mode`, `useViewTransition`)
 - `dm-signals` -- raw JSON signal patch (JSON Merge Patch; `null` deletes)
 - `dm-close` -- closes the stream cleanly without triggering reconnects

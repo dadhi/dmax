@@ -336,9 +336,10 @@
           if (inPop) return
           const qs = new URLSearchParams(location.search)
           for (const r of roots) { const v = _dm.get(r); isNil(v) || v === '' ? (qs.delete(r), qs.delete(toName(r, 0))) : qs.set(r, '' + v) }
-          const q = qs.toString()
+          const q = qs.toString(), nextUrl = location.pathname + (q ? '?' + q : '') + location.hash
+          if (nextUrl === location.pathname + location.search + location.hash) return
           inPop = 1
-          try { history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash) } catch (_) {}
+          try { history[useQuery.path === 'push' ? 'pushState' : 'replaceState'](history.state, '', nextUrl) } catch (_) {}
           inPop = 0
         })
         const onPop = () => { if (inPop) return; inPop = 1; readQ(1); inPop = 0 }
@@ -348,8 +349,8 @@
     }
     const dmSi = (el, dKey, dVal) => {
       const it = parseCached(dKey), tars = it[TARG]
-      let persistMod = null, useSession = false, useQuery = false, badMod = false
-      for (const m of it[MOD]) m.root === 'persist' ? (persistMod = m) : m.root === 'session' ? (useSession = true) : m.root === 'query' ? (useQuery = true) : (badMod = true)
+      let persistMod = null, useSession = false, useQuery = null, badMod = false
+      for (const m of it[MOD]) m.root === 'persist' ? (persistMod = m) : m.root === 'session' ? (useSession = true) : m.root === 'query' ? (useQuery = m) : (badMod = true)
       if (badMod || it[TRIG].length || it[ADD].length) warn('targets only:', dKey)
       let val = null
       if (dVal) {
@@ -1409,7 +1410,16 @@
     // Reconcile from children to match to children with one forward pass.
     const morphChildren = (from, to, reuse = false, skipScan) => {
       let cur = from.firstChild, tc = to.firstChild, delFast = 1
-      const ins = (n, b) => insertScanned(from, reuse ? n : n.cloneNode(true), b, skipScan)
+      const rm = (n) => { if (_morphRoot && n.nodeType === ELEMENT_NODE && n.id) (_morphDetached ??= noProto())[n.id] = n; if (n.parentNode === from) from.removeChild(n) }
+      const findMoved = (n) => {
+        const id = _morphRoot && n.nodeType === ELEMENT_NODE ? n.id : ''
+        if (!id) return null
+        let m = _morphDetached?.[id]
+        if (m) delete _morphDetached[id]
+        else if (from.isConnected) m = byId(id)
+        return m && m !== from && m.tagName === n.tagName && (!m.parentNode || _morphRoot.contains(m)) && !m.contains(from) ? m : null
+      }
+      const ins = (n, b) => { const m = findMoved(n); if (m) moveNode(from, m, b), morph(m, n, reuse, skipScan); else insertScanned(from, reuse ? n : n.cloneNode(true), b, skipScan) }
       while (cur && tc) {
         const nt = tc.nextSibling
         if (sameSlot(cur, tc)) { const nc = cur.nextSibling; morph(cur, tc, reuse, skipScan); cur = nc; tc = nt; continue }
@@ -1418,17 +1428,17 @@
         if (delFast && nc && sameSlot(nc, tc)) {
           let kept = 0
           if (cur.nodeType === ELEMENT_NODE && cur.id) for (let t = nt; t; t = t.nextSibling) if (t.id === cur.id) { kept = 1; break }
-          if (!kept) { delFast = 0; from.removeChild(cur); cur = nc; continue }
+          if (!kept) { delFast = 0; rm(cur); cur = nc; continue }
         }
         break
       }
       if (!cur) { while (tc) { const nt = tc.nextSibling; ins(tc, null); tc = nt } return }
-      if (!tc) { while (cur) { const nc = cur.nextSibling; from.removeChild(cur); cur = nc } return }
+      if (!tc) { while (cur) { const nc = cur.nextSibling; rm(cur); cur = nc } return }
       let ids = null, toIds = null, keyed = 0
       for (let n = cur; n; n = n.nextSibling) if (n.nodeType === ELEMENT_NODE && n.id) ((ids ??= noProto())[n.id] = n, keyed = 1)
       if (keyed) for (let n = tc; n; n = n.nextSibling) if (n.nodeType === ELEMENT_NODE && n.id) (toIds ??= noProto())[n.id] = 1
       while (tc) {
-        while (keyed && cur && cur.nodeType === ELEMENT_NODE && cur.id && (!toIds || !toIds[cur.id])) { const nxt = cur.nextSibling; delete ids[cur.id]; from.removeChild(cur); cur = nxt }
+        while (keyed && cur && cur.nodeType === ELEMENT_NODE && cur.id && (!toIds || !toIds[cur.id])) { const nxt = cur.nextSibling; delete ids[cur.id]; rm(cur); cur = nxt }
         const nt = tc.nextSibling
         let match = null, toId = tc.nodeType === ELEMENT_NODE ? tc.id : ''
         if (toId) { if (ids && (match = ids[toId])) delete ids[toId] }
@@ -1437,8 +1447,8 @@
         else ins(tc, cur || null)
         tc = nt
       }
-      while (cur) { const nc = cur.nextSibling; from.removeChild(cur); cur = nc }
-      if (ids) for (const id in ids) if (ids[id].parentNode === from) from.removeChild(ids[id])
+      while (cur) { const nc = cur.nextSibling; rm(cur); cur = nc }
+      if (ids) for (const id in ids) rm(ids[id])
     }
 
     // The server owns form state: once a morph ends, each unfocused control in the morphed tree shows what its markup states,
@@ -1464,13 +1474,13 @@
         for (const sub of _cleanupBoundSubs.get(c) || NIL) if (sub.view & 1) invokeBoundSub(sub)
       }
     }
-    let _morphActiveEl = null, _toHasDm = true
-    const doneMorph = (root, el) => { if (root) { if (el) syncCtls(el, _morphActiveEl); _morphActiveEl = null } }
+    let _morphActiveEl = null, _morphRoot = null, _morphDetached = null, _toHasDm = true
+    const doneMorph = (root, el) => { if (root) { if (el) syncCtls(el, _morphActiveEl); _morphActiveEl = _morphRoot = _morphDetached = null } }
     // Update from in place without disturbing matched-node listeners or cleanup state.
     // Preserve caret, selection, and scroll across streamed updates.
     const morph = (from, to, reuse = false, skipScan) => {
       const root = _morphActiveEl === null
-      if (root) _morphActiveEl = doc.activeElement
+      if (root) _morphActiveEl = doc.activeElement, _morphRoot = from
       if (from.nodeType === TEXT_NODE && to.nodeType === TEXT_NODE) {
         if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue
         return doneMorph(root)
@@ -1533,7 +1543,7 @@
     const applyPatchPair = (taEl, srcEl, mode, reuse = false, skipScan) => {
       if (!taEl || !srcEl) return
       if (mode === 'replace') taEl.parentNode && (insertScanned(taEl.parentNode, reuse ? srcEl : srcEl.cloneNode(true), taEl, skipScan), taEl.remove())
-      else if (mode === 'inner') { const root = _morphActiveEl === null; if (root) _morphActiveEl = doc.activeElement; try { morphChildren(taEl, srcEl, reuse, skipScan ?? inNoScan(taEl)) } finally { doneMorph(root, taEl) } }
+      else if (mode === 'inner') { const root = _morphActiveEl === null; if (root) _morphActiveEl = doc.activeElement, _morphRoot = taEl; try { morphChildren(taEl, srcEl, reuse, skipScan ?? inNoScan(taEl)) } finally { doneMorph(root, taEl) } }
       else morph(taEl, srcEl, reuse, skipScan)
     }
     const isRelMode = (m) => m === 'append' || m === 'prepend' || m === 'before' || m === 'after'
@@ -1615,7 +1625,7 @@
       const args = st[1], ev = st[0]
       if (ev === 'dm-close') st[4]++, st[6] = 1, st[5]?.onClose?.(st[3])
       else if (st[2] && args) {
-        if (ev === 'dm-element' || ev === 'dm-elements') (st[5]?.vt && (args.vt = st[5].vt), applyPatchEls(args)), st[4]++
+        if (ev === 'dm-element' || ev === 'dm-elements') (st[5]?.vt && (args.vt = st[5].vt), (globalThis.applyDmaxPatchElements || applyPatchEls)(args)), st[4]++
         else if (ev === 'dm-signals') applyPatchSigs(dKey, args), st[4]++
       }
       st[0] = 'message', st[1] = null, st[2] = false, st[3] = ''
@@ -1652,8 +1662,10 @@
     }
     const applySse = (raw, dKey = 'dmax-sse', sseHooks) => {
       if (!raw) return 0
-      const st = mkSseSt(sseHooks), tail = feedSse('' + raw, st, dKey)
-      if (!st[6]) { if (tail) consumeSseLine(tail, st, dKey); flushSse(st, dKey) }
+      const s = '' + raw, vt = sseHooks?.vt && s.includes('dm-element') ? sseHooks.vt : false
+      const st = mkSseSt(vt ? assign({}, sseHooks, { vt: false }) : sseHooks)
+      const run = () => { const tail = feedSse(s, st, dKey); if (!st[6]) { if (tail) consumeSseLine(tail, st, dKey); flushSse(st, dKey) } }
+      vt ? withVt(vt, run) : run()
       return st[4]
     }
 
@@ -1668,7 +1680,9 @@
           const { done, value } = await reader.read()
           if (done) break
           if (!opened) opened = true, ss('open', true), ss('close', false)
-          buf = feedSse(buf + decoder.decode(value, { stream: true }), st, dKey, buf.length)
+          const chunk = buf + decoder.decode(value, { stream: true }), cvt = sseHooks?.vt && chunk.includes('dm-element') ? sseHooks.vt : false
+          if (cvt) { st[5] = assign({}, sseHooks, { vt: false }); withVt(cvt, () => { buf = feedSse(chunk, st, dKey, buf.length) }); st[5] = sseHooks }
+          else buf = feedSse(chunk, st, dKey, buf.length)
           if (st[6]) { reader.cancel?.().catch?.(noOp); break }
         }
         if (!st[6]) {
@@ -1747,7 +1761,7 @@
             payload = res.body?.getReader ? await consumeSseStream(res.body, dKey, stat, sseHooks, host) : (ss('open', true), applySse(await res.text(), dKey, sseHooks), ss('open', false), ss('close', true))
           } else if (o.html !== false && ct.includes('text/html')) {
             payload = await res.text()
-            if (!stale()) applyPatchEls({ dmElements: payload, mode: o.mode || 'outer', selector: selector || '', vt: o.vt || false })
+            if (!stale()) (globalThis.applyDmaxPatchElements || applyPatchEls)({ dmElements: payload, mode: o.mode || 'outer', selector: selector || '', vt: o.vt || false })
           } else {
             payload = isJsonContentType(ct) ? await res.json() : await res.text()
             if (!stale()) o.onData?.(payload)

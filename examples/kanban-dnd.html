@@ -119,8 +119,7 @@
       const cardsIn = (list, exclude) => [...list.querySelectorAll(':scope > .kcard')].filter((c) => c !== exclude)
 
       const commitMove = async (cardId, toCol, toIdx, refocusId) => {
-        const open = document.getElementById(cardId)?.querySelector('details')?.open ? '1' : '0'
-        const body = new URLSearchParams({ id: cardId, col: toCol, index: String(toIdx), open }).toString()
+        const body = new URLSearchParams({ id: cardId, col: toCol, index: String(toIdx) }).toString()
         await window.dmFetch('/api/cards/move', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, vt: true })
         if (refocusId) {
           const el = document.getElementById(refocusId)
@@ -325,12 +324,12 @@
       const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cards)) } catch (_) {} }
 
       const cardHtml = (c) =>
-        `<article id="${c.id}" class="kcard" data-title="${esc(c.title)}" style="view-transition-name:${c.id}">` +
+        `<article id="${c.id}" class="kcard" data-m-si:_wc='{"open":false}' data-title="${esc(c.title)}" style="view-transition-name:${c.id}">` +
           `<button type="button" class="drag-handle" aria-label="Move ${esc(c.title)}" aria-pressed="false" title="Drag or press Space to reorder">⠿</button>` +
           `<div class="kcard-body">` +
             `<div class="kcard-top"><span class="kcard-id">${esc(c.code)}</span><span class="prio ${c.prio}">${c.prio}</span></div>` +
             `<div class="kcard-title">${esc(c.title)}</div>` +
-            (c.checks.length ? `<details${c.open ? ' open' : ''}><summary>Checklist (${c.checks.length})</summary><ul>${c.checks.map((ch) => `<li>${esc(ch)}</li>`).join('')}</ul></details>` : '') +
+            (c.checks.length ? `<details data-m-ex@.^rw@_wc.open><summary>Checklist (${c.checks.length})</summary><ul>${c.checks.map((ch) => `<li>${esc(ch)}</li>`).join('')}</ul></details>` : '') +
           `</div>` +
           `<span class="kbd-hint" aria-hidden="true">Space to reorder</span>` +
         `</article>`
@@ -388,7 +387,6 @@
           const id = f.get('id'), toCol = f.get('col'), toIdx = Math.max(0, +f.get('index') || 0)
           const card = cards.find((c) => c.id === id), targetMeta = COLS.find((c) => c.id === toCol)
           if (!card || !targetMeta) return { ok: true, status: 200, headers: { get: () => 'text/event-stream' }, text: async () => sse('dm-element', renderBoard()) }
-          if (f.has('open')) card.open = f.get('open') === '1'
           const inTarget = cards.filter((c) => c.col === toCol && c.id !== id)
           if (targetMeta.wip > 0 && card.col !== toCol && inTarget.length >= targetMeta.wip) {
             const out = sse('dm-element', renderBoard()) + banner('warn', `Rejected by server: "${targetMeta.label}" is at WIP limit (${inTarget.length}/${targetMeta.wip}). Card returned to ${COLS.find((c) => c.id === card.col).label}.`)

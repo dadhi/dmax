@@ -59,25 +59,23 @@
 </head>
 <body>
   <!-- Zero client wizard JS: server owns the draft, branching schema, validation, and step transitions -->
-  <main data-m-si^query='{"step":"1"}'
+  <main data-m-si^query.push='{"step":"1"}'
         data-m-get^stat._wiz@_init+step="/api/wizard">
     <header>
       <h1>Multi-Step Branching Wizard</h1>
       <p><strong>Zero client state-machine JS.</strong> The server owns the draft, branching Step 2 schema (<em>Container</em> vs <em>Static CDN</em> vs <em>Edge Worker</em>), and validation. Stepping uses Wave 1 <strong>typed View Transitions</strong> (<code>^vt.forward</code> / <code>^vt.backward</code>) for directional CSS slides plus <code>data-m-si^query</code> for URL &amp; browser Back/Forward sync.</p>
     </header>
 
-    <div id="wiz-shell" style="display:grid;gap:1rem">
-      <ol id="stepper" class="stepper" aria-label="Deployment steps">
-        <li class="step-item" aria-current="step"><span class="step-num">1</span><span>Workload</span></li>
-        <li class="step-item"><span class="step-num">2</span><span>Config</span></li>
-        <li class="step-item"><span class="step-num">3</span><span>Review</span></li>
-      </ol>
+    <ol id="stepper" class="stepper" aria-label="Deployment steps">
+      <li class="step-item" aria-current="step"><span class="step-num">1</span><span>Workload</span></li>
+      <li class="step-item"><span class="step-num">2</span><span>Config</span></li>
+      <li class="step-item"><span class="step-num">3</span><span>Review</span></li>
+    </ol>
 
-      <div class="wizard-stage">
-        <section id="wizard-card" class="card wizard-card" aria-live="polite">
-          <p style="color:var(--muted)">Loading wizard…</p>
-        </section>
-      </div>
+    <div class="wizard-stage">
+      <section id="wizard-card" class="card wizard-card" aria-live="polite">
+        <p style="color:var(--muted)">Loading wizard…</p>
+      </section>
     </div>
   </main>
 
@@ -183,7 +181,8 @@
           ok: true, status: 200,
           headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null },
           text: async () => sse('dm-signals', JSON.stringify({ step: String(step) })) +
-            sse('dm-element', `<div id="wiz-shell" style="display:grid;gap:1rem">${renderStepper(step)}<div class="wizard-stage">${renderStep(step, err)}</div></div>`)
+            sse('dm-element', renderStepper(step)) +
+            sse('dm-element', renderStep(step, err))
         }
       }
 

@@ -528,7 +528,7 @@ const pages = {
 
     // 2. Same-column reorder preserves exact <details> DOM node via moveBefore; cross-column move preserves open checklist
     const det = $('#card-103 details')
-    det.open = true
+    det.open = true; p.fire(det, 'toggle')
     const h103 = $('#card-103 .drag-handle')
     h103.focus()
     key(h103, ' ')
@@ -538,7 +538,8 @@ const pages = {
     assert.strictEqual(det.open, true, 'open <details> survived same-column reorder')
     key(h103, 'ArrowRight')
     await until(() => $('#card-103').closest('[data-col]').dataset.col === 'done')
-    assert.strictEqual($('#card-103 details').open, true, 'open <details> checklist survived cross-column move')
+    assert.strictEqual($('#card-103 details'), det, 'cross-column move preserved exact <details> DOM node')
+    assert.strictEqual(det.open, true, 'open <details> checklist survived cross-column move')
     key($('#card-103 .drag-handle'), ' ')
 
     // 3. Now In Progress has room (2/3): add a new card to Backlog

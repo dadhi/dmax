@@ -179,16 +179,15 @@
         })
       }
 
-      // Measure real SSE enqueue -> DOM morph commit duration into dm.perf.morphMs
-      let lastPushAt = 0
-      window.__markTickPush = () => { lastPushAt = performance.now() }
-      new MutationObserver(() => {
-        if (lastPushAt > 0 && window.dm?.perf) {
-          const ms = performance.now() - lastPushAt
-          lastPushAt = 0
-          window.dmSet('perf.morphMs', ms.toFixed(2))
+      // Measure pure applyDmaxPatchElements duration across SSE ticks & window refreshes
+      if (typeof window.applyDmaxPatchElements === 'function') {
+        const orig = window.applyDmaxPatchElements
+        window.applyDmaxPatchElements = (args) => {
+          const t0 = performance.now(), out = orig(args), ms = performance.now() - t0
+          if (window.dm?.perf) window.dmSet('perf.morphMs', ms.toFixed(2))
+          return out
         }
-      }).observe(document.getElementById('mkt-rows'), { childList: true, subtree: true, attributes: true })
+      }
     })()
 
     // ---- Fake Server: 10,000-instrument market engine + sparse SSE tick broadcaster ----
@@ -342,7 +341,6 @@
                   tickCount++
                   const wireB = enc.encode(payload).byteLength
                   payload += sse('dm-signals', JSON.stringify({ perf: { wireB, ticks: tickCount } }))
-                  window.__markTickPush?.()
                   try { c.enqueue(enc.encode(payload)) } catch (_) { stop(); return }
                 }
                 timer = setTimeout(step, tickMs)
