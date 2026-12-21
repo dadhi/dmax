@@ -181,10 +181,37 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(window.dmTools.getState().filterEndpoint, '', 'clear resets route filter')
   assert.strictEqual(window.dmTools.getState().filterKind, 'all', 'clear resets kind filter')
 
-  // Pop-out button present in drawer header
+  // Pop-out button present in drawer header + Wave 2B modern platform CSS & Custom Highlight API
   assert(sr.getElementById('dmt-popout-btn'), 'drawer header includes pop-out button')
   assert.strictEqual(window.dmTools.getState().drawerMode, 'shadow', 'jsdom auto mode defaults cleanly to shadow drawer')
   assert.strictEqual(window.dmTools.getState().supports3d, true, 'supports3d enabled by default')
+  const shadowCss = sr.querySelector('style').textContent
+  assert(shadowCss.includes('::highlight(dmt-search)'), 'shadow CSS defines ::highlight(dmt-search) rule')
+  assert(shadowCss.includes('@supports (position-area: top)'), 'shadow CSS includes implicit Anchor Positioning for popover')
+  assert(shadowCss.includes('field-sizing:content'), 'shadow CSS uses field-sizing:content on horizon search')
+  assert(shadowCss.includes('.dmt-sig,.dmt-attr{') && shadowCss.includes('content-visibility:auto'), 'drawer lists use content-visibility:auto')
+
+  // Verify CSS.highlights integration registers and clears ranges on search + destroy
+  const hlMap = new Map()
+  window.CSS = { ...(window.CSS || {}), highlights: hlMap }
+  window.Highlight = function (...ranges) { this.ranges = ranges }
+  window.StaticRange = function (init) { Object.assign(this, init) }
+  window.dmTools.open()
+  sr.querySelector('[data-tab="traffic"]').click()
+  window.applyDmaxPatchElements({ html: '<div id="box">highlight-needle</div>' })
+  await wait(30)
+  sr.querySelector('.dmt-ev-btn').click()
+  await wait(20)
+  const srch = sr.getElementById('dmt-search')
+  srch.value = 'highlight-needle'
+  srch.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await wait(30)
+  assert(hlMap.has('dmt-search') && hlMap.get('dmt-search').ranges.length >= 1, 'CSS.highlights registers search match ranges without DOM mutation')
+  assert.strictEqual(sr.querySelector('.dmt-pre').children.length, 0, 'Custom Highlight API does not inject <mark> child elements into <pre>')
+  srch.value = ''
+  srch.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await wait(20)
+  assert.strictEqual(hlMap.has('dmt-search'), false, 'clearing search removes CSS.highlights entry')
 
   // Clean destroy restores DOM & fetch
   window.dmTools.destroy()
