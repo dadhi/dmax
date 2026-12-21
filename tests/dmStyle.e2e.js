@@ -482,6 +482,53 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   modeBtn.click()
   await waitFor(() => window.dm.style.mode === 'light')
 
+  // Graceful OKLCH -> sRGB fallback for Chrome 92-110 / Firefox 90-112 / Safari 15.4-16.1
+  const origCss = window.CSS
+  window.CSS = { supports: () => false }
+  const fallbackVars = window.dmStyle.valsToVars(window.dmStyle.deriveTheme({ mode: 'dark' }))
+  window.CSS = origCss
+  assert(/^#[0-9a-f]{6}$/i.test(fallbackVars['--bg']), `expected hex --bg fallback, got ${fallbackVars['--bg']}`)
+  assert(/^#[0-9a-f]{6}$/i.test(fallbackVars['--accent']), `expected hex --accent fallback, got ${fallbackVars['--accent']}`)
+  assert(!fallbackVars['--shadow-2'].includes('oklch(') && fallbackVars['--shadow-2'].includes('rgba('), 'shadow tokens convert embedded oklch() alpha colors to rgba()')
+
+  // Modern Web Guidance: reduced-motion, forced-colors swatches, visible copy feedback, and non-nested custom preset delete button
+  assert(cssText.includes('@media (prefers-reduced-motion:no-preference)'), 'transitions gated by prefers-reduced-motion')
+  assert(cssText.includes('.sw-pick,.sw-btn,.pre-sw{forced-color-adjust:none}'), 'color swatches preserved under forced-colors')
+  const addPreBtn = proShadow.querySelector('.pre-add')
+  const prevPrompt = window.prompt
+  window.prompt = () => 'My Custom'
+  addPreBtn.click()
+  window.prompt = prevPrompt
+  const preChip = proShadow.querySelector('.pre-chip')
+  assert(preChip, 'custom preset renders inside sibling .pre-chip wrapper')
+  const chipBtn = preChip.querySelector('button.pre-btn')
+  const chipDel = preChip.querySelector('button.pre-del')
+  assert(chipBtn && chipDel && !chipBtn.contains(chipDel), 'delete control is a real sibling <button>, not nested inside preset <button>')
+  chipDel.click()
+  assert.strictEqual(proShadow.querySelector('.pre-chip'), null, 'sibling delete button removes custom preset')
+
+  // Copy feedback on failure shows visible status without unhandled rejection
+  const copyBtn2 = findInPanel('[data-copy-css]')
+  copyBtn2.click()
+  await waitFor(() => copyBtn2.textContent === 'copy failed')
+  assert.strictEqual(findInPanel('[data-live]').textContent, 'Copy failed', 'copy failure announces to aria-live region')
+
+  // Wave 2A: @scope export, live light-dark() auto mode, exclusive accordions, Anchor Positioning, @starting-style, <dialog closedby="any">
+  const scopedCss = window.dmStyle.exportCss(window.dm.style, window.dmStyle.defs, { scope: '.viz', dual: true })
+  assert(scopedCss.startsWith('@scope (.viz) {') && scopedCss.includes(':scope {') && scopedCss.includes('light-dark('), 'exportCss supports @scope with dual light-dark()')
+  assert(cssText.includes('@supports (anchor-name: --a)') && cssText.includes('@starting-style') && cssText.includes('interpolate-size:allow-keywords'), 'panel CSS includes Anchor Positioning, @starting-style, and interpolate-size')
+  const t2 = findInPanel('details[data-tier="2"]'), t3 = findInPanel('details[data-tier="3"]')
+  assert.strictEqual(t2.getAttribute('name'), 'dm-style-tier', 'Tier 2 accordion uses exclusive name')
+  assert.strictEqual(t3.getAttribute('name'), 'dm-style-tier', 'Tier 3 accordion uses exclusive name')
+  const impDlg = findInPanel('dialog.imp-dlg')
+  assert(impDlg && impDlg.getAttribute('closedby') === 'any', 'in-shadow import modal uses <dialog closedby="any">')
+
+  window.CSS = { supports: (p, v) => p === 'color' && (v.includes('oklch(') || v.includes('light-dark(')) }
+  window.dmSet('style', window.dmStyle.patchMeta(window.dm.style, { mode: 'auto' }))
+  await waitFor(() => pinHost.style.getPropertyValue('color-scheme') === 'light dark')
+  assert(pinHost.style.getPropertyValue('--bg').startsWith('light-dark('), 'auto mode applies live light-dark() CSS vars when supported')
+  window.CSS = origCss
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

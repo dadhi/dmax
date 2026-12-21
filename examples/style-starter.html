@@ -155,11 +155,19 @@
     .inline-demo-cells { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
     .inline-cell { padding: .6rem .5rem; border-radius: calc(var(--radius-1) * .7); font: 600 var(--tile-label, 13px)/1.2 var(--font-mono); color: var(--ink); border: 1px solid oklch(50% 0 0 / .14); text-align: center; }
     .inline-cell span { display: inline-block; padding: .1rem .35rem; border-radius: 4px; background: color-mix(in oklab, var(--surface-1) 82%, transparent); color: var(--ink); }
+    @supports (z-index: sibling-index()) {
+      .inline-demo-cells .inline-cell { background: color-mix(in oklab, var(--heat-low, #e0f2fe) calc((sibling-count() - sibling-index()) / max(1, sibling-count() - 1) * 100%), var(--heat-high, #0284c7)) !important; }
+    }
+    @supports (color: contrast-color(red)) {
+      .ramp-cell { color: contrast-color(var(--cell-bg, var(--surface-1))); }
+    }
     .code-block, pre.export-code { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-1); background: var(--surface-1); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-in); overflow: auto; font: 400 12px/1.55 var(--font-mono); color: var(--ink); }
     pre.export-code { background: var(--surface-2); border-radius: var(--radius-2); max-block-size: 18rem; }
 
-    .toast { position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 999px; background: var(--ink); color: var(--bg); font: 500 var(--text-xs)/1.2 var(--font-mono); box-shadow: var(--shadow-3); z-index: 950; opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
-    .toast.show { opacity: 1; }
+    .toast { position: fixed; inset: auto auto 1.25rem 50%; margin: 0; border: 0; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 999px; background: var(--ink); color: var(--bg); font: 500 var(--text-xs)/1.2 var(--font-mono); box-shadow: var(--shadow-3); z-index: 950; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast, 120ms) ease, display var(--dur-fast, 120ms), overlay var(--dur-fast, 120ms); transition-behavior: allow-discrete; }
+    .toast.show, .toast:popover-open { opacity: 1; }
+    @starting-style { .toast:popover-open { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
 
     @media (max-width: 56rem) { .workbench, .specimen-grid, .ref-grid, .guide-grid, .tier-grid { grid-template-columns: 1fr; } }
@@ -531,7 +539,7 @@
       <p>Powered by <code>dmax.js</code> + <code>dm-style.js</code>. Use the floating <code>◐</code> inspector in the top-right corner on any page pinned with <code>dmStyle.pin(root)</code>.</p>
     </footer>
 
-    <div class="toast" id="copy-toast" role="status" aria-live="polite"></div>
+    <div class="toast" id="copy-toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
   <script src="../dmax.js"></script>
@@ -577,18 +585,22 @@
       let toastTimer = 0
       const showToast = (msg) => {
         if (!toastEl) return
-        toastEl.textContent = msg; toastEl.classList.add('show')
-        clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800)
+        toastEl.textContent = msg
+        try { if (toastEl.showPopover) toastEl.showPopover(); else toastEl.classList.add('show') } catch (_) { toastEl.classList.add('show') }
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { try { if (toastEl.hidePopover) toastEl.hidePopover(); else toastEl.classList.remove('show') } catch (_) { toastEl.classList.remove('show') } }, 1800)
       }
-      const copyText = (text, label) => {
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {})
-        showToast('Copied ' + (label || text))
+      const copyText = async (text, label) => {
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard')
+          await navigator.clipboard.writeText(text)
+          showToast('Copied ' + (label || text))
+        } catch (_) { showToast('Copy unavailable — select manually') }
       }
 
       const buildRamp = (el, prefix) => {
         for (let i = 1; i <= 12; i++) {
           const tok = `--${prefix}-${i}`, btn = mkBtn('ramp-cell', String(i), () => copyText(`var(${tok})`, tok))
-          btn.dataset.token = tok; btn.style.background = `var(${tok})`; btn.title = `Copy var(${tok})`
+          btn.dataset.token = tok; btn.style.setProperty('--cell-bg', `var(${tok})`); btn.style.background = `var(${tok})`; btn.title = `Copy var(${tok})`
           el.appendChild(btn)
         }
       }
@@ -599,14 +611,15 @@
       const PAIRS = [['Body / Canvas', '--ink', '--bg'], ['Muted / Surface', '--ink-dim', '--surface-1'], ['Accent Button', '--accent-on', '--accent'], ['Secondary Pill', '--secondary-on', '--secondary']]
       const ROLES = [['Primary Accent', '--accent', '--accent-on'], ['Secondary', '--secondary', '--secondary-on'], ['Tertiary', '--tertiary', '--tertiary-on'], ['Success', '--good', '--good-on'], ['Warning', '--warn', '--warn-on'], ['Danger', '--bad', '--bad-on']]
 
+      const hasNativeContrast = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('color', 'contrast-color(red)')
       const updateDynamicMetrics = (vars) => {
         if (!vars) return
-        for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
+        if (!hasNativeContrast) for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
         scorecardEl.innerHTML = PAIRS.map(([name, fg, bg]) => {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
           return `<div class="contrast-card"><span class="contrast-sample" style="background:${vars[bg]};color:${vars[fg]}">Aa</span><div class="contrast-meta"><strong>${name}</strong><span>Lc ${c.absLc} · ${c.ratio}:1</span></div><span class="pill ${c.ratio >= 4.5 ? 'good' : 'warn'}">${c.grade}</span></div>`
         }).join('')
-        rolesEl.innerHTML = ''
+        rolesEl.replaceChildren()
         for (const [name, bg, fg] of ROLES) {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
           const card = mkBtn('sem-card', `<span>${name}</span><code>${bg} · Lc ${c.absLc} (${c.ratio}:1)</code>`, () => copyText(`var(${bg})`, bg))
@@ -640,7 +653,7 @@
       const swatchStrip = $('extracted-swatches'), sampleGallery = $('sample-gallery')
 
       const renderExtractedSwatches = () => {
-        swatchStrip.innerHTML = ''
+        swatchStrip.replaceChildren()
         if (!currentPalette) return
         currentPalette.swatches.forEach((sw, i) => {
           const btn = mkBtn('swatch-chip', `<span class="swatch-dot" style="background:${sw.hex}"></span><code>${sw.hex}</code>`, () => applySwatch(i, false))
@@ -667,7 +680,7 @@
       }
 
       const renderSamples = (activeId) => {
-        sampleGallery.innerHTML = ''
+        sampleGallery.replaceChildren()
         for (const s of dmStyle.sampleImages) {
           const btn = mkBtn('sample-btn', `<img src="${s.src}" alt="${s.name}"><span>${s.name}</span>`, () => { renderSamples(s.id); ingestImageSrc(s.src, s.name, s.caption, true) })
           btn.dataset.sampleId = s.id; btn.setAttribute('aria-pressed', String(s.id === activeId))
