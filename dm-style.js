@@ -755,11 +755,13 @@
     input[type='range']{accent-color:var(--_ac)}
     input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--_ac);outline-offset:2px}
     dialog.imp-dlg{inline-size:min(24rem,calc(100vw - 24px));padding:14px;border:1px solid var(--_ln);border-radius:14px;background:var(--_bg);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003)}
-    dialog.imp-dlg::backdrop{background:#0006;backdrop-filter:blur(2px)}
+    dialog.imp-dlg::backdrop{background:oklch(15% .02 257 / .45);backdrop-filter:blur(2px)}
     dialog.imp-dlg textarea{inline-size:100%;min-block-size:6rem;max-block-size:16rem;field-sizing:content;margin:8px 0;padding:8px;border:1px solid var(--_ln);border-radius:8px;background:var(--_bg2);color:var(--_ink);font:11px/1.45 var(--font-mono,ui-monospace,monospace);resize:vertical}
     dialog.imp-dlg .dlg-act{display:flex;justify-content:flex-end;gap:6px}
-    @supports (anchor-name: --a){:host([anchor='inline']) .fab{anchor-name:--dm-style-fab}:host([anchor='inline']) .panel{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block;margin-block-start:8px}}
-    @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}details.sec::details-content{transition:block-size 160ms ease,content-visibility 160ms allow-discrete}details.drawer[open] .panel{transition:opacity 140ms ease,transform 140ms ease}@starting-style{details.drawer[open] .panel{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow 120ms ease}}
+    details.sec::details-content{block-size:0;overflow:clip}
+    details.sec[open]::details-content{block-size:auto}
+    @supports (anchor-name: --a){:host([anchor='inline']) .fab{anchor-name:--dm-style-fab}:host([anchor='inline']) .panel{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
+    @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}details.sec::details-content{transition:block-size 160ms ease,content-visibility 160ms;transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel{transition:opacity 140ms ease,transform 140ms ease}@starting-style{details.drawer[open] .panel{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow 120ms ease}}
     @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw{forced-color-adjust:none}.pre-btn.active{outline:2px solid Highlight;outline-offset:1px}}
     @media(max-width:40rem){:host(:not([anchor='inline'])){top:10px;right:10px}.panel{position:fixed;top:58px;right:10px;left:10px;inline-size:auto;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
   `
@@ -870,9 +872,17 @@
             applyImp(globalThis.prompt ? globalThis.prompt('Paste JSON or :root { --vars }', '') : '')
           }
           const onDlgClose = () => { if (dlg.returnValue === 'apply') applyImp((dlg.querySelector('textarea') || {}).value) }
+          // Safari fallback for <dialog closedby="any"> light-dismiss
+          const onDlgClick = (e) => {
+            if (e.target !== dlg) return
+            const r = dlg.getBoundingClientRect()
+            if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close('cancel')
+          }
+          const needsClosedByFb = dlg && !('closedBy' in ((globalThis.HTMLDialogElement && HTMLDialogElement.prototype) || {}))
           impBtn.addEventListener('click', onImp)
           if (dlg) dlg.addEventListener('close', onDlgClose)
-          cleanups.push(() => { impBtn.removeEventListener('click', onImp); if (dlg) dlg.removeEventListener('close', onDlgClose) })
+          if (needsClosedByFb) dlg.addEventListener('click', onDlgClick)
+          cleanups.push(() => { impBtn.removeEventListener('click', onImp); if (dlg) dlg.removeEventListener('close', onDlgClose); if (needsClosedByFb) dlg.removeEventListener('click', onDlgClick) })
         }
 
         // DevTools load only when switched on (opts.tools is the dm-tools.js URL): nobody else pays for them. On for this tab.

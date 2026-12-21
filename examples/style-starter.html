@@ -164,9 +164,10 @@
     .code-block, pre.export-code { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-1); background: var(--surface-1); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-in); overflow: auto; font: 400 12px/1.55 var(--font-mono); color: var(--ink); }
     pre.export-code { background: var(--surface-2); border-radius: var(--radius-2); max-block-size: 18rem; }
 
-    .toast { position: fixed; inset: auto auto 1.25rem 50%; margin: 0; border: 0; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 999px; background: var(--ink); color: var(--bg); font: 500 var(--text-xs)/1.2 var(--font-mono); box-shadow: var(--shadow-3); z-index: 950; opacity: 0; pointer-events: none; transition: opacity 160ms ease, display 160ms allow-discrete, overlay 160ms allow-discrete; }
+    .toast { position: fixed; inset: auto auto 1.25rem 50%; margin: 0; border: 0; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 999px; background: var(--ink); color: var(--bg); font: 500 var(--text-xs)/1.2 var(--font-mono); box-shadow: var(--shadow-3); z-index: 950; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast, 120ms) ease, display var(--dur-fast, 120ms), overlay var(--dur-fast, 120ms); transition-behavior: allow-discrete; }
     .toast.show, .toast:popover-open { opacity: 1; }
     @starting-style { .toast:popover-open { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
 
     @media (max-width: 56rem) { .workbench, .specimen-grid, .ref-grid, .guide-grid, .tier-grid { grid-template-columns: 1fr; } }
@@ -588,9 +589,12 @@
         try { if (toastEl.showPopover) toastEl.showPopover(); else toastEl.classList.add('show') } catch (_) { toastEl.classList.add('show') }
         clearTimeout(toastTimer); toastTimer = setTimeout(() => { try { if (toastEl.hidePopover) toastEl.hidePopover(); else toastEl.classList.remove('show') } catch (_) { toastEl.classList.remove('show') } }, 1800)
       }
-      const copyText = (text, label) => {
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {})
-        showToast('Copied ' + (label || text))
+      const copyText = async (text, label) => {
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard')
+          await navigator.clipboard.writeText(text)
+          showToast('Copied ' + (label || text))
+        } catch (_) { showToast('Copy unavailable — select manually') }
       }
 
       const buildRamp = (el, prefix) => {
