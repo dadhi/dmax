@@ -393,7 +393,7 @@ How `dmax` compares against the smallest and fastest hypermedia and declarative 
 
 | Capability | `dmax` | Datastar `1.0.5` | `htmx 4` + `hx-sse` | `htmx 2` + `idiomorph` + `sse` | Alpine `3` + `ajax` + `morph` | `fixi` + `paxi` + `ssexi` |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Brotli (`-11`)** | **19.7 KB** | 12.5 KB | 13.5 KB | 19.9 KB | ~21 KB *(17.6 KB core)* | 2.8 KB |
+| **Brotli (`-11`)** | **19.9 KB** | 12.5 KB | 13.5 KB | 19.9 KB | ~21 KB *(17.6 KB core)* | 2.8 KB |
 | **Signals / local state** | ✅ (`data-m-si`, `_wc`) | ✅ | ❌ | ❌ | ✅ (`x-data`) | ❌ |
 | **Inline expressions & 2-way sync** | ✅ (`data-m-ex`, `^rw`) | ✅ | ❌ | ❌ | ✅ | ❌ |
 | **Client keyed lists** | ✅ (`data-m-it`) | ❌ *(server)* | ❌ *(server)* | ❌ *(server)* | ✅ (`x-for`) | ❌ *(server)* |
@@ -414,8 +414,8 @@ Exact deterministic byte counts (`tools/vendor/manifest.json` pinned bundles):
 
 | Library | Raw | Gzip (`-9`) | Brotli (`-11`) | Included in bundle |
 | --- | ---: | ---: | ---: | --- |
-| `dmax` (`dist/dmax.min.js`) | 52.7 KB | 21.7 KB | **19.7 KB** | signals, expressions (0-eval fast-path), `data-m-it` lists, `data-m-wc` WCs, actions, SSE, morph |
-| `dmax` (`dmax.js` source) | 112.5 KB | 33.9 KB | 29.5 KB | unminified source |
+| `dmax` (`dist/dmax.min.js`) | 53.2 KB | 21.9 KB | **19.9 KB** | signals, expressions (0-eval fast-path), `data-m-it` lists, `data-m-wc` WCs + streamed DSD, actions, SSE, morph |
+| `dmax` (`dmax.js` source) | 112.4 KB | 34.0 KB | 29.6 KB | unminified source |
 | Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph (no client lists / WC DSL) |
 | `htmx 4.0.2` + `hx-sse` | 42.4 KB | 15.0 KB | 13.5 KB | `fetch()` actions, built-in morph, `hx-sse` (no signals / lists / WCs) |
 | `htmx 2.0.11` + `idiomorph` + `sse` | 70.4 KB | 22.2 KB | 19.9 KB | XHR actions, `idiomorph` morph, `EventSource` SSE (no signals / lists / WCs) |
