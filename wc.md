@@ -42,7 +42,8 @@ Behavior:
 
 Default stance:
 - light DOM first (native `<form>`, global styles, accessible ID references work for free)
-- shadow DOM only when style or widget isolation is genuinely needed
+- use CSS `@scope (<tag>) to (.slot-body)` ("donut scoping") when a Light-DOM WC needs local style boundaries without bleeding into projected slot children — no Shadow DOM required
+- shadow DOM only when hard style or widget isolation is genuinely needed
 
 ## Shadow modes, shared CSS & DSD hydration
 
@@ -125,3 +126,22 @@ Evaluated against Lit, Datastar Rocket, and Enhance and deliberately excluded fr
 - **11-type attribute reflection/serialization DSL**: reflecting internal state back to DOM attributes causes attribute thrashing during morphs. Four coercers (`string`, `:num`, `:bool`, `:json`) cover HTML attributes; pass complex objects via JS properties (`data-m-ex:.cfg@chart`).
 - **Shadow DOM by default**: breaks page CSS, native `<form>` submission, and cross-element ARIA ID references. Default to Light DOM; opt into `^dom.open` / `^dom.closed` only where isolation pays off.
 - **Wrapping server-rendered list rows in WCs**: adds custom-element upgrade and lifecycle overhead per row. Use plain HTML with `data-m-si:_wc='...'` and `wc.*` instead.
+
+## Soft navigation recipe (Navigation API + `dmFetch`)
+
+For apps that want SPA-like partial page swaps without bringing a client router into `dmax` core, wire the browser's `Navigation` API directly to `dmFetch` (~10 lines; falls back to normal MPA navigation + `@view-transition { navigation: auto; }` where unsupported):
+
+```js
+if ('navigation' in window) {
+  navigation.addEventListener('navigate', (e) => {
+    if (!e.canIntercept || e.hashChange || e.downloadRequest || e.formData) return
+    const url = new URL(e.destination.url)
+    if (url.origin !== location.origin) return
+    e.intercept({
+      async handler() {
+        await dmFetch(url.pathname + url.search, { signal: e.signal, headers: { 'x-dm-partial': '1' } })
+      }
+    })
+  })
+}
+```

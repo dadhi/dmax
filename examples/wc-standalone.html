@@ -13,6 +13,15 @@
     .counter-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
     .good-note { border-left: 3px solid var(--good); padding-left: .85rem; }
+    .reveal { transition: opacity var(--dur-base), transform var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete; }
+    .reveal[hidden] { opacity: 0; }
+    @starting-style { .reveal:not([hidden]) { opacity: 0; } }
+    @media (prefers-reduced-motion: no-preference) { .reveal[hidden] { transform: translateY(-2px); } @starting-style { .reveal:not([hidden]) { transform: translateY(-2px); } } }
+    /* CSS @scope donut-scoping: style Light-DOM WC chrome without touching projected .slot-body children */
+    @scope (dm-counter) to (.slot-body) {
+      .counter-box { border-color: var(--accent-line); }
+      strong { color: var(--accent); }
+    }
     table { font-size: var(--text-sm); }
   </style>
 </head>
@@ -36,15 +45,15 @@
           <button type="button" data-m-ex:_wc.count@.click="wc.count + wc.step">+</button>
           <span style="color:var(--muted)" data-m-ex:.="'(×10 = ' + (wc.count * 10) + ')'"></span>
         </div>
-        <div style="font-size:13px;color:var(--muted)"><slot>Default slot fallback</slot></div>
+        <div class="slot-body" style="font-size:13px;color:var(--muted)"><slot>Default slot fallback</slot></div>
       </div>
     </template>
 
     <section class="card">
       <h2>1. Zero-JS Light-DOM Component + <code>wc.*</code> Auto-Inference</h2>
-      <p>Defined solely with <code>&lt;template data-m-wc="dm-counter" data-m-wc-props="count:num step:num label"&gt;</code>. Expressions referencing <code>wc.count</code> and <code>wc.step</code> auto-subscribe to <code>@_wc.*</code> with zero manual triggers. Sibling hosts stay isolated, and mutating attributes via DOM updates <code>_wc</code> live.</p>
+      <p>Defined solely with <code>&lt;template data-m-wc="dm-counter" data-m-wc-props="count:num step:num label"&gt;</code>. Expressions referencing <code>wc.count</code> and <code>wc.step</code> auto-subscribe to <code>@_wc.*</code> with zero manual triggers, while CSS <code>@scope (dm-counter) to (.slot-body)</code> scopes Light-DOM chrome without Shadow DOM overhead. Sibling hosts stay isolated, and mutating attributes via DOM updates <code>_wc</code> live.</p>
       <div class="grid">
-        <dm-counter id="c1" count="3" step="1" label="Apples">Projected light-DOM caption A</dm-counter>
+        <dm-counter id="c1" count="3" step="1" label="Apples">Projected light-DOM caption A (<strong>unscoped inside slot</strong>)</dm-counter>
         <dm-counter id="c2" count="20" step="5" label="Credits"></dm-counter>
       </div>
       <div class="row" style="margin-top:.75rem">
@@ -173,11 +182,11 @@
         <div class="row" style="margin-top:.45rem">
           <div data-m-si:_wc='{"open":false}' class="row">
             <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
-            <span data-m-sh^hidden="wc.open" class="pill">Row A details (no custom element!)</span>
+            <span data-m-sh^hidden="wc.open" class="pill reveal">Row A details (no custom element!)</span>
           </div>
           <div data-m-si:_wc='{"open":false}' class="row">
             <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
-            <span data-m-sh^hidden="wc.open" class="pill">Row B details (independent!)</span>
+            <span data-m-sh^hidden="wc.open" class="pill reveal">Row B details (independent!)</span>
           </div>
         </div>
       </div>
@@ -196,7 +205,7 @@
         .wrap:focus-within { outline: 2px solid var(--accent, oklch(58% .19 257)); outline-offset: 1px; }
         .hash { color: var(--ink-dim, oklch(65% .04 255)); font-weight: 700; transition: color .15s; }
         :host(:state(filled)) .hash { color: var(--good, oklch(55% .16 150)); }
-        input { border: 0; outline: 0; font: inherit; width: 9rem; background: transparent; color: inherit; }
+        input { border: 0; outline: 0; font: inherit; field-sizing: content; min-width: 5rem; max-width: 16rem; background: transparent; color: inherit; }
       </style>
       <span class="wrap">
         <span class="hash">#</span>
