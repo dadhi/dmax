@@ -369,6 +369,25 @@ def sse(event, data):
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 ```
 
+## HTTP/2–3 wire & 2026 browser delivery (0 B client JS)
+
+Because `dmax` speaks plain HTTP `fetch()` and standard HTML/SSE, servers can stack native browser delivery optimizations without changing a single line of client JS:
+
+1. **Compression Dictionary Transport (RFC 9842)** *(Chrome/Edge 130+, Firefox 161+; transparent fallback in Safari)* — Repeated HTML fragments share page chrome, table markup, and `data-m-*` attributes. Advertise a layout or prior response as a shared Brotli (`dcb`) or Zstd (`dcz`) dictionary:
+
+   ```http
+   Use-As-Dictionary: match="/api/*", match-dest=("document" "fetch"), id="shell-v1"
+   Vary: Accept-Encoding, Available-Dictionary
+   ```
+
+   This shrinks stateless `data-m-get^html` / `dmFetch` HTML patches by **60–90%+** without the per-socket server RAM, proxy buffering, or cold-reconnect penalties of stateful streaming Brotli over persistent SSE.
+
+2. **HTTP `103 Early Hints`** — While the backend queries the database for an SSR document, send `103 Early Hints` with `Link: </dmax.min.js>; rel=preload; as=script` so the ~21 KB runtime downloads and parses before HTML streaming starts.
+
+3. **`No-Vary-Search` for `data-m-si^query` URLs** — When query signals or tracking params (`utm_*`, `tab`) shouldn't bust HTTP or Speculation Rules caches, emit `No-Vary-Search: params=("utm_source" "utm_medium")` (or `params, except=("page")`).
+
+4. **Speculation Rules + Cross-Document View Transitions** — For multi-page links, combine `@view-transition { navigation: auto; }` (cross-browser Baseline 2026) with Chromium `<script type="speculationrules">` (`prefetch` on `eagerness: "moderate"`, selective `prerender` on `"conservative"`) for instant MPA navigation at zero router cost.
+
 ## What dmax intentionally does not need
 
 These are intentionally outside the core backend contract:
