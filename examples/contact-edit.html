@@ -6,11 +6,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    dialog { border: 1px solid var(--line); border-radius: var(--radius-2); padding: 1rem 1.25rem; background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-2); opacity: 0; transform: translateY(6px); transition: opacity var(--dur-base), transform var(--dur-base), overlay var(--dur-base) allow-discrete, display var(--dur-base) allow-discrete }
-    dialog::backdrop { background: oklch(15% .02 257 / 0); transition: background var(--dur-base), overlay var(--dur-base) allow-discrete, display var(--dur-base) allow-discrete }
+    dialog { border: 1px solid var(--line); border-radius: var(--radius-2); padding: 1rem 1.25rem; background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-2); opacity: 0; transition: opacity var(--dur-base), transform var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
+    dialog::backdrop { background: oklch(15% .02 257 / 0); transition: background var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
     dialog[open] { opacity: 1; transform: none }
     dialog[open]::backdrop { background: oklch(15% .02 257 / .5) }
-    @starting-style { dialog[open] { opacity: 0; transform: translateY(6px) } dialog[open]::backdrop { background: oklch(15% .02 257 / 0) } }
+    @starting-style { dialog[open] { opacity: 0 } dialog[open]::backdrop { background: oklch(15% .02 257 / 0) } }
+    @media (prefers-reduced-motion: no-preference) { dialog { transform: translateY(6px) } @starting-style { dialog[open] { transform: translateY(6px) } } }
     label { display: grid; gap: .2rem; margin: .5rem 0 }
     input:user-invalid { outline: 2px solid var(--bad) }
     output { display: block; min-height: 1.5em; color: var(--bad) }

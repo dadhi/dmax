@@ -13,9 +13,10 @@
     .counter-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
     .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
     .good-note { border-left: 3px solid var(--good); padding-left: .85rem; }
-    .reveal { transition: opacity var(--dur-base), transform var(--dur-base), display var(--dur-base) allow-discrete; }
-    .reveal[hidden] { opacity: 0; transform: translateY(-2px); }
-    @starting-style { .reveal:not([hidden]) { opacity: 0; transform: translateY(-2px); } }
+    .reveal { transition: opacity var(--dur-base), transform var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete; }
+    .reveal[hidden] { opacity: 0; }
+    @starting-style { .reveal:not([hidden]) { opacity: 0; } }
+    @media (prefers-reduced-motion: no-preference) { .reveal[hidden] { transform: translateY(-2px); } @starting-style { .reveal:not([hidden]) { transform: translateY(-2px); } } }
     /* CSS @scope donut-scoping: style Light-DOM WC chrome without touching projected .slot-body children */
     @scope (dm-counter) to (.slot-body) {
       .counter-box { border-color: var(--accent-line); }
