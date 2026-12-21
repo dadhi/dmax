@@ -22,6 +22,8 @@ Links:
 - `kanban-dnd` example (pointer & keyboard drag-and-drop with View Transitions, server WIP limits & multi-tab SSE): <https://dadhi.github.io/dmax/examples/kanban-dnd.html>
 - `ai-chat-stream` example (streaming AI token deltas over one POST, tool calls & instant abort): <https://dadhi.github.io/dmax/examples/ai-chat-stream.html>
 - `command-palette` example (`Cmd+K` native `<dialog>`, server search, `CSS.highlights` & `CommandEvent`): <https://dadhi.github.io/dmax/examples/command-palette.html>
+- `wizard-flow` example (zero-JS multi-step branching wizard with `^vt.forward`/`^vt.backward` directional View Transitions): <https://dadhi.github.io/dmax/examples/wizard-flow.html>
+- `big-table` example (10,000-row live trading grid with 16-tick SVG sparklines, sparse SSE ticks & `commandfor` sorting): <https://dadhi.github.io/dmax/examples/big-table.html>
 
 ## Design
 

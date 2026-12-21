@@ -39,10 +39,15 @@ async function load(name, query = '', { scaleInterval = 1, shared = { store: {},
       const dlg = win.HTMLDialogElement.prototype
       dlg.showModal = dlg.show = function () { this.setAttribute('open', '') }
       dlg.close = function () { this.removeAttribute('open') }
-      // invoker commands: <button commandfor=id command=show-modal|close>
+      // invoker commands: <button commandfor=id command=show-modal|close|--custom>
+      Object.defineProperty(win.HTMLButtonElement.prototype, 'commandForElement', { configurable: true, get() { return win.document.getElementById(this.getAttribute('commandfor') || '') } })
       win.document.addEventListener('click', (e) => {
         const b = e.target.closest && e.target.closest('[commandfor]'), t = b && win.document.getElementById(b.getAttribute('commandfor'))
-        if (t) t.dispatchEvent(new win.Event('command')), b.getAttribute('command') === 'show-modal' ? t.showModal() : t.close()
+        if (!t) return
+        const cmd = b.getAttribute('command') || ''
+        t.dispatchEvent(Object.assign(new win.Event('command'), { command: cmd, source: b }))
+        if (cmd === 'show-modal' && t.showModal) t.showModal()
+        else if (cmd === 'close' && t.close) t.close()
       })
       // two tabs of one browser share storage and a channel
       win.BroadcastChannel = class { constructor() { bus.add(this) } postMessage(data) { for (const c of bus) if (c !== this) setTimeout(() => c.onmessage && c.onmessage({ data }), 0) } }
@@ -593,6 +598,73 @@ const pages = {
     assert.strictEqual($('#cmdk').hasAttribute('open'), false, 'running command closes dialog')
     assert.strictEqual(hlMap.has('cmdk-match'), false, 'closing dialog clears CSS.highlights')
     await until(() => /Toggle layout density/.test($('#cmd-log').textContent))
+    p.finish()
+  },
+
+  async 'wizard-flow'() {
+    const p = await load('wizard-flow')
+    const { $, fire, dm } = p
+    await until(() => $('#w-name'))
+
+    // 1. Server collision rejection on "prod-api" keeps Step 1 with error
+    $('#w-name').value = 'prod-api'
+    fire($('#wiz-form'), 'submit')
+    await until(() => /already deployed/i.test($('#wiz-err').textContent))
+    assert.strictEqual(dm.step, '1', 'rejected slug stays on Step 1')
+
+    // 2. Branch to Edge Worker -> Step 2 renders Worker-specific fields (#w-kv, #w-cpu)
+    $('#w-name').value = 'edge-router'
+    $('input[name="kind"][value="worker"]').checked = true
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '2' && $('#w-kv'))
+    assert.strictEqual($('#w-reg'), null, 'container fields omitted for worker branch')
+
+    // 3. Edit KV namespace, click Back (preserves draft!), then Forward to Step 2 and Step 3 Review
+    $('#w-kv').value = 'tokens-kv'
+    $('#back-btn').click()
+    await until(() => dm.step === '1' && $('#w-name'))
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '2' && $('#w-kv').value === 'tokens-kv')
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '3' && /tokens-kv/.test($('#wizard-card').textContent))
+
+    // 4. Deploy -> Step 4 confirmation, then Reset -> Step 1
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '4' && /Deployed edge-router/.test($('#wizard-card').textContent))
+    $('#reset-wiz').click()
+    await until(() => dm.step === '1' && $('#w-name'))
+    p.finish()
+  },
+
+  async 'big-table'() {
+    const p = await load('big-table', '?ms=20')
+    const { $, $$, fire, dm, window } = p
+    await until(() => $$('#mkt-rows tr').length === 50)
+    assert.strictEqual(dm.perf.total, 10000, 'server indexes 10,000 instruments')
+    assert.strictEqual(dm.perf.domRows, 50, 'DOM stays capped at 50 rows')
+    assert.strictEqual($$('#mkt-rows svg.spark').length, 50, 'every visible row renders an inline 16-tick SVG sparkline')
+
+    // 1. Live sparse SSE ticks update visible rows without rebuilding all 50 rows
+    const beforeTicks = dm.perf.ticks
+    await until(() => dm.perf.ticks >= beforeTicks + 2)
+    assert(dm.perf.wireB > 0 && dm.perf.wireB < 8000, 'sparse SSE tick streams only changed visible rows')
+
+    // 2. Pause stops server stream cleanly
+    $('#pause-btn').click()
+    await until(() => dm.paused === true && window.fakeServer.live === 0)
+
+    // 3. Sort by price via invoker command button -> aria-sort updates declaratively and top row is highest price (BTCUSD)
+    $('button[command="--sort-price"]').click()
+    await until(() => dm.sort === 'price' && $('#mkt-rows tr .sym').textContent === 'BTCUSD')
+    assert.strictEqual($('button[command="--sort-price"]').closest('th').getAttribute('aria-sort'), 'descending')
+
+    // 4. Search narrows 10,000 rows to NVDA; star toggle updates row via single-<tr> POST
+    const q = $('#q-inp')
+    q.value = 'NVDA'; fire(q, 'input')
+    await until(() => $$('#mkt-rows tr').length === 1 && $('#mkt-rows tr .sym').textContent === 'NVDA')
+    const star = $('#mkt-rows .star-btn'), was = star.getAttribute('aria-pressed')
+    star.click()
+    await until(() => $('#mkt-rows .star-btn').getAttribute('aria-pressed') !== was)
     p.finish()
   }
 }
