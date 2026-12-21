@@ -320,6 +320,8 @@ test('morphChildren non-moveBefore fallback preserves open modal dialog and open
   const { window, document } = await page(`
     <div id="box">
       <div id="a">A</div>
+      <div id="b">B</div>
+      <div id="c">C</div>
       <dialog id="dlg" open>Modal</dialog>
       <div id="pop" popover>Popover</div>
     </div>
@@ -341,8 +343,9 @@ test('morphChildren non-moveBefore fallback preserves open modal dialog and open
     return origInsert(node, ref)
   }
 
+  // Keep a,b,c as the LIS (len 3) and reverse pop,dlg ahead of them so both pop and dlg genuinely move
   window.applyDmaxPatchElements({
-    elements: '<div id="box"><dialog id="dlg" open>Modal</dialog><div id="pop" popover>Popover</div><div id="a">A</div></div>'
+    elements: '<div id="box"><div id="pop" popover>Popover</div><dialog id="dlg" open>Modal</dialog><div id="a">A</div><div id="b">B</div><div id="c">C</div></div>'
   })
   assert.strictEqual(modalReopened, 1, 'modal dialog reopened after non-moveBefore insertBefore')
   assert.strictEqual(dlg.open, true)
