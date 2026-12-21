@@ -52,7 +52,7 @@
 
     .drag-handle { display: inline-grid; place-items: center; align-self: start; inline-size: 28px; block-size: 28px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 15px; line-height: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: .72 }
     .drag-handle:is(:hover, :focus-visible) { background: var(--surface-2); color: var(--ink); opacity: 1; outline: none }
-    .drag-handle[aria-pressed='true'] { background: var(--accent); color: var(--accent-on); opacity: 1 }
+    .drag-handle[aria-pressed='true'], .drag-handle[aria-pressed='true']:hover { background: var(--accent); color: var(--accent-on); opacity: 1 }
 
     .kbd-hint { grid-column: 1 / -1; font: 500 11px/1.2 var(--font-mono); color: var(--accent); display: none }
     .kcard:has(.drag-handle:focus-visible) .kbd-hint, .kcard.is-grabbed .kbd-hint { display: block }
@@ -67,7 +67,7 @@
     }
     @media (forced-colors: active) {
       .cards[data-drop]::before, .cards[data-drop]::after { background: Highlight; border-color: Highlight }
-      .kcard.is-grabbed { outline: 2px solid Highlight }
+      .kcard.is-grabbed, .kcard:has(.drag-handle:focus-visible) { outline: 2px solid Highlight }
     }
   </style>
 </head>
@@ -78,7 +78,7 @@
         <h1>Kanban Drag &amp; Drop</h1>
         <p>Pointer + keyboard accessible drag-and-drop (<code>setPointerCapture</code>, layout midpoints, grab–move–drop on <code>Space</code> + arrow keys) paired with server-authoritative <strong>WIP limit = 3</strong> on <em>In Progress</em>, smooth <code>^vt</code> View Transitions, <code>Node.moveBefore</code> preserving open <code>&lt;details&gt;</code> checklists, and multi-tab SSE sync.</p>
       </div>
-      <form class="add-form" data-m-post^form^vt@.submit^prevent="/api/cards">
+      <form class="add-form" data-m-post^form^vt@.submit^prevent="/api/cards" data-m-ex@.submit="setTimeout(() => el.reset(), 0)">
         <input name="title" placeholder="New card title…" aria-label="New card title" required>
         <select name="prio" aria-label="Priority">
           <option value="med">Med</option>
@@ -98,7 +98,10 @@
 
     <footer class="row" style="justify-content:space-between;font-size:var(--text-xs);color:var(--ink-dim)">
       <span>Tip: drag a 4th card into <strong>In Progress</strong> to test server WIP rejection, or open a card's checklist before moving it.</span>
-      <span data-m-ex:.@board.viewers="(val || 1) + (val === 1 ? ' tab connected' : ' tabs connected')"></span>
+      <span class="row" style="gap:.65rem">
+        <span data-m-ex:.@board.viewers="(val || 1) + (val === 1 ? ' tab connected' : ' tabs connected')"></span>
+        <button type="button" id="reset-board" style="font-size:var(--text-xs);padding:.2rem .55rem" data-m-ex@.click="fakeServer.reset()">Reset board</button>
+      </span>
     </footer>
   </main>
 

@@ -514,14 +514,21 @@
   }
 
   const IS_COLOR_VAL = /^(?:oklch\(|#[0-9a-f]{3,8}$|rgb|hsl)/i
+  const COLOR_IN_STR = /(?:oklch\([^)]+\)|rgba?\([^)]+\)|hsla?\([^)]+\)|#[0-9a-f]{3,8}\b)/gi
+  const pairDualColors = (a, b) => {
+    const ca = a.match(COLOR_IN_STR), cb = b.match(COLOR_IN_STR)
+    if (!ca || !cb || ca.length !== cb.length || a.replace(COLOR_IN_STR, '#') !== b.replace(COLOR_IN_STR, '#')) return null
+    let i = 0
+    return a.replace(COLOR_IN_STR, () => { const l = ca[i], d = cb[i++]; return l === d ? l : `light-dark(${l}, ${d})` })
+  }
   const buildDualVars = (vals, list = dmStyle.defs) => {
     const lv = valsToVars(patchMeta(vals, { mode: 'light' }), list), dv = valsToVars(patchMeta(vals, { mode: 'dark' }), list)
     const rootVars = { 'color-scheme': 'light dark' }, darkOnly = {}
     for (const k of Object.keys(lv)) {
       if (k === 'color-scheme') continue
-      const a = lv[k], b = dv[k]
+      const a = lv[k], b = dv[k], paired = a === b ? null : (IS_COLOR_VAL.test(a) && IS_COLOR_VAL.test(b) ? `light-dark(${a}, ${b})` : pairDualColors(a, b))
       if (a === b) rootVars[k] = a
-      else if (IS_COLOR_VAL.test(a) && IS_COLOR_VAL.test(b)) rootVars[k] = `light-dark(${a}, ${b})`
+      else if (paired) rootVars[k] = paired
       else { rootVars[k] = a; darkOnly[k] = b }
     }
     return { rootVars, darkOnly }

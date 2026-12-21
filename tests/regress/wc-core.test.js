@@ -387,3 +387,40 @@ test('formAssociated syncs FormValue on directive _wc.value writes and setup ctx
   window.dmSetHost(el, 'value', 'after-remove')
   assert.deepStrictEqual(seen, ['init', 'typed'], 'sub() cleaned up on disconnect')
 })
+
+test('setPr normalizes null/undefined to empty string on form control .value (enabling ^rw on empty _wc props)', async () => {
+  const { window, document } = await page(`
+    <template data-m-wc="x-empty-rw" data-m-wc-props="value">
+      <input class="in" data-m-ex@.input^rw@_wc.value>
+    </template>
+    <x-empty-rw id="e1"></x-empty-rw>
+  `)
+  const host = document.getElementById('e1')
+  const inp = host.querySelector('input.in')
+  assert.strictEqual(inp.value, '', 'undefined _wc.value binds to empty string, not "undefined"')
+  window.dmSetHost(host, 'value', null)
+  assert.strictEqual(inp.value, '', 'null _wc.value binds to empty string, not "null"')
+  inp.value = 'abc'
+  inp.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.strictEqual(window.dmGetHost(host, 'value'), 'abc')
+})
+
+test('dmSetHost and ctx.set object form batch multiple host prop updates into one notification', async () => {
+  const { window, document } = await page('<div id="w"></div>')
+  let paints = 0, setBatch
+  window.dmWc('x-batch-host', '<span class="xy" data-m-ex:.="(wc.x || 0) + \',\' + (wc.y || 0)"></span>', {
+    setup(_host, { set, sub }) {
+      setBatch = set
+      sub('', () => { paints++ })
+    }
+  })
+  const el = document.createElement('x-batch-host')
+  document.getElementById('w').appendChild(el)
+  paints = 0
+  window.dmSetHost(el, { x: 10, y: 20 })
+  assert.strictEqual(paints, 1, 'dmSetHost(host, obj) batches multiple keys into one subscriber flush')
+  assert.strictEqual(el.querySelector('.xy').textContent, '10,20')
+  setBatch({ x: 30, y: 40 })
+  assert.strictEqual(paints, 2, 'ctx.set(obj) batches multiple keys into one subscriber flush')
+  assert.strictEqual(el.querySelector('.xy').textContent, '30,40')
+})

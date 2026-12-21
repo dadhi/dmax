@@ -271,6 +271,48 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   w3.dmTools.destroy()
   assert.strictEqual(obsLog.disconnected, 3, 'destroy disconnects all RUM observers')
 
+  // Dogfood fixes: re-entrant window.fetch wrapper (no recursion), JSON-only response capture, SSE classification without Accept header, and destroy preserving downstream applyDmaxPatchElements wrappers
+  const domChain = new JSDOM(`<!doctype html><body>
+    <main><div id="x">init</div></main>
+    <script>${dmax}</script>
+    <script>
+      window.fetch = async (u) => ({ ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'application/json' : null }, json: async () => ({ fallback: String(u) }) })
+    </script>
+    <script>${dmTools}</script>
+    <script>
+      const prevFetch = window.fetch.bind(window)
+      window.fetch = async (u, init) => {
+        if (String(u) === '/api/json-only') return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'application/json' : null }, json: async () => ({ hits: 3 }) }
+        if (String(u) === '/api/sse-no-accept') {
+          const enc = new TextEncoder()
+          return { ok: true, status: 200, headers: { get: (k) => /content-type/i.test(k) ? 'text/event-stream' : null }, body: new ReadableStream({ start(c) { c.enqueue(enc.encode('event: dm-signals\\ndata: {"ok":1}\\n\\n')); c.close() } }) }
+        }
+        return prevFetch(u, init)
+      }
+      const prevApply = window.applyDmaxPatchElements
+      window._downstreamCalls = 0
+      window.applyDmaxPatchElements = (a) => { window._downstreamCalls++; return prevApply(a) }
+    </script>
+  </body>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc })
+  const w4 = domChain.window
+  w4.ReadableStream = ReadableStream; w4.TextEncoder = TextEncoder; w4.TextDecoder = TextDecoder
+  await wait(30)
+  const rFall = await w4.fetch('/api/pass-through')
+  assert.strictEqual((await rFall.json()).fallback, '/api/pass-through', 'delegating window.fetch mock to prior wrapper does not recurse infinitely')
+  const rJson = await w4.fetch('/api/json-only')
+  assert.strictEqual((await rJson.json()).hits, 3, 'JSON-only mock response without .text() works cleanly')
+  const rSse = await w4.fetch('/api/sse-no-accept')
+  await rSse.body.getReader().read()
+  await wait(30)
+  const ev4 = w4.dmTools.getState().events
+  assert(ev4.some((e) => e.endpoint === '/api/json-only' && e.dir === 'in' && /"hits":3/.test(e.excerpt)), 'JSON-only response body captured in traffic log')
+  assert(ev4.some((e) => e.endpoint === '/api/sse-no-accept' && e.fromSse === true && e.kind === 'signal'), 'SSE stream frames tagged fromSse even without Accept header')
+  assert(w4.dmTools.getState().routes.some((r) => r.endpoint === '/api/sse-no-accept'), 'SSE route registered without Accept header')
+  w4.dmTools.destroy()
+  w4.applyDmaxPatchElements({ elements: '<div id="x">after-destroy</div>' })
+  assert.strictEqual(w4._downstreamCalls, 1, 'destroy preserves downstream applyDmaxPatchElements wrapper')
+  assert.strictEqual(w4.document.getElementById('x').textContent, 'after-destroy')
+
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))
   console.log('dmTools smoke test passed')
 })().catch((err) => {

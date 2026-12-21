@@ -54,7 +54,7 @@
   </style>
 </head>
 <body>
-  <main data-m-si='{"prompt":"","chat":{"tokens":0,"bytes":0,"status":"Ready","stopped":false}}'>
+  <main data-m-si='{"prompt":"","chat":{"tokens":0,"bytes":0,"status":"Ready"}}'>
     <header>
       <h1>Streaming AI Chat</h1>
       <p>One streaming <code>POST</code> (<code>data-m-post^form^stat._gen</code>) appending token deltas via <code>mode append</code> (~70 B per chunk, zero full-turn re-renders), live collapsible tool-call cards, instant <strong>Stop</strong> via <code>dm._gen.abort()</code>, and scroll-stickiness that yields when you scroll up.</p>
@@ -83,10 +83,10 @@
         </div>
         <div class="input-row">
           <textarea id="prompt-inp" name="prompt" rows="1" placeholder="Ask a question… (Enter to send, Shift+Enter for newline)" aria-label="Message"
-                    required data-m-ex:.value="dm.prompt" data-m-ex:prompt@.input="el.value"></textarea>
+                    required data-m-ex@.input^rw@prompt></textarea>
           <div class="act-btns">
             <button type="submit" id="send-btn" class="primary" data-m-ex:.disabled@_gen.busy>Send</button>
-            <button type="button" id="stop-btn" data-m-ex:.disabled@!_gen.busy data-m-ex:chat.status@.click="(dm._gen.abort(), 'Stopped')">Stop</button>
+            <button type="button" id="stop-btn" data-m-ex:.disabled@!_gen.busy data-m-ex:chat.status@.click="(dm._gen.abort?.(), 'Stopped')">Stop</button>
           </div>
         </div>
       </form>
@@ -115,7 +115,6 @@
         const chip = e.target.closest?.('[data-pick]')
         if (chip && !window.dm?._gen?.busy) {
           window.dmSet('prompt', chip.dataset.pick)
-          inp.value = chip.dataset.pick
           form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
           return
         }
@@ -154,14 +153,14 @@
           tool: 'bench_wire("dmax SSE deltas vs full JSON re-render")',
           toolResult: 'Delta frame: 68 B raw (~28 B brotli). Full state snapshot: 4.8 KB per tick.',
           text: 'Instead of shipping a client router, state store, markdown parser, and re-serializing the full conversation array on every token, the server streams tiny HTML delta frames over one POST response. Each token costs ~70 bytes, and Cancel is just AbortController via dm._gen.abort().',
-          code: '<form data-m-post^form^stat._gen@.submit^prevent="/api/chat">\n  <button data-m-ex:.disabled="_gen.busy">Send</button>\n  <button type="button" data-m-ex@.click="dm._gen.abort()">Stop</button>\n</form>'
+          code: '<form data-m-post^form^stat._gen@.submit^prevent="/api/chat">\n  <button type="submit" data-m-ex:.disabled@_gen.busy>Send</button>\n  <button type="button" data-m-ex@.click="dm._gen.abort()">Stop</button>\n</form>'
         },
         {
           match: /wc|component|snippet/i,
           tool: 'lookup_docs("data-m-wc template custom element")',
           toolResult: 'Zero-JS <template data-m-wc> with typed props + automatic wc.* subscriptions.',
           text: 'Declare a reusable component in plain HTML with <template data-m-wc>. Props coerce automatically (:num, :bool, :json), wc.* expressions auto-subscribe to per-host state, and Light DOM keeps native <form> and CSS @scope working out of the box.',
-          code: '<template data-m-wc="dm-badge" data-m-wc-props="count:num">\n  <button data-m-ex:_wc.count^inc@.click>\n    Clicks: <strong data-m-ex:.="wc.count"></strong>\n  </button>\n</template>'
+          code: '<template data-m-wc="dm-badge" data-m-wc-props="count:num">\n  <button type="button" data-m-ex:_wc.count^inc@.click>\n    Clicks: <strong data-m-ex:.="wc.count"></strong>\n  </button>\n</template>'
         }
       ]
 
@@ -175,7 +174,11 @@
       const streamChat = (prompt, signal) => {
         const id = ++turnId, ans = pickAnswer(prompt), words = ans.text.split(' ').map((w, i) => (i ? ' ' : '') + w)
         let bytes = 0, tokens = 0, timer = 0, over = 0
-        const stop = () => over || (over = 1, clearTimeout(timer), window.fakeServer.live--)
+        const stop = (aborted) => {
+          if (over) return
+          over = 1; clearTimeout(timer); window.fakeServer.live--
+          if (aborted) { const ft = document.getElementById(`asst-${id}-foot`); if (ft && ft.textContent === 'Streaming…') ft.textContent = `Stopped · ${tokens} tokens · ${bytes} B wire` }
+        }
         const push = (c, frame) => { bytes += enc.encode(frame).byteLength; c.enqueue(enc.encode(frame)) }
         const stepQueue = [
           // 1. Append user message + assistant skeleton with running tool card + clear prompt input
@@ -211,7 +214,7 @@
         return new ReadableStream({
           start(c) {
             window.fakeServer.live++
-            signal?.addEventListener('abort', () => { stop(); try { c.error(new DOMException('aborted', 'AbortError')) } catch (_) {} })
+            signal?.addEventListener('abort', () => { stop(true); try { c.error(new DOMException('aborted', 'AbortError')) } catch (_) {} })
             const next = () => {
               if (over) return
               if (!stepQueue.length) { stop(); c.close(); return }

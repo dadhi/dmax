@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>dmax — URL-synced filter, sort &amp; stateful reorder</title>
+  <title>dmax — URL-Synced Filter, Sort &amp; Stateful Reorder</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
@@ -24,6 +24,7 @@
     ::view-transition-group(.issue-row) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-emphasized) }
     @media (prefers-reduced-motion: reduce) { details::details-content { transition: none } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important } }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap }
+    .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   </style>
 </head>
 <body>
@@ -36,15 +37,15 @@
 
     <div class="bar">
       <input id="q-inp" type="search" placeholder="Filter issues…" aria-label="Filter issues"
-             data-m-ex:.value="dm.q" data-m-ex:q@.input="el.value">
+             data-m-ex@.input^rw@q>
       <select id="status-sel" aria-label="Filter by status"
-              data-m-ex:.value="dm.status" data-m-ex:status@.change="el.value">
+              data-m-ex@.change^rw@status>
         <option value="all">All statuses</option>
         <option value="open">Open</option>
         <option value="blocked">Blocked</option>
       </select>
       <select id="sort-sel" aria-label="Sort order"
-              data-m-ex:.value="dm.sort" data-m-ex:sort@.change="el.value">
+              data-m-ex@.change^rw@sort>
         <option value="votes">Sort: Most votes</option>
         <option value="title">Sort: Title A–Z</option>
       </select>
@@ -54,7 +55,8 @@
     <div class="url-pill">URL query: <strong id="url-out" data-m-ex:.@q@status@sort="location.search || '(default)'"></strong></div>
 
     <table>
-      <thead><tr><th>Issue (expand &amp; re-sort)</th><th>Status</th><th>Votes</th></tr></thead>
+      <caption class="sr-only">Issues</caption>
+      <thead><tr><th scope="col">Issue (expand &amp; re-sort)</th><th scope="col">Status</th><th scope="col">Votes</th></tr></thead>
       <tbody id="issues"><tr><td colspan="3" style="color:var(--muted)">Loading…</td></tr></tbody>
     </table>
   </main>
@@ -72,7 +74,7 @@
       { id: 5, title: 'Multipart FormData + SubmitEvent.submitter', status: 'blocked', votes: 7, note: 'Supports binary uploads and multi-button Save Draft / Publish forms.' }
     ]
 
-    const row = (it) => `<tr id="issue-${it.id}" data-m-si:_wc='{"open":false}' style="view-transition-name:issue-${it.id};view-transition-class:issue-row"><td><details data-m-ex@.^rw@_wc.open><summary>${esc(it.title)}</summary><p>${esc(it.note)}</p></details></td><td><span class="tag ${it.status}">${it.status}</span></td><td class="num"><strong class="v">${it.votes}</strong> <button type="button" data-m-post^vt@.click+q+status+sort="/api/issues/${it.id}/vote">+1</button></td></tr>`
+    const row = (it) => `<tr id="issue-${it.id}" data-m-si:_wc='{"open":false}' style="view-transition-name:issue-${it.id};view-transition-class:issue-row"><td><details data-m-ex@.^rw@_wc.open><summary>${esc(it.title)}</summary><p>${esc(it.note)}</p></details></td><td><span class="tag ${it.status}">${it.status}</span></td><td class="num"><strong class="v">${it.votes}</strong> <button type="button" aria-label="Upvote ${esc(it.title)}" data-m-post^vt@.click+q+status+sort="/api/issues/${it.id}/vote">+1</button></td></tr>`
 
     const render = (q, status, sort) => {
       const needle = (q || '').trim().toLowerCase()

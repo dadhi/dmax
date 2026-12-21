@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>dmax — contacts: edit in a dialog</title>
+  <title>dmax — Contacts: Edit in a Dialog</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
     dialog { border: 1px solid var(--line); border-radius: var(--radius-2); padding: 1rem 1.25rem; background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-2); opacity: 0; transition: opacity var(--dur-base), transform var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
-    dialog::backdrop { background: oklch(15% .02 257 / 0); transition: background var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
+    dialog:modal { max-height: 90dvh; overflow: auto; overscroll-behavior: contain }
+    dialog::backdrop { background: oklch(15% .02 257 / 0); overscroll-behavior: contain; transition: background var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
     dialog[open] { opacity: 1; transform: none }
     dialog[open]::backdrop { background: oklch(15% .02 257 / .5) }
     @starting-style { dialog[open] { opacity: 0 } dialog[open]::backdrop { background: oklch(15% .02 257 / 0) } }
@@ -24,15 +25,17 @@
     <p>Edit and validation in one dialog, as in Datastar's <a href="https://data-star.dev/examples/click_to_edit">click to edit</a> and <a href="https://data-star.dev/examples/inline_validation">inline validation</a>. Opening, closing, focus and Esc belong to the platform (<code>&lt;dialog&gt;</code> with <code>commandfor</code>, available in all engines since Dec 2025), so dmax only fills the form and saves it. <code>required</code>, <code>type=email</code> and <code>minlength</code> are client rules with no request: the one rule only the server knows (a taken email) costs one request per pause, not one per keystroke. 14 lines of page markup plus a 7-line form fragment from the server, and none for the dialog logic.</p>
     <p>Read <code>data-m-ex:.set-custom-validity@err.email="val || ''"</code> as: whenever signal <code>err.email</code> changes, call <code>setCustomValidity</code> on this input with its message, so the browser blocks Save and styles the field.</p>
 
-    <table>
-      <caption>Contacts</caption>
-      <thead><tr><th>Name</th><th>Email</th><th>Actions</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="3">Loading…</td></tr></tbody>
-    </table>
+    <div class="card" style="padding:.25rem .75rem">
+      <table>
+        <caption>Contacts</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Actions</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="3">Loading…</td></tr></tbody>
+      </table>
+    </div>
     <p id="toast" role="status"></p>
 
     <!-- a morph strips an open attribute the browser set, so the server never patches the dialog itself, only the form inside it -->
-    <dialog id="edit" aria-labelledby="edit-title" closedby="any">
+    <dialog id="edit" aria-label="Edit contact" closedby="any">
       <p hidden data-m-sh^hidden@_load.busy>Loading…</p>
       <div data-m-ex:.hidden@_load.busy><form id="edit-form" method="dialog"></form></div>
     </dialog>
@@ -46,15 +49,21 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
     const contacts = [['Ada Park', 'ada.park'], ['Ben Ito', 'ben.ito'], ['Cleo Rossi', 'cleo.rossi'], ['Dev Cole', 'dev.cole'], ['Eli Nair', 'eli.nair']]
       .map(([name, email], i) => ({ id: i + 1, name, email: email + '@example.test' }))
-    const row = (c) => `<tr id="c${c.id}"><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td><button aria-label="Edit ${esc(c.name)}" commandfor="edit" command="show-modal" data-m-get^stat._load@.click="/api/contacts/${c.id}/form">Edit</button></td></tr>`
+    const row = (c) => `<tr id="c${c.id}"><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td><button type="button" aria-label="Edit ${esc(c.name)}" commandfor="edit" command="show-modal" data-m-get^stat._load@.click="/api/contacts/${c.id}/form">Edit</button></td></tr>`
     const form = (c) => `<form id="edit-form" method="dialog" data-m-put^form@.submit="/api/contacts/${c.id}">
       <h2 id="edit-title">Edit contact</h2>
       <label>Name <input name="name" value="${esc(c.name)}" required minlength="2" data-m-ex@_load.busy="val || el.focus()"></label>
       <label>Email <input name="email" type="email" value="${esc(c.email)}" required
         data-m-post^form^debounce.300@.input="/api/contacts/${c.id}/check" data-m-ex:.set-custom-validity@err.email="val || ''"></label>
       <output data-m-ex:.@err.email></output>
-      <button>Save</button> <button type="button" commandfor="edit" command="close">Cancel</button>
+      <div class="row"><button type="submit" class="primary">Save</button> <button type="button" commandfor="edit" command="close">Cancel</button></div>
     </form>`.replace(/\n\s*/g, ' ') // a dm-elements field is one line
+    // Graceful fallbacks for browsers without Invoker Commands or dialog[closedby="any"]
+    if (!('commandForElement' in HTMLButtonElement.prototype)) document.addEventListener('click', (e) => {
+      const b = e.target.closest?.('[commandfor]'), t = b && document.getElementById(b.getAttribute('commandfor'))
+      if (t) { const c = b.getAttribute('command'); if (c === 'show-modal') t.showModal?.(); else if (c === 'close') t.close?.() }
+    })
+    if (!('closedBy' in HTMLDialogElement.prototype)) document.getElementById('edit')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close?.() })
     const takenBy = (id, email) => contacts.find((c) => c.id !== id && c.email === email.toLowerCase())
     const toast = (text) => sse('dm-element', `<p id="toast" role="status">${text}</p>`)
 

@@ -419,7 +419,7 @@
         } else if (typeof obj.setProperty === 'function' && !(prop in obj)) {
           const cssVar = prop[0] === '-' ? prop : '--' + toName(prop, 0)
           if (obj.getPropertyValue(cssVar) !== '' + val) obj.setProperty(cssVar, val)
-        } else if (valChangedDeep(cur, val)) obj[prop] = val
+        } else { const nv = val == null && prop === 'value' && (obj.tagName === 'INPUT' || obj.tagName === 'TEXTAREA' || obj.tagName === 'SELECT') ? '' : val; if (valChangedDeep(cur, nv)) obj[prop] = nv }
       } catch (e) { logErr('set property:', e.message, tar, el) }
       return obj[prop]
     }
@@ -1160,7 +1160,7 @@
     }
     const splitHostPath = (p) => String(p).split('.').map(s => RE_DIGITS.test(s) ? s : toName(s, 1))
     const dmGetHost = (host, path) => !host ? undefined : !path ? host._wc : getPrVal(host._wc, splitHostPath(path))
-    const dmSetHost = (host, path, val) => !host ? (logErr('dmSetHost: host required'), null) : (setSiAndNotifySubsNDeep('dmSetHost', mkSi(WC_HOST_ROOT, path ? splitHostPath(path) : null), val, host), val)
+    const dmSetHost = (host, path, val) => !host ? (logErr('dmSetHost: host required'), null) : isPlainObj(path) ? dmBatch(() => { for (const k in path) if (hasOwn(path, k)) dmSetHost(host, k, path[k]); return path }) : (setSiAndNotifySubsNDeep('dmSetHost', mkSi(WC_HOST_ROOT, path ? splitHostPath(path) : null), val, host), val)
     const dmIt = (el, dKey) => {
       const it = parseCached(dKey), tr = it[TRIG][0], adds = it[ADD]
       if (!tr?.isSi) return logErr('dmIt needs a signal trigger:', dKey)

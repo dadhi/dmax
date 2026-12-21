@@ -773,8 +773,8 @@
   const installFetchHook = () => {
     origHandles.fetchDesc = Object.getOwnPropertyDescriptor(win, 'fetch')
     origHandles.innerFetch = win.fetch
-    const wrappedFetch = async (url, init = {}) => {
-      const fn = origHandles.innerFetch
+    const fetchChain = [win.fetch]
+    const runInstrumented = async (fn, url, init = {}) => {
       if (typeof fn !== 'function') throw new TypeError('fetch is not a function')
       const method = (init.method || 'GET').toUpperCase(), urlStr = String(url), ep = normEndpoint(urlStr), hdrs = init.headers || {}
       const wantsSse = /text\/event-stream/i.test(String(typeof hdrs.get === 'function' ? hdrs.get('accept') : (hdrs.accept || hdrs.Accept || '')))
@@ -798,7 +798,7 @@
 
       const durMs = +(nowMs() - t0).toFixed(1), ct = String(res?.headers?.get?.('content-type') || '')
       const isSseCt = ct.includes('text/event-stream'), hasStream = !!(res?.body && typeof res.body.tee === 'function')
-      const isSseStream = isSseCt && hasStream && (wantsSse || typeof res.text !== 'function')
+      const isSseStream = isSseCt && hasStream
       const status = res?.status ?? 200, isHttpErr = status >= 400 || res?.ok === false
       const meta = { kind: isHttpErr ? 'error' : isSseStream ? 'sse' : kind, isSseStream, isSseCt, method, url: urlStr, endpoint: ep, status, durMs, sourceEl: srcEl }
 
@@ -814,9 +814,10 @@
           scheduleRender()
         }
         if (typeof res.clone === 'function') try { res.clone().text().then(enrich).catch(() => {}) } catch (_) {}
-        if (typeof res.text === 'function') {
-          const origText = res.text.bind(res), origJson = typeof res.json === 'function' ? res.json.bind(res) : null
-          const ov = { text: async () => { const txt = await origText(); enrich(txt); return txt } }
+        if (typeof res.text === 'function' || typeof res.json === 'function') {
+          const origText = typeof res.text === 'function' ? res.text.bind(res) : null, origJson = typeof res.json === 'function' ? res.json.bind(res) : null
+          const ov = {}
+          if (origText) ov.text = async () => { const txt = await origText(); enrich(txt); return txt }
           if (origJson) ov.json = async () => { const data = await origJson(); enrich(JSON.stringify(data)); return data }
           return proxyRes(res, ov)
         }
@@ -827,19 +828,18 @@
         tapSseStream(forTools, meta)
         return proxyRes(res, { body: forApp })
       }
-      if (res && typeof res.text === 'function') {
-        const origText = res.text.bind(res), origJson = typeof res.json === 'function' ? res.json.bind(res) : null
+      if (res && (typeof res.text === 'function' || typeof res.json === 'function')) {
+        const origText = typeof res.text === 'function' ? res.text.bind(res) : null, origJson = typeof res.json === 'function' ? res.json.bind(res) : null
         let observed = false
-        const ov = {
-          text: async () => {
-            const txt = await origText()
-            if (!observed) {
-              observed = true
-              if (isSseCt) emitSseText(txt, meta)
-              else recordEvent({ dir: 'in', kind: ct.includes('text/html') ? 'morph' : meta.kind, method, url: urlStr, endpoint: ep, status: meta.status, bytes: utf8Len(txt), targets: ct.includes('text/html') ? extractHtmlTargets(txt, '') : [], excerpt: clip(txt, 60), payload: txt, durMs, sourceEl: srcEl })
-            }
-            return txt
+        const ov = {}
+        if (origText) ov.text = async () => {
+          const txt = await origText()
+          if (!observed) {
+            observed = true
+            if (isSseCt) emitSseText(txt, meta)
+            else recordEvent({ dir: 'in', kind: ct.includes('text/html') ? 'morph' : meta.kind, method, url: urlStr, endpoint: ep, status: meta.status, bytes: utf8Len(txt), targets: ct.includes('text/html') ? extractHtmlTargets(txt, '') : [], excerpt: clip(txt, 60), payload: txt, durMs, sourceEl: srcEl })
           }
+          return txt
         }
         if (origJson) ov.json = async () => {
           const data = await origJson()
@@ -850,14 +850,39 @@
       }
       return res
     }
-    try { Object.defineProperty(win, 'fetch', { configurable: true, get: () => wrappedFetch, set: (fn) => { origHandles.innerFetch = fn } }) }
-    catch (_) { win.fetch = wrappedFetch }
+    // Each stack slot gets its own wrapper so concurrent fetches never collide and mock -> realFetch delegation falls straight through to the prior layer.
+    const mkWrapper = (idx) => {
+      const w = (url, init = {}) => {
+        const fn = fetchChain[idx]
+        if (!alive || idx < fetchChain.length - 1) {
+          if (typeof fn !== 'function') return Promise.reject(new TypeError('fetch is not a function'))
+          return fn.call(win, url, init)
+        }
+        return runInstrumented(fn, url, init)
+      }
+      w._dmt = 1
+      return w
+    }
+    let topWrapper = mkWrapper(0)
+    try {
+      Object.defineProperty(win, 'fetch', {
+        configurable: true,
+        get: () => topWrapper,
+        set: (fn) => {
+          if (fn && fn._dmt) return
+          origHandles.innerFetch = fn
+          fetchChain.push(fn)
+          topWrapper = mkWrapper(fetchChain.length - 1)
+        }
+      })
+    } catch (_) { win.fetch = topWrapper }
   }
 
   const installDmaxHooks = () => {
     if (typeof globalThis.applyDmaxPatchElements === 'function' && !origHandles.applyEls) {
       origHandles.applyEls = globalThis.applyDmaxPatchElements
-      globalThis.applyDmaxPatchElements = (args) => {
+      origHandles.wrappedEls = globalThis.applyDmaxPatchElements = (args) => {
+        if (!alive) return origHandles.applyEls(args)
         const t0 = nowMs(), out = origHandles.applyEls(args), ms = +(nowMs() - t0).toFixed(2)
         const raw = args?.html || args?.dmElements || args?.dmElement || args?.elements || ''
         const targets = extractHtmlTargets(raw, args?.selector || '')
@@ -873,7 +898,8 @@
     }
     if (typeof globalThis.applyDmaxPatchSigs === 'function' && !origHandles.applySigs) {
       origHandles.applySigs = globalThis.applyDmaxPatchSigs
-      globalThis.applyDmaxPatchSigs = (dKey, args) => {
+      origHandles.wrappedSigs = globalThis.applyDmaxPatchSigs = (dKey, args) => {
+        if (!alive) return origHandles.applySigs(dKey, args)
         const out = origHandles.applySigs(dKey, args), raw = args?.dmSignals || '', recent = state.events[0]
         if (raw && !(recent && recent.sseEvent === 'dm-signals' && Date.now() - recent.ts < 80)) {
           recordEvent({ dir: 'in', kind: 'signal', sseEvent: 'dm-signals', method: 'SIG', url: dKey || 'direct', endpoint: '/signals/direct', bytes: utf8Len(raw), excerpt: clip(raw, 60), payload: raw })
@@ -2083,8 +2109,8 @@
       if (onSrvUp) win.removeEventListener('pointerup', onSrvUp)
       doc.removeEventListener('wheel', onVoidWheel); doc.removeEventListener('dblclick', onVoidDblClick); doc.removeEventListener('contextmenu', onVoidCtx); doc.removeEventListener('keydown', onKey); doc.removeEventListener('selectstart', onSelectStart)
       hostEl?.remove(); hostEl = shadow = null; doc.getElementById('dm-tools-stage-css')?.remove()
-      if (origHandles.applyEls) globalThis.applyDmaxPatchElements = origHandles.applyEls
-      if (origHandles.applySigs) globalThis.applyDmaxPatchSigs = origHandles.applySigs
+      if (origHandles.applyEls && globalThis.applyDmaxPatchElements === origHandles.wrappedEls) globalThis.applyDmaxPatchElements = origHandles.applyEls
+      if (origHandles.applySigs && globalThis.applyDmaxPatchSigs === origHandles.wrappedSigs) globalThis.applyDmaxPatchSigs = origHandles.applySigs
       if (origHandles.fetchDesc) Object.defineProperty(win, 'fetch', origHandles.fetchDesc)
       else if (origHandles.innerFetch) win.fetch = origHandles.innerFetch
       delete globalThis.dmTools

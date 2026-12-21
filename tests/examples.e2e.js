@@ -51,7 +51,9 @@ async function load(name, query = '', { scaleInterval = 1, shared = { store: {},
       })
       // two tabs of one browser share storage and a channel
       win.BroadcastChannel = class { constructor() { bus.add(this) } postMessage(data) { for (const c of bus) if (c !== this) setTimeout(() => c.onmessage && c.onmessage({ data }), 0) } }
-      Object.defineProperty(win, 'localStorage', { value: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => (store[k] = String(v)) } })
+      const sess = {}
+      Object.defineProperty(win, 'localStorage', { value: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => (store[k] = String(v)), removeItem: (k) => delete store[k] } })
+      Object.defineProperty(win, 'sessionStorage', { value: { getItem: (k) => (k in sess ? sess[k] : null), setItem: (k, v) => (sess[k] = String(v)), removeItem: (k) => delete sess[k] } })
       // record every request the page's fake server answers
       let impl
       Object.defineProperty(win, 'fetch', { configurable: true, get: () => impl, set: (f) => { impl = (u, i = {}) => (calls.push([i.method || 'GET', String(u), i.body ?? null]), f(u, i)) } })
@@ -361,22 +363,22 @@ const pages = {
     const p = await load('wc-inline-edit', '?ms=120')
     const { window, document, calls, fire, key, $, $$ } = p
     await until(() => $$('dm-inline-edit').length === 4)
-    const host = (id) => $(`#item-${id} dm-inline-edit`), span = (id) => host(id).querySelector('span'), input = (id) => host(id).querySelector('input'), form = (id) => $(`#item-${id} form`)
-    const edit = async (id, text) => { span(id).dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })); await sleep(0); assert.strictEqual(document.activeElement, input(id), 'focus moves to the input'); if (text != null) input(id).value = text }
+    const host = (id) => $(`#item-${id} dm-inline-edit`), trigger = (id) => host(id).querySelector('button'), input = (id) => host(id).querySelector('input'), form = (id) => $(`#item-${id} form`)
+    const edit = async (id, text) => { trigger(id).dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true })); await sleep(0); assert.strictEqual(document.activeElement, input(id), 'focus moves to the input'); if (text != null) input(id).value = text }
     const patches = () => calls.filter((c) => c[0] === 'PATCH')
 
     // 1. declared by the template; each host shows its value
     assert(window.customElements.get('dm-inline-edit'))
-    assert.deepStrictEqual($$('dm-inline-edit span').map((s) => s.textContent), ['Blue mug', 'Wool scarf', 'Desk lamp', 'Notebook'])
+    assert.deepStrictEqual($$('dm-inline-edit button').map((s) => s.textContent), ['Blue mug', 'Wool scarf', 'Desk lamp', 'Notebook'])
 
     // 2. double-click starts editing
     await edit(7)
     assert.strictEqual(input(7).hidden, false)
     assert.strictEqual(input(7).value, 'Blue mug')
-    assert.strictEqual(span(7).hidden, true)
+    assert.strictEqual(trigger(7).hidden, true)
 
     // 3. a change is posted; the shown name waits for the server
-    const [s7, i7] = [span(7), input(7)]
+    const [s7, i7] = [trigger(7), input(7)]
     input(7).value = 'Blue mug XL'
     fire(input(7), 'change'); fire(input(7), 'blur') // the browser fires both when focus leaves
     assert.deepStrictEqual(patches().map((c) => c.slice(0, 3)), [['PATCH', '/api/items/7', 'title=Blue+mug+XL']])
@@ -386,7 +388,7 @@ const pages = {
     // 4. the answer morphs the host attribute only: same nodes, new value, not busy
     await until(() => host(7).getAttribute('value') === 'Blue mug XL')
     assert.strictEqual(s7.textContent, 'Blue mug XL')
-    assert.strictEqual(span(7), s7)
+    assert.strictEqual(trigger(7), s7)
     assert.strictEqual(input(7), i7)
     assert.strictEqual(form(7).hasAttribute('aria-busy'), false)
     assert.strictEqual($('#toast').textContent, 'Saved')
@@ -398,43 +400,55 @@ const pages = {
     assert.strictEqual(esc.defaultPrevented, true)
     assert.strictEqual(calls.length, n)
     assert.strictEqual(input(8).hidden, true)
-    assert.strictEqual(span(8).textContent, 'Wool scarf')
-    assert.strictEqual(document.activeElement, span(8))
-    // Enter on the name starts editing too
-    // the Enter's default action would land on the now-focused input and submit the form natively
-    assert.strictEqual(key(span(8), 'Enter').defaultPrevented, true)
+    assert.strictEqual(trigger(8).textContent, 'Wool scarf')
+    assert.strictEqual(document.activeElement, trigger(8))
+    // Enter and Space on the native button start editing too
+    assert.strictEqual(key(trigger(8), 'Enter').defaultPrevented, true)
     await sleep(0)
     assert.strictEqual(input(8).hidden, false)
     assert.strictEqual(document.activeElement, input(8))
     key(input(8), 'Enter')
+    assert.strictEqual(input(8).hidden, true)
+    assert.strictEqual(key(trigger(8), ' ').defaultPrevented, true)
+    await sleep(0)
+    assert.strictEqual(input(8).hidden, false)
+    key(input(8), 'Escape')
     assert.strictEqual(input(8).hidden, true)
 
     // 6. the server refuses an empty name: toast only, name unchanged
     await edit(9, '  ')
     fire(input(9), 'change'); fire(input(9), 'blur')
     await until(() => $('#toast').textContent === "Name can't be empty")
-    assert.strictEqual(span(9).textContent, 'Desk lamp')
+    assert.strictEqual(trigger(9).textContent, 'Desk lamp')
 
     // 7. two rows save at the same time
     await edit(8, 'Wool scarf L'); fire(input(8), 'change'); fire(input(8), 'blur')
     await edit(10, 'Notebook A5'); fire(input(10), 'change'); fire(input(10), 'blur')
     assert.strictEqual(form(8).getAttribute('aria-busy'), 'true')
     assert.strictEqual(form(10).getAttribute('aria-busy'), 'true')
-    await until(() => span(8).textContent === 'Wool scarf L' && span(10).textContent === 'Notebook A5')
+    await until(() => trigger(8).textContent === 'Wool scarf L' && trigger(10).textContent === 'Notebook A5')
     assert.strictEqual(patches().length, 4)
     p.finish()
   },
 
   async index() {
     const p = await load('index')
-    const { $, $$, window } = p
+    const { $, $$, window, document } = p
     assert($('nav.dm-ex-nav'), 'gallery injects shared nav bar')
+    assert.strictEqual($('.dm-ex-tools'), null, 'gallery index omits DevTools button')
     const cards = $$('#ex-gallery .ex-card')
+    const onDisk = fs.readdirSync(path.join(__dirname, '..', 'examples')).filter((f) => f.endsWith('.html') && f !== 'index.html').sort()
+    const inManifest = Array.from(window.dmExamples.items, (it) => it.file).sort()
     assert.strictEqual(cards.length, window.dmExamples.items.length, 'gallery renders every manifest example')
-    assert(cards.length >= 10, 'gallery includes all 10 examples')
-    for (const it of window.dmExamples.items) {
-      assert(fs.existsSync(path.join(__dirname, '..', 'examples', it.file)), `manifest file exists: ${it.file}`)
-    }
+    assert.deepStrictEqual(inManifest, onDisk, 'nav.js manifest has exact 1:1 parity with examples/*.html on disk')
+    // Theme toggle flips data-theme and persists
+    const thBtn = $('.dm-ex-theme')
+    assert(thBtn, 'shared nav renders theme toggle button')
+    thBtn.click()
+    assert.strictEqual(document.documentElement.dataset.theme, 'dark')
+    assert.strictEqual(window.localStorage.getItem('dmax.ex.theme'), 'dark')
+    thBtn.click()
+    assert.strictEqual(document.documentElement.dataset.theme, 'light')
     p.finish()
   },
 
@@ -502,7 +516,10 @@ const pages = {
     assert(window.dmTools, 'devtools-xray loads dmTools')
     $('#cat-refresh').click()
     $('#deploy-btn').click()
-    await until(() => window.dmTools.getState().events.length >= 4)
+    $('#ping-health').click()
+    await until(() => window.dmTools.getState().events.length >= 6)
+    const routes = window.dmTools.getState().routes.map((r) => r.endpoint)
+    assert(routes.includes('/api/catalog') && routes.includes('/api/deploy') && routes.includes('/api/health'), 'dmTools captured all routes with zero fetch recursion')
     window.dmTools.set3d(true)
     await until(() => document.documentElement.classList.contains('dm-tools-3d'))
     window.dmTools.destroy()
@@ -542,10 +559,13 @@ const pages = {
     assert.strictEqual(det.open, true, 'open <details> checklist survived cross-column move')
     key($('#card-103 .drag-handle'), ' ')
 
-    // 3. Now In Progress has room (2/3): add a new card to Backlog
+    // 3. Now In Progress has room (2/3): add a new card to Backlog, verify input clears and Reset restores 6 cards
     $('input[name="title"]').value = 'Ship Kanban DnD'
     p.fire($('.add-form'), 'submit')
     await until(() => $$('.kcard').length === 7 && /Ship Kanban DnD/.test($('#board').textContent))
+    await until(() => $('input[name="title"]').value === '')
+    $('#reset-board').click()
+    await until(() => $$('.kcard').length === 6)
     p.finish()
   },
 
@@ -571,6 +591,7 @@ const pages = {
     await sleep(120)
     assert.strictEqual(p2.window.fakeServer.live, 0, 'server stopped generator timer on abort')
     assert.strictEqual(p2.$('#asst-1-out').textContent, snap, 'no further tokens arrived after Stop')
+    assert(/Stopped/.test(p2.$('#asst-1-foot').textContent), 'aborted turn footer shows Stopped')
     p2.finish()
     p.finish()
   },
@@ -599,6 +620,13 @@ const pages = {
     assert.strictEqual($('#cmdk').hasAttribute('open'), false, 'running command closes dialog')
     assert.strictEqual(hlMap.has('cmdk-match'), false, 'closing dialog clears CSS.highlights')
     await until(() => /Toggle layout density/.test($('#cmd-log').textContent))
+    // 3. Opening via button works and --theme-toggle delegates to shared theme state
+    $('#open-cmdk').click()
+    assert.strictEqual($('#cmdk').hasAttribute('open'), true)
+    inp.value = 'theme'; fire(inp, 'input')
+    await until(() => $$('.cmdk-opt').length === 1 && $('.cmdk-opt').dataset.cmd === '--theme-toggle')
+    key(inp, 'Enter')
+    await until(() => p.document.documentElement.dataset.theme === 'dark')
     p.finish()
   },
 
@@ -620,7 +648,12 @@ const pages = {
     await until(() => dm.step === '2' && $('#w-kv'))
     assert.strictEqual($('#w-reg'), null, 'container fields omitted for worker branch')
 
-    // 3. Edit KV namespace, click Back (preserves draft!), then Forward to Step 2 and Step 3 Review
+    // 3. Edit KV namespace, test browser Back (popstate) restores Step 1, then Forward to Step 2 and Step 3 Review
+    $('#w-kv').value = 'tokens-kv'
+    p.window.dispatchEvent(new p.window.PopStateEvent('popstate'))
+    await until(() => dm.step === '1' && $('#w-name'))
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '2' && $('#w-kv'))
     $('#w-kv').value = 'tokens-kv'
     $('#back-btn').click()
     await until(() => dm.step === '1' && $('#w-name'))
@@ -645,10 +678,14 @@ const pages = {
     assert.strictEqual(dm.perf.domRows, 50, 'DOM stays capped at 50 rows')
     assert.strictEqual($$('#mkt-rows svg.spark').length, 50, 'every visible row renders an inline 16-tick SVG sparkline')
 
-    // 1. Live sparse SSE ticks update visible rows without rebuilding all 50 rows
+    // 1. Live sparse SSE ticks update visible rows without rebuilding all 50 rows, and HUD DOM renders real numbers
     const beforeTicks = dm.perf.ticks
     await until(() => dm.perf.ticks >= beforeTicks + 2)
     assert(dm.perf.wireB > 0 && dm.perf.wireB < 8000, 'sparse SSE tick streams only changed visible rows')
+    const hudNums = $$('.hud strong').map((el) => el.textContent)
+    assert.strictEqual(hudNums[1], '50', 'HUD renders domRows (not blank from camelCase attr)')
+    assert(/^\d+(\.\d+)? ms$/.test(hudNums[2]), 'HUD renders morphMs')
+    assert(/^[1-9]\d* B$/.test(hudNums[3]), 'HUD renders live wireB')
 
     // 2. Pause stops server stream cleanly
     $('#pause-btn').click()
@@ -659,13 +696,15 @@ const pages = {
     await until(() => dm.sort === 'price' && $('#mkt-rows tr .sym').textContent === 'BTCUSD')
     assert.strictEqual($('button[command="--sort-price"]').closest('th').getAttribute('aria-sort'), 'descending')
 
-    // 4. Search narrows 10,000 rows to NVDA; star toggle updates row via single-<tr> POST
+    // 4. Search narrows 10,000 rows to NVDA; star toggle updates row via single-<tr> POST; Reset restores all 50 rows
     const q = $('#q-inp')
     q.value = 'NVDA'; fire(q, 'input')
     await until(() => $$('#mkt-rows tr').length === 1 && $('#mkt-rows tr .sym').textContent === 'NVDA')
     const star = $('#mkt-rows .star-btn'), was = star.getAttribute('aria-pressed')
     star.click()
     await until(() => $('#mkt-rows .star-btn').getAttribute('aria-pressed') !== was)
+    $('#reset-filters').click()
+    await until(() => $$('#mkt-rows tr').length === 50 && dm.q === '')
     p.finish()
   }
 }

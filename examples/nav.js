@@ -66,8 +66,9 @@
       .dm-ex-sep,.dm-ex-grp{color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-cur{font-weight:600}
       .dm-ex-actions{display:flex;align-items:center;gap:.45rem;margin-inline-start:auto;flex-shrink:0}
-      .dm-ex-btn{display:inline-flex;align-items:center;gap:.25rem;padding:.25rem .55rem;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--surface-2,var(--panel,#fff));color:var(--ink,#1e293b);font-size:12.5px;white-space:nowrap;cursor:pointer}
+      .dm-ex-btn{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-inline-size:28px;min-block-size:28px;padding:.25rem .55rem;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--surface-2,var(--panel,#fff));color:var(--ink,#1e293b);font-size:12.5px;white-space:nowrap;cursor:pointer}
       .dm-ex-btn:hover{border-color:var(--accent,#2563eb)}
+      .dm-ex-btn[aria-pressed='true']{border-color:var(--accent,#2563eb);background:var(--accent-soft,rgba(37,99,235,.12))}
       .dm-ex-btn[aria-disabled='true']{opacity:.4;pointer-events:none}
       .dm-ex-menu{position:relative}
       .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
@@ -83,12 +84,14 @@
       .dm-ex-nav.has-fab .dm-ex-drop{inline-size:min(20rem,calc(100vw - 5.75rem))}
       .dm-ex-drop h4{margin:0 0 .25rem;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-drop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-      .dm-ex-drop li a{display:block;padding:.28rem .45rem;border-radius:6px;font-size:12.5px}
+      .dm-ex-drop li a{display:flex;align-items:center;min-block-size:28px;padding:.28rem .45rem;border-radius:6px;font-size:12.5px}
       .dm-ex-drop li a:hover{background:var(--surface-2,rgba(37,99,235,.08))}
       .dm-ex-drop li a[aria-current='page']{background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--accent,#2563eb));font-weight:600}
-      .dm-ex-pager{max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 1rem;padding:.85rem 0 0;border-block-start:1px solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
+      .dm-ex-pager{inline-size:100%;max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 3.75rem;padding:.85rem 0 0;border-block-start:1px solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
       .dm-ex-pager a{color:var(--accent,#2563eb);text-decoration:none}
       .dm-ex-pager a:hover{text-decoration:underline}
+      dm-style-panel,mx-style-panel{--dm-style-top:3.5rem}
+      html.dm-tools-3d dm-style-panel,html.dm-tools-3d mx-style-panel{display:none!important}
     `
     document.head.appendChild(st)
   }
@@ -105,15 +108,15 @@
   nav.innerHTML = `<div class="dm-ex-nav-in">
     <div class="dm-ex-crumb">
       <a class="dm-ex-brand" href="../index.html">dmax</a>
-      <span class="dm-ex-sep">/</span>
+      <span class="dm-ex-sep" aria-hidden="true">/</span>
       <a href="./index.html"${curFile === 'index.html' ? ' aria-current="page"' : ''}>Examples</a>
-      ${cur ? `<span class="dm-ex-sep">/</span><span class="dm-ex-grp">${esc(cur.group)}</span><span class="dm-ex-sep">/</span><span class="dm-ex-cur">${esc(cur.title)}</span>` : ''}
+      ${cur ? `<span class="dm-ex-sep" aria-hidden="true">/</span><span class="dm-ex-grp">${esc(cur.group)}</span><span class="dm-ex-sep" aria-hidden="true">/</span><span class="dm-ex-cur">${esc(cur.title)}</span>` : ''}
     </div>
     <div class="dm-ex-actions">
-      <button type="button" class="dm-ex-btn dm-ex-tools" title="Launch dmax DevTools &amp; 3D X-Ray">⚡</button>
+      ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Toggle dmax DevTools and 3D X-Ray" aria-pressed="false" title="Launch dmax DevTools &amp; 3D X-Ray (Shift+click to unload)"><span aria-hidden="true">⚡</span></button>`}
       ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
-      ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` title="Previous: ${esc(prev.title)}"` : ' aria-disabled="true" tabindex="-1"'}>←</a>
-      <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` title="Next: ${esc(next.title)}"` : ' aria-disabled="true" tabindex="-1"'}>→</a>` : ''}
+      ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` aria-label="Previous example: ${esc(prev.title)}" title="Previous: ${esc(prev.title)}"` : ' aria-label="No previous example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">←</span></a>
+      <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` aria-label="Next example: ${esc(next.title)}" title="Next: ${esc(next.title)}"` : ' aria-label="No next example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">→</span></a>` : ''}
       ${hasPop
         ? `<button type="button" class="dm-ex-btn dm-ex-menu-btn" popovertarget="dm-ex-drop">Examples ▾</button><div id="dm-ex-drop" class="dm-ex-drop" popover="auto">${menuHtml}</div>`
         : `<details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>`}
@@ -142,14 +145,30 @@
   }
 
   const toolsBtn = nav.querySelector('.dm-ex-tools')
+  const syncToolsPressed = (on) => toolsBtn && toolsBtn.setAttribute('aria-pressed', String(!!on))
   const loadTools = (openNow) => {
-    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) { if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(toolsBtn); return }
+    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) {
+      syncToolsPressed(true)
+      if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(toolsBtn)
+      return
+    }
     const s = Object.assign(document.createElement('script'), { id: 'dm-tools-js', src: '../dm-tools.js' })
-    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn) }
+    s.onload = () => { syncToolsPressed(true); if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn) }
     document.head.appendChild(s)
   }
-  if (toolsBtn) toolsBtn.addEventListener('click', () => { try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {} loadTools(true) })
-  if (location.search.includes('devtools') || (() => { try { return sessionStorage.getItem('dm-tools.on') === '1' } catch (_) { return false } })()) loadTools(false)
+  if (toolsBtn) {
+    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) syncToolsPressed(true)
+    toolsBtn.addEventListener('click', (e) => {
+      if (e.shiftKey && globalThis.dmTools) {
+        globalThis.dmTools.destroy(); document.getElementById('dm-tools-js')?.remove()
+        try { sessionStorage.removeItem('dm-tools.on') } catch (_) {}
+        syncToolsPressed(false); return
+      }
+      try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {}
+      loadTools(true)
+    })
+  }
+  if (curFile !== 'index.html' && (location.search.includes('devtools') || (() => { try { return sessionStorage.getItem('dm-tools.on') === '1' } catch (_) { return false } })())) loadTools(false)
 
   if (hasPop) {
     const drop = nav.querySelector('#dm-ex-drop'), btn = nav.querySelector('.dm-ex-menu-btn')
@@ -174,7 +193,10 @@
     pager.innerHTML = `<span>${prev ? `<a href="./${prev.file}">← ${esc(prev.title)}</a>` : ''}</span>`
       + `<a href="./index.html">All examples</a>`
       + `<span>${next ? `<a href="./${next.file}">${esc(next.title)} →</a>` : ''}</span>`
-    ;(document.querySelector('main') || document.body).appendChild(pager)
+    const mainEl = document.querySelector('main')
+    const afterFooter = mainEl?.nextElementSibling?.tagName === 'FOOTER' ? mainEl.nextElementSibling : null
+    if (afterFooter) afterFooter.after(pager)
+    else (mainEl || document.body).appendChild(pager)
   }
 
   const gallery = document.getElementById('ex-gallery')
