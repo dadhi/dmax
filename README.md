@@ -19,6 +19,9 @@ Links:
 - `job-progress` example (one POST, a stream of progress): <https://dadhi.github.io/dmax/examples/job-progress.html>
 - `metrics-live` example (live metrics with a template chart): <https://dadhi.github.io/dmax/examples/metrics-live.html>
 - `wc-inline-edit` example (inline edit as a template component): <https://dadhi.github.io/dmax/examples/wc-inline-edit.html>
+- `kanban-dnd` example (pointer & keyboard drag-and-drop with View Transitions, server WIP limits & multi-tab SSE): <https://dadhi.github.io/dmax/examples/kanban-dnd.html>
+- `ai-chat-stream` example (streaming AI token deltas over one POST, tool calls & instant abort): <https://dadhi.github.io/dmax/examples/ai-chat-stream.html>
+- `command-palette` example (`Cmd+K` native `<dialog>`, server search, `CSS.highlights` & `CommandEvent`): <https://dadhi.github.io/dmax/examples/command-palette.html>
 
 ## Design
 

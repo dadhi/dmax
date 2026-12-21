@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — Streaming AI Chat (Token Deltas, Tool Calls &amp; Instant Abort)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
+  <style>
+    :root { --ex-max: 52rem; interpolate-size: allow-keywords }
+    main { display: grid; gap: .9rem }
+    .meta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font: 500 var(--text-xs)/1.3 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums }
+    .dot { display: inline-block; inline-size: 7px; block-size: 7px; border-radius: 999px; background: var(--ink-muted); vertical-align: middle; margin-inline-end: .35rem }
+    .dot.live { background: var(--good) }
+    @media (prefers-reduced-motion: no-preference) {
+      .dot.live { animation: pulse 1s ease-in-out infinite }
+      @keyframes pulse { 50% { opacity: .35 } }
+    }
+
+    .chat-shell { position: relative; display: grid; grid-template-rows: minmax(20rem, 52dvh) auto; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); overflow: hidden }
+    .transcript { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 1rem; display: grid; gap: .85rem; align-content: start }
+    .msg { display: grid; gap: .4rem; max-inline-size: 92% }
+    .msg.user { justify-self: end; text-align: left }
+    .msg.asst { justify-self: start; inline-size: 100% }
+    .msg-role { font: 650 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted) }
+    .msg.user .msg-role { text-align: right }
+    .bubble { padding: .65rem .85rem; border-radius: var(--radius-2); border: 1px solid var(--line); background: var(--surface-2); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere }
+    .msg.user .bubble { background: var(--accent); color: var(--accent-on); border-color: transparent }
+    .msg.asst .bubble { background: var(--surface-1) }
+
+    .tool-card { border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); padding: .4rem .65rem; font: 500 var(--text-xs)/1.4 var(--font-mono); color: var(--ink-dim) }
+    .tool-card summary { cursor: pointer; display: flex; align-items: center; gap: .4rem; list-style: none }
+    .tool-card summary::-webkit-details-marker { display: none }
+    .tool-card pre { margin-top: .4rem; font-size: 11.5px; background: var(--surface-1) }
+    .tool-card::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-base) var(--ease-standard), content-visibility var(--dur-base); transition-behavior: allow-discrete }
+    .tool-card[open]::details-content { block-size: auto }
+
+    .code-card { border: 1px solid var(--line); border-radius: var(--radius-1); overflow: hidden; background: var(--surface-2) }
+    .code-hd { display: flex; align-items: center; justify-content: space-between; padding: .3rem .65rem; border-bottom: 1px solid var(--line); font: 600 11px/1 var(--font-mono); color: var(--ink-dim) }
+    .code-card pre { margin: 0; border: 0; border-radius: 0; background: transparent }
+    .copy-btn { padding: .18rem .5rem; font-size: 11px; min-block-size: 24px }
+    .turn-foot { font: 500 11px/1.2 var(--font-mono); color: var(--ink-muted); font-variant-numeric: tabular-nums }
+
+    .jump-btn { position: absolute; right: 1rem; bottom: 5.5rem; z-index: 5; font-size: var(--text-xs); box-shadow: var(--shadow-2); background: var(--surface-1) }
+    .jump-btn[hidden] { display: none }
+
+    .composer { display: grid; gap: .5rem; padding: .75rem .9rem; border-top: 1px solid var(--line); background: var(--surface-2) }
+    .prompts { display: flex; flex-wrap: wrap; gap: .35rem }
+    .prompt-chip { font-size: var(--text-xs); padding: .22rem .55rem; border-radius: 999px; background: var(--surface-1) }
+    .input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end }
+    .input-row textarea { width: 100%; min-block-size: 2.5rem; max-block-size: 9rem; field-sizing: content; resize: none }
+    .act-btns { display: flex; gap: .4rem }
+    @media (prefers-reduced-motion: reduce) { .tool-card::details-content { transition: none } }
+    @media (forced-colors: active) { .dot { border: 1px solid CanvasText } .dot.live { background: Highlight } }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"prompt":"","chat":{"tokens":0,"bytes":0,"status":"Ready","stopped":false}}'>
+    <header>
+      <h1>Streaming AI Chat</h1>
+      <p>One streaming <code>POST</code> (<code>data-m-post^form^stat._gen</code>) appending token deltas via <code>mode append</code> (~70 B per chunk, zero full-turn re-renders), live collapsible tool-call cards, instant <strong>Stop</strong> via <code>dm._gen.abort()</code>, and scroll-stickiness that yields when you scroll up.</p>
+    </header>
+
+    <div class="meta-bar">
+      <span><span class="dot" data-m-cl+live@_gen.busy></span><strong data-m-ex:.@chat.status>Ready</strong></span>
+      <span data-m-ex:.@chat.tokens@chat.bytes="(dm.chat.tokens || 0) + ' tokens · ' + (dm.chat.bytes || 0) + ' B wire'">0 tokens · 0 B wire</span>
+    </div>
+
+    <section class="chat-shell" aria-label="AI chat">
+      <div id="transcript" class="transcript" role="log" aria-live="polite" aria-relevant="additions text">
+        <article class="msg asst">
+          <span class="msg-role">Assistant</span>
+          <div class="bubble">Ask anything about <code>dmax</code> — pick a starter prompt below or type your own. Watch the tool call resolve, tokens append in place, and hit <strong>Stop</strong> mid-stream to abort the server generator immediately.</div>
+        </article>
+      </div>
+
+      <button type="button" id="jump-latest" class="jump-btn" hidden>↓ Jump to latest</button>
+
+      <form id="chat-form" class="composer" data-m-post^form^stat._gen@.submit^prevent="/api/chat">
+        <div class="prompts" aria-label="Starter prompts">
+          <button type="button" class="prompt-chip" data-pick="Explain how dmax morphing avoids full DOM re-renders">Explain morphing</button>
+          <button type="button" class="prompt-chip" data-pick="Compare dmax wire bytes vs a JSON SPA">Compare wire bytes</button>
+          <button type="button" class="prompt-chip" data-pick="Show a 10-line dmax Web Component snippet">Show WC snippet</button>
+        </div>
+        <div class="input-row">
+          <textarea id="prompt-inp" name="prompt" rows="1" placeholder="Ask a question… (Enter to send, Shift+Enter for newline)" aria-label="Message"
+                    required data-m-ex:.value="dm.prompt" data-m-ex:prompt@.input="el.value"></textarea>
+          <div class="act-btns">
+            <button type="submit" id="send-btn" class="primary" data-m-ex:.disabled@_gen.busy>Send</button>
+            <button type="button" id="stop-btn" data-m-ex:.disabled@!_gen.busy data-m-ex:chat.status@.click="(dm._gen.abort(), 'Stopped')">Stop</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="./nav.js"></script>
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- Smart sticky scroll + starter chips + awaited clipboard copy ----
+    ;(() => {
+      const box = document.getElementById('transcript'), jump = document.getElementById('jump-latest')
+      const form = document.getElementById('chat-form'), inp = document.getElementById('prompt-inp')
+      let sticky = true
+      const nearBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 36
+      box.addEventListener('scroll', () => { sticky = nearBottom(); jump.hidden = sticky }, { passive: true })
+      jump.addEventListener('click', () => { box.scrollTop = box.scrollHeight; sticky = true; jump.hidden = true })
+      new MutationObserver(() => { if (sticky) box.scrollTop = box.scrollHeight; else jump.hidden = false }).observe(box, { childList: true, subtree: true, characterData: true })
+
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !window.dm?._gen?.busy && inp.value.trim()) {
+          e.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+        }
+      })
+      document.addEventListener('click', async (e) => {
+        const chip = e.target.closest?.('[data-pick]')
+        if (chip && !window.dm?._gen?.busy) {
+          window.dmSet('prompt', chip.dataset.pick)
+          inp.value = chip.dataset.pick
+          form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+          return
+        }
+        const copyBtn = e.target.closest?.('[data-copy-code]')
+        if (copyBtn) {
+          const code = copyBtn.closest('.code-card')?.querySelector('code')?.textContent || ''
+          try {
+            if (!navigator.clipboard?.writeText) throw new Error('no clipboard')
+            await navigator.clipboard.writeText(code)
+            copyBtn.textContent = '✓ Copied'
+          } catch (_) { copyBtn.textContent = 'Copy unavailable' }
+          setTimeout(() => { copyBtn.textContent = 'Copy' }, 1500)
+        }
+      })
+    })()
+
+    // ---- Fake LLM Streaming Server (ReadableStream SSE with tool call + token deltas + abort) ----
+    ;(() => {
+      const sse = (ev, ...lines) => 'event: ' + ev + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+      const enc = new TextEncoder()
+      const TICK = +new URLSearchParams(location.search).get('ms') || 35
+      let turnId = 0
+      window.fakeServer = { live: 0 }
+
+      const ANSWERS = [
+        {
+          match: /morph/i,
+          tool: 'lookup_docs("dmax morphChildren + moveBefore")',
+          toolResult: 'Found 2 hits: keyed id matching via Node.moveBefore() + isEqualNode() fast-skip.',
+          text: 'dmax walks incoming HTML against the live DOM by matching keyed id attributes. Unchanged subtrees short-circuit in C++ via isEqualNode(), reordered siblings move atomically with Node.moveBefore() without losing focus or open <details>, and streamed token deltas append directly to one target span with zero VDOM diff.',
+          code: '<!-- Append-only token frame (~70 bytes on wire) -->\nevent: dm-elements\ndata: selector #asst-1-out\ndata: mode append\ndata: html  <span>atomically</span>'
+        },
+        {
+          match: /wire|byte|spa|json/i,
+          tool: 'bench_wire("dmax SSE deltas vs full JSON re-render")',
+          toolResult: 'Delta frame: 68 B raw (~28 B brotli). Full state snapshot: 4.8 KB per tick.',
+          text: 'Instead of shipping a client router, state store, markdown parser, and re-serializing the full conversation array on every token, the server streams tiny HTML delta frames over one POST response. Each token costs ~70 bytes, and Cancel is just AbortController via dm._gen.abort().',
+          code: '<form data-m-post^form^stat._gen@.submit^prevent="/api/chat">\n  <button data-m-ex:.disabled="_gen.busy">Send</button>\n  <button type="button" data-m-ex@.click="dm._gen.abort()">Stop</button>\n</form>'
+        },
+        {
+          match: /wc|component|snippet/i,
+          tool: 'lookup_docs("data-m-wc template custom element")',
+          toolResult: 'Zero-JS <template data-m-wc> with typed props + automatic wc.* subscriptions.',
+          text: 'Declare a reusable component in plain HTML with <template data-m-wc>. Props coerce automatically (:num, :bool, :json), wc.* expressions auto-subscribe to per-host state, and Light DOM keeps native <form> and CSS @scope working out of the box.',
+          code: '<template data-m-wc="dm-badge" data-m-wc-props="count:num">\n  <button data-m-ex:_wc.count^inc@.click>\n    Clicks: <strong data-m-ex:.="wc.count"></strong>\n  </button>\n</template>'
+        }
+      ]
+
+      const pickAnswer = (q) => ANSWERS.find((a) => a.match.test(q)) || {
+        tool: `search_index(${JSON.stringify(q.slice(0, 36))})`,
+        toolResult: '3 context chunks retrieved in 11ms.',
+        text: `Streaming answer for "${q}": every word arrives as a tiny SSE append frame while the server owns the canonical transcript. Try scrolling up mid-stream to verify scroll-stickiness yields cleanly, or click Stop to abort the ReadableStream immediately.`,
+        code: ''
+      }
+
+      const streamChat = (prompt, signal) => {
+        const id = ++turnId, ans = pickAnswer(prompt), words = ans.text.split(' ').map((w, i) => (i ? ' ' : '') + w)
+        let bytes = 0, tokens = 0, timer = 0, over = 0
+        const stop = () => over || (over = 1, clearTimeout(timer), window.fakeServer.live--)
+        const push = (c, frame) => { bytes += enc.encode(frame).byteLength; c.enqueue(enc.encode(frame)) }
+        const stepQueue = [
+          // 1. Append user message + assistant skeleton with running tool card + clear prompt input
+          () => sse('dm-signals', JSON.stringify({ prompt: '', chat: { tokens: 0, bytes: 0, status: 'Running tool…' } })) +
+            sse('dm-elements', 'selector #transcript', 'mode append', 'html ' +
+              `<article class="msg user"><span class="msg-role">You</span><div class="bubble">${esc(prompt)}</div></article>` +
+              `<article id="asst-${id}" class="msg asst"><span class="msg-role">Assistant</span>` +
+                `<details id="tool-${id}" class="tool-card"><summary>⚙ Running ${esc(ans.tool)}…</summary><pre>Waiting for tool output…</pre></details>` +
+                `<div id="asst-${id}-out" class="bubble"></div>` +
+                `<div id="asst-${id}-extra"></div>` +
+                `<span id="asst-${id}-foot" class="turn-foot">Streaming…</span>` +
+              `</article>`),
+          // 2. Resolve tool call card in place
+          () => sse('dm-element', `<details id="tool-${id}" class="tool-card"><summary>✓ ${esc(ans.tool)} · 11ms</summary><pre>${esc(ans.toolResult)}</pre></details>`) +
+            sse('dm-signals', JSON.stringify({ chat: { status: 'Streaming tokens…' } })),
+          // 3. Stream token deltas (update signal counter every 4 tokens to keep delta frames tiny)
+          ...words.map((w, i) => () => {
+            tokens++
+            const chunk = sse('dm-elements', `selector #asst-${id}-out`, 'mode append', 'html ' + `<span>${esc(w)}</span>`)
+            return (i % 4 === 0 || i === words.length - 1) ? chunk + sse('dm-signals', JSON.stringify({ chat: { tokens, bytes } })) : chunk
+          }),
+          // 4. Optional code block + final stats
+          () => {
+            const codeHtml = ans.code
+              ? `<div id="asst-${id}-extra" class="code-card"><div class="code-hd"><span>html</span><button type="button" class="copy-btn" data-copy-code>Copy</button></div><pre><code>${esc(ans.code).replace(/\n/g, '&#10;')}</code></pre></div>`
+              : `<div id="asst-${id}-extra"></div>`
+            return sse('dm-element', codeHtml) +
+              sse('dm-element', `<span id="asst-${id}-foot" class="turn-foot">Done · ${tokens} tokens · ${bytes} B wire</span>`) +
+              sse('dm-signals', JSON.stringify({ chat: { tokens, bytes, status: 'Ready' } }))
+          }
+        ]
+
+        return new ReadableStream({
+          start(c) {
+            window.fakeServer.live++
+            signal?.addEventListener('abort', () => { stop(); try { c.error(new DOMException('aborted', 'AbortError')) } catch (_) {} })
+            const next = () => {
+              if (over) return
+              if (!stepQueue.length) { stop(); c.close(); return }
+              push(c, stepQueue.shift()())
+              if (!stepQueue.length) { stop(); c.close(); return }
+              timer = setTimeout(next, TICK)
+            }
+            next()
+          },
+          cancel: stop
+        })
+      }
+
+      const realFetch = window.fetch && window.fetch.bind(window)
+      window.fetch = async (url, init = {}) => {
+        if ((init.method || 'GET') !== 'POST' || !/\/api\/chat$/.test(new URL(url, location.href).pathname)) return realFetch(url, init)
+        const prompt = (new URLSearchParams(init.body || '').get('prompt') || '').trim()
+        if (!prompt) return { ok: true, status: 200, headers: { get: () => 'text/event-stream' }, text: async () => '' }
+        return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, body: streamChat(prompt, init.signal) }
+      }
+    })()
+  </script>
+</body>
+</html>
