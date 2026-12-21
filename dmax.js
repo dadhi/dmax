@@ -56,13 +56,9 @@
       if (root && root.length > 0) {
         const id = root[0] === ID
         if (id || isSp(root)) {
-          kind = id ? EP : SP
-          root = root.slice(1)
-          if (!root) { logErr('empty', kind + ':', n, dKey); return null }
-        } else {
-          kind = SI
-          root = toName(root, 1)
-        }
+          kind = id ? EP : SP; root = root.slice(1)
+          if (!root) return logErr('empty', kind + ':', n, dKey), null
+        } else kind = SI, root = toName(root, 1)
       }
       if (d < 0 && !root && not !== null) { logErr('bare', NOT + ':', n); return null }
       if (d < 0 || (n[d] === DOT && d + 1 == l)) return mkIt(kind, not, root, null)
@@ -79,13 +75,9 @@
           d = n.indexOf(BRACKET_CLOSE, p + 1)
           if (d < 0) { logErr('missing ]:', n, dKey); return null }
           const part = n.slice(p + 1, d)
-          if (!isDigitsOnly(part)) { logErr('non-const idx:', part, n, dKey); return null }
-          path.push(part)
-          p = d + 1
-        } else {
-          logErr('bad path token:', n, dKey)
-          return null
-        }
+          if (!isDigitsOnly(part)) return logErr('non-const idx:', part, n, dKey), null
+          path.push(part); p = d + 1
+        } else return logErr('bad path token:', n, dKey), null
       }
       return mkIt(kind, not, root, path)
     }
@@ -269,16 +261,13 @@
     const WC_SCOPES = new WeakSet(), WC_NO_CHILDREN = new WeakSet(), _wcLoose = new Set()
     let _wcCount = 0
     const isWcRoot = (root) => root === WC_HOST_ROOT
-    // Walk up the DOM (including shadow host) to find the nearest ancestor
-    // whose _wc has been initialized. Falls back to lazily creating one
-    // on the binding's element when no scope owner is found.
+    // Nearest ancestor with initialized _wc (or el itself).
     const resolveWcHost = (el) => {
       for (let c = el; c; c = c.parentNode || c.host) if (c._wc && typeof c._wc === 'object') return c
       return el || null
     }
     const getWcObj = (el) => _wcCount && el ? (resolveWcHost(el)?._wc ?? null) : null
-    // Collect the host's _wc subscriptions: its own registry plus any unbound descendants registered before
-    // the host got its _wc, skipping nested data-m-si:_wc scopes (WC_SCOPES). O(1) when all hosts are scoped.
+    // Host _wc subs plus any loose descendants registered before host got _wc (skipping nested WC_SCOPES).
     const isDescOf = (el, anc) => { for (let c = el; c; c = c.parentNode || c.host) if (c === anc) return true; return false }
     const getWcSubsFor = (host) => {
       const out = (_wcSubs.get(host) || NIL).slice()
@@ -290,18 +279,11 @@
       return out
     }
     const DM = new Proxy({}, {
-      get: (_, key) => _dm.get(key),
-      set: (_, key, val) => { _dm.set(key, val); return true; },
-      has: (_, key) => _dm.has(key),
+      get: (_, k) => _dm.get(k), set: (_, k, v) => (_dm.set(k, v), true), has: (_, k) => _dm.has(k),
       ownKeys: () => Array.from(_dm.keys()),
-      getOwnPropertyDescriptor: (_, key) =>
-        _dm.has(key) ? { value: _dm.get(key), enumerable: true, configurable: true } : undefined
-    });
+      getOwnPropertyDescriptor: (_, k) => _dm.has(k) ? { value: _dm.get(k), enumerable: true, configurable: true } : undefined
+    })
 
-    // - data-m-si='{foo: {bar: "hey"}, baz: 1}' // top level fields to signals
-    // - data-m-si:foo='{bar: "hey"}' // foo signal
-    // - data-m-si:foo:baz='`js expr ${42}`' // eval expr as Function body and set to all signals
-    // - data-m-si:foo='el.Value * dm.bar' // you may use other signals and element props
     const ensureWcObj = (h) => h._wc && typeof h._wc === 'object' ? h._wc : (h._wc = noProto(), ++_wcCount, h._wc)
     const initWcStore = (host, path, val) => {
       WC_SCOPES.add(host)
@@ -315,7 +297,7 @@
     const bindSiSync = (el, dKey, roots, persistMod, useSession, useQuery) => {
       if (!roots.length) return
       const elSubs = el ? upsert(_cleanupBoundSubs, el) : null
-      const watchRoots = (fn) => { for (const r of roots) { const sub = mkSub(el, mkSi(r), fn, SI_CHANGED_ANY); upsert(_subs, r).push(sub), elSubs?.push(sub) } }
+      const watchRoots = (fn) => { for (const r of roots) { const sub = mkSub(el, mkSi(r), fn, SI_CHANGED_ANY); pushSub(upsert(_subs, r), sub), elSubs?.push(sub) } }
       if (persistMod || useSession) {
         let st = null; try { st = useSession ? sessionStorage : localStorage } catch (_) {}
         const sk = persistMod?.path || 'dmax'
@@ -702,10 +684,17 @@
     const _debugEls = new Set()
     let _debugQueued = false
     const upsert = (map, key) => { let list = map.get(key); if (!list) map.set(key, list = []); return list }
+    const pushSub = (list, sub) => { sub._i = list.length; list.push(sub) }
     const removeSiSub = (sub) => {
       _wcLoose.delete(sub)
       const subs = isWcRoot(sub.trig.root) ? (sub.wch && _wcSubs.get(sub.wch)) : _subs.get(sub.trig.root)
-      if (subs) for (let i = 0; i < subs.length; ++i) if (subs[i] === sub) { if (!sub.trig.path && sub.siChangeM === SI_CHANGED_ANY && subs._f) --subs._f; subs.splice(i, 1); return }
+      let i = subs?.length ? sub._i : -1
+      if (i >= 0 && subs[i] !== sub) i = subs.indexOf(sub)
+      if (i < 0) return
+      if (!sub.trig.path && sub.siChangeM === SI_CHANGED_ANY && subs._f) --subs._f
+      const last = subs.pop()
+      if (i < subs.length) subs[i] = last, last._i = i
+      sub._i = -1
     }
     const clearSubId = (sub) => {
       const sp = sub.trig.sp
@@ -801,9 +790,9 @@
         sub.fn = applyTrMs(fn, tr, mod, sub, el)
         if (isWcRoot(tr.root)) {
           const actualHost = resolveWcHost(el) || el
-          sub.wch = actualHost, upsert(_wcSubs, actualHost).push(sub)
+          sub.wch = actualHost, pushSub(upsert(_wcSubs, actualHost), sub)
           if (!WC_SCOPES.has(actualHost)) _wcLoose.add(sub)
-        } else { const list = upsert(_subs, tr.root); list.push(sub); if (!tr.path && mod.c === SI_CHANGED_ANY) list._f = (list._f || 0) + 1 }
+        } else { const list = upsert(_subs, tr.root); pushSub(list, sub); if (!tr.path && mod.c === SI_CHANGED_ANY) list._f = (list._f || 0) + 1 }
         ;(elSubs || upsert(_cleanupBoundSubs, el)).push(sub)
         return sub
       }
@@ -924,22 +913,25 @@
     }
     const RE_DM_SIG = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|(?:^|[^\w$.])(dm|wc)((?:\??\.[A-Za-z_$][\w$]*|\[\s*(?:\d+|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*\])+)(\s*\()?/g
     const RE_DM_SEG = /\??\.([A-Za-z_$][\w$]*)|\[\s*(?:(\d+)|'([^'\\]*)'|"([^"\\]*)")\s*\]/g
+    const _rootTr = new Map()
     const inferSiTrigs = (expr) => {
       if (!expr || !(expr.includes('dm') || expr.includes('wc'))) return NIL
-      const seen = new Set(), out = []
+      let out = null, seen = null, first = null
       RE_DM_SIG.lastIndex = 0
       for (let m; (m = RE_DM_SIG.exec(expr)); ) {
         if (!m[2]) continue
         const segs = []
         for (const p of m[2].matchAll(RE_DM_SEG)) segs.push(p[1] ?? p[2] ?? p[3] ?? p[4])
         if (m[3] && segs.length > 1) segs.pop()
-        const isW = m[1] === 'wc', key = (isW ? '_wc.' : '') + segs.join('.')
-        if (segs.length && !seen.has(key)) seen.add(key), out.push(isW ? mkSi(WC_HOST_ROOT, segs) : mkSi(segs[0], segs.length > 1 ? segs.slice(1) : null))
+        if (!segs.length) continue
+        const isW = m[1] === 'wc', key = (isW ? '_wc.' : '') + segs.join('.'), mk = () => isW ? mkSi(WC_HOST_ROOT, segs) : mkSi(segs[0], segs.length > 1 ? segs.slice(1) : null)
+        if (first === null) { first = key; out = !isW && segs.length === 1 ? (_rootTr.get(key) || (_rootTr.set(key, out = [mkSi(key)]), out)) : [mk()] }
+        else if (key !== first) { if (!seen) seen = new Set([first]), out = out.slice(); if (!seen.has(key)) seen.add(key), out.push(mk()) }
       }
-      return out.length ? out : NIL
+      return out || NIL
     }
     const hasOnce = (mods) => mods.some((m) => m.root === M_ONCE)
-    const getTrigs = (it, dVal) => it[TRIG].length || !dVal || hasOnce(it[MOD]) ? it[TRIG] : inferSiTrigs(dVal)
+    const getTrigs = (it, dVal, fn) => it[TRIG].length || !dVal || hasOnce(it[MOD]) ? it[TRIG] : fn ? (fn._tr ??= inferSiTrigs(dVal)) : inferSiTrigs(dVal)
     const _cleanupBoundSubs = new WeakMap() // Track all event boundSubs and signal handlers for cleanup
     // Bind fn to every trigger; the first immediate one also runs it now; true when all bound.
     // imm: a signal trigger runs unless ^not-immediate; 1 (actions): only with ^immediate; 2 (dmSub): each one runs
@@ -970,9 +962,9 @@
       const it = parseCached(dKey), tars = it[TARG], globMods = it[MOD]
       if (it[ADD].length) warn('targets/triggers/mods only:', dKey)
       const hasExpr = dVal != null && '' + dVal, usesWc = hasExpr && hasExpr.includes('wc') ? 2 : 0
-      const trigs = getTrigs(it, hasExpr ? dVal : '')
       let fn = !hasExpr || dVal === 'val' ? idValFn : compileFn(dVal, dKey)
       if (hasExpr && !fn) return
+      const trigs = getTrigs(it, hasExpr ? dVal : '', fn)
       const elSubs = el ? upsert(_cleanupBoundSubs, el) : null
       if (!tars.length && trigs.length) {
         const rTr = [], wPr = [], wSi = []
@@ -1012,7 +1004,7 @@
         }
         const t0 = tars[0], p0 = t0.path
         if (tars.length === 1 && t0.isEv && !t0.root && !t0._j && t0._m === 'replace' && ((!p0 && getDefaultPr(el) === 'textContent') || (p0?.length === 1 && p0[0] === 'textContent'))) {
-          fn = (dm, e, tr, tv, det, wc) => setText(e, rawFn(dm, e, tr, tv, det, wc))
+          fn = rawFn._tx ??= (dm, e, tr, tv, det, wc) => setText(e, rawFn(dm, e, tr, tv, det, wc))
         } else fn = (dm, el, tr, tv, det, wc) => {
           const ev = rawFn(dm, el, tr, tv, det, wc); let fail = null
           try {
@@ -1037,8 +1029,9 @@
     }
     const ownedAttrOf = (p) => !p ? null : p[0] === 'style' ? 'style' : p.length === 1 && (p[0] === 'disabled' || p[0] === 'hidden' || p[0] === 'inert' || p[0] === 'title' || p[0].startsWith('aria')) ? toName(p[0], 0) : p.length === 2 && p[0] === 'dataset' ? 'data-' + toName(p[1], 0) : null
     const bindView = (el, dKey, dVal, it, name, apply, own = null) => {
-      const mods = it[MOD], trigs = getTrigs(it, dVal), fn = !dVal ? null : dVal === 'val' ? idValFn : compileFn(dVal, dKey)
+      const mods = it[MOD], fn = !dVal ? null : dVal === 'val' ? idValFn : compileFn(dVal, dKey)
       if (dVal && !fn) return
+      const trigs = getTrigs(it, dVal, fn)
       if (!trigs.length) return fn && hasOnce(mods) ? apply(fn(DM, el, null, null, null, getWcObj(el))) : logErr(name + ' needs a trigger:', dKey)
       bindTrigs(el, dKey, trigs, mods, (dm, e, t, v, d, wc) => apply(fn ? fn(dm, e, t, v, d, wc) : t.isSi || t.sp?.mq ? v : true), null, 1 | (dVal && dVal.includes('wc') ? 2 : 0), own)
     }
@@ -1057,21 +1050,29 @@
       bindView(el, dKey, dVal, it, 'dmSh', (v) => applyDisplayValue(taEl, inline, v, mode), taEl === el ? (mode ? 'hidden' : 'style') : null)
     }
     const dataM = {}
-    const _wired = new WeakMap() // el -> { attrName: [value, unbind] }
+    const _wired = new WeakMap() // el -> { attrName: value }
+    const unbindAttr = (el, an) => {
+      const live = _cleanupBoundSubs.get(el); if (!live) return
+      let w = 0
+      for (let i = 0; i < live.length; ++i) { const s = live[i]; s.an === an ? removeSubOrClearId(s) : (live[w++] = s) }
+      live.length = w
+    }
     const wireNode = (n, an, v) => {
-      if (an.indexOf(DM_KEY) !== 0 || noScan(n)) return
-      const rest = an.slice(DM_KEY.length), feEnd = indexFirst(rest, ALL, 0), fe = feEnd >= 0 ? rest.slice(0, feEnd) : rest
-      const fn = dataM[fe]
+      if (an.indexOf(DM_KEY) || noScan(n)) return
+      const rest = an.slice(DM_KEY.length), feEnd = indexFirst(rest, ALL, 0), fn = dataM[feEnd >= 0 ? rest.slice(0, feEnd) : rest]
       if (!fn) return
-      let w = _wired.get(n), old
+      let w = _wired.get(n)
       if (!w) _wired.set(n, w = noProto())
-      else if (old = w[an]) { if (old[0] === v) return; old[1]() }
-      w[an] = [v, bindAddedSubs(n, () => fn(n, an, v))]
+      else if (an in w) { if (w[an] === v) return; unbindAttr(n, an) }
+      w[an] = v
+      const elSubs = _cleanupBoundSubs.get(n), start = elSubs ? elSubs.length : 0
+      fn(n, an, v)
+      for (let a = elSubs || _cleanupBoundSubs.get(n), i = start; a && i < a.length; ++i) a[i].an = an
     }
     // after morph changed data-m attrs: unbind removed/changed, bind new
     const rewire = (el) => {
       const w = _wired.get(el)
-      if (w) for (const an in w) if (el.getAttribute(an) !== w[an][0]) w[an][1](), delete w[an]
+      if (w) for (const an in w) if (el.getAttribute(an) !== w[an]) unbindAttr(el, an), delete w[an]
       for (const a of el.attributes) wireNode(el, a.name, a.value)
     }
     const noOp = () => {}
@@ -1103,16 +1104,9 @@
       const elSubs = upsert(_cleanupBoundSubs, el), n = elSubs.length
       bind(el, elSubs)
       if (n >= elSubs.length) return noOp
-      const added = elSubs.slice(n)
-      let on = 1
-      return () => {
-        if (!on) return
-        on = 0
-        for (let i = 0; i < added.length; ++i) removeSubOrClearId(added[i])
-        const live = _cleanupBoundSubs.get(el)
-        if (!live) return
-        for (let i = live.length - 1; i >= 0; --i) if (added.includes(live[i])) live.splice(i, 1)
-      }
+      const tag = {}
+      for (let i = n; i < elSubs.length; ++i) elSubs[i].an = tag
+      return () => unbindAttr(el, tag)
     }
     const getTaFromTars = (el, dKey, tars) => { const p = findFirstKind(tars, EP); return p && p.root ? getElById(p.root, dKey) : el }
     // - dmSet('user.name', 'Ada')
@@ -1352,8 +1346,7 @@
       : typeof b === 'string' ? (c = isPlainObj(c) ? c : { props: c }, defWc(typeof a === 'string' ? toWcTpl(b, c.props) : a, a?.trim(), d, c))
       : logErr('dmWc args: (name, html, opts) or (template, name, opts):', a)
     const dmWcAttr = (el, dKey, dVal) => el.tagName !== 'TEMPLATE' ? logErr('data-m-wc goes on a <template>:', dKey) : dmWc(el, dVal, parseCached(dKey)[MOD])
-    const dmNo = () => {}
-    dataM.si = dmSi; dataM.ex = dmEx; dataM.it = dmIt; dataM.wc = dmWcAttr; dataM.cl = dmCl; dataM.sh = dmSh; dataM.dbg = dmDbg; dataM.no = dmNo
+    dataM.si = dmSi; dataM.ex = dmEx; dataM.it = dmIt; dataM.wc = dmWcAttr; dataM.cl = dmCl; dataM.sh = dmSh; dataM.dbg = dmDbg; dataM.no = noOp
     dataM.get = dataM.post = dataM.put = dataM.patch = dataM.delete = dmAct
     const sameSlot = (a, b) => a.nodeType !== b.nodeType ? false : a.nodeType !== ELEMENT_NODE ? true : a.id || b.id ? a.id === b.id : a.tagName === b.tagName
 
