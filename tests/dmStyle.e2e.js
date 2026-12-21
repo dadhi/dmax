@@ -513,6 +513,22 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   await waitFor(() => copyBtn2.textContent === 'copy failed')
   assert.strictEqual(findInPanel('[data-live]').textContent, 'Copy failed', 'copy failure announces to aria-live region')
 
+  // Wave 2A: @scope export, live light-dark() auto mode, exclusive accordions, Anchor Positioning, @starting-style, <dialog closedby="any">
+  const scopedCss = window.dmStyle.exportCss(window.dm.style, window.dmStyle.defs, { scope: '.viz', dual: true })
+  assert(scopedCss.startsWith('@scope (.viz) {') && scopedCss.includes(':scope {') && scopedCss.includes('light-dark('), 'exportCss supports @scope with dual light-dark()')
+  assert(cssText.includes('@supports (anchor-name: --a)') && cssText.includes('@starting-style') && cssText.includes('interpolate-size:allow-keywords'), 'panel CSS includes Anchor Positioning, @starting-style, and interpolate-size')
+  const t2 = findInPanel('details[data-tier="2"]'), t3 = findInPanel('details[data-tier="3"]')
+  assert.strictEqual(t2.getAttribute('name'), 'dm-style-tier', 'Tier 2 accordion uses exclusive name')
+  assert.strictEqual(t3.getAttribute('name'), 'dm-style-tier', 'Tier 3 accordion uses exclusive name')
+  const impDlg = findInPanel('dialog.imp-dlg')
+  assert(impDlg && impDlg.getAttribute('closedby') === 'any', 'in-shadow import modal uses <dialog closedby="any">')
+
+  window.CSS = { supports: (p, v) => p === 'color' && (v.includes('oklch(') || v.includes('light-dark(')) }
+  window.dmSet('style', window.dmStyle.patchMeta(window.dm.style, { mode: 'auto' }))
+  await waitFor(() => pinHost.style.getPropertyValue('color-scheme') === 'light dark')
+  assert(pinHost.style.getPropertyValue('--bg').startsWith('light-dark('), 'auto mode applies live light-dark() CSS vars when supported')
+  window.CSS = origCss
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

@@ -91,6 +91,22 @@
 
   // Graceful sRGB fallback for browsers lacking CSS Color 4 oklch() (Chrome 92-110, Firefox 90-112, Safari 15.4-16.1)
   const supportsOklch = () => typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('color', 'oklch(50% 0.1 250)')
+  const supportsLightDark = () => typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('color', 'light-dark(tan, tan)')
+  let _probeCtx = null
+  const canvasColorHex = (str) => {
+    try {
+      if (_probeCtx === null && typeof document !== 'undefined') {
+        if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) _probeCtx = false
+        else { const c = document.createElement('canvas'); c.width = c.height = 1; _probeCtx = c.getContext ? (c.getContext('2d') || false) : false }
+      }
+      if (!_probeCtx) return ''
+      _probeCtx.fillStyle = '#000000'; _probeCtx.fillStyle = str
+      const out = _probeCtx.fillStyle
+      if (/^#[0-9a-f]{6}$/i.test(out)) return out.toLowerCase()
+      const m = out.match(/\d+/g)
+      return m && m.length >= 3 ? '#' + m.slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('') : ''
+    } catch (_) { return '' }
+  }
   const toCssColor = (s) => {
     if (supportsOklch() || typeof s !== 'string' || !s.includes('oklch(')) return s
     return s.replace(/oklch\(\s*([+-]?\d*\.?\d+)(%?)\s+([+-]?\d*\.?\d+)\s+([+-]?\d*\.?\d+)(?:deg)?(?:\s*\/\s*([+-]?\d*\.?\d+)(%?))?\s*\)/gi, (_, l, lp, c, h, a, ap) => {
@@ -107,6 +123,8 @@
     if (/^#[0-9a-f]{3}$/i.test(str)) return ('#' + str[1] + str[1] + str[2] + str[2] + str[3] + str[3]).toLowerCase()
     const p = parseOklch(str)
     if (p) return rgbToHex(oklchToRgb(p.L, p.C, p.H))
+    const viaCanvas = canvasColorHex(str)
+    if (viaCanvas) return viaCanvas
     try {
       const probe = styleProbe()
       probe.style.color = ''; probe.style.color = str
@@ -496,21 +514,30 @@
   }
 
   const IS_COLOR_VAL = /^(?:oklch\(|#[0-9a-f]{3,8}$|rgb|hsl)/i
+  const buildDualVars = (vals, list = dmStyle.defs) => {
+    const lv = valsToVars(patchMeta(vals, { mode: 'light' }), list), dv = valsToVars(patchMeta(vals, { mode: 'dark' }), list)
+    const rootVars = { 'color-scheme': 'light dark' }, darkOnly = {}
+    for (const k of Object.keys(lv)) {
+      if (k === 'color-scheme') continue
+      const a = lv[k], b = dv[k]
+      if (a === b) rootVars[k] = a
+      else if (IS_COLOR_VAL.test(a) && IS_COLOR_VAL.test(b)) rootVars[k] = `light-dark(${a}, ${b})`
+      else { rootVars[k] = a; darkOnly[k] = b }
+    }
+    return { rootVars, darkOnly }
+  }
   const exportCss = (vals, list = dmStyle.defs, opts) => {
+    const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
+    const wrapScope = (css) => scopeSel ? `@scope (${scopeSel}) {\n${css.split('\n').map((l) => '  ' + l).join('\n')}\n}` : css
     if (opts && opts.dual && hasStd(list)) {
-      const lv = valsToVars(patchMeta(vals, { mode: 'light' }), list), dv = valsToVars(patchMeta(vals, { mode: 'dark' }), list)
-      const rootLines = ['  color-scheme: light dark;'], darkLines = []
-      for (const k of Object.keys(lv)) {
-        if (k === 'color-scheme') continue
-        const a = lv[k], b = dv[k]
-        if (a === b) rootLines.push(`  ${k}: ${a};`)
-        else if (IS_COLOR_VAL.test(a) && IS_COLOR_VAL.test(b)) rootLines.push(`  ${k}: light-dark(${a}, ${b});`)
-        else { rootLines.push(`  ${k}: ${a};`); darkLines.push(`    ${k}: ${b};`) }
-      }
-      return `:root {\n${rootLines.join('\n')}\n}` + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  :root {\n${darkLines.join('\n')}\n  }\n}` : '')
+      const { rootVars, darkOnly } = buildDualVars(vals, list)
+      const rootLines = Object.keys(rootVars).map((k) => `  ${k}: ${rootVars[k]};`)
+      const darkLines = Object.keys(darkOnly).map((k) => `    ${k}: ${darkOnly[k]};`)
+      const body = `${sel} {\n${rootLines.join('\n')}\n}` + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
+      return wrapScope(body)
     }
     const vars = valsToVars(vals, list)
-    return ':root {\n' + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}'
+    return wrapScope(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}')
   }
 
   const asFiniteNum = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : null }
@@ -648,7 +675,7 @@
   })
 
   const panelShadowCss = () => `
-    :host{--_bg:var(--surface-1,#fff);--_bg2:var(--surface-2,#f1f5f9);--_ink:var(--ink,#0f172a);--_dim:var(--ink-dim,#475569);--_ln:var(--line,#cbd5e1);--_lns:var(--line-strong,#94a3b8);--_ac:var(--accent,#2563eb);--_acon:var(--accent-on,#fff);position:fixed;top:var(--dm-style-top,14px);right:var(--dm-style-right,16px);z-index:900;display:block;font:12.5px/1.4 var(--font-sans,system-ui,-apple-system,sans-serif);color:var(--_ink)}
+    :host{--_bg:var(--surface-1,#fff);--_bg2:var(--surface-2,#f1f5f9);--_ink:var(--ink,#0f172a);--_dim:var(--ink-dim,#475569);--_ln:var(--line,#cbd5e1);--_lns:var(--line-strong,#94a3b8);--_ac:var(--accent,#2563eb);--_acon:var(--accent-on,#fff);interpolate-size:allow-keywords;position:fixed;top:var(--dm-style-top,14px);right:var(--dm-style-right,16px);z-index:900;display:block;font:12.5px/1.4 var(--font-sans,system-ui,-apple-system,sans-serif);color:var(--_ink)}
     :host([anchor='inline']){position:relative;top:auto;right:auto;z-index:90;display:inline-flex;gap:4px}
     :host(:not([anchor='inline'])){display:flex;gap:6px;align-items:flex-start}
     *{box-sizing:border-box}
@@ -727,7 +754,12 @@
     input[type='text']{min-block-size:26px;padding:3px 6px;border:1px solid var(--_ln);border-radius:5px;background:var(--_bg);font:11px/1.3 var(--font-mono,ui-monospace,monospace)}
     input[type='range']{accent-color:var(--_ac)}
     input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--_ac);outline-offset:2px}
-    @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}.sw-pick{transition:box-shadow 120ms ease}}
+    dialog.imp-dlg{inline-size:min(24rem,calc(100vw - 24px));padding:14px;border:1px solid var(--_ln);border-radius:14px;background:var(--_bg);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003)}
+    dialog.imp-dlg::backdrop{background:#0006;backdrop-filter:blur(2px)}
+    dialog.imp-dlg textarea{inline-size:100%;min-block-size:6rem;max-block-size:16rem;field-sizing:content;margin:8px 0;padding:8px;border:1px solid var(--_ln);border-radius:8px;background:var(--_bg2);color:var(--_ink);font:11px/1.45 var(--font-mono,ui-monospace,monospace);resize:vertical}
+    dialog.imp-dlg .dlg-act{display:flex;justify-content:flex-end;gap:6px}
+    @supports (anchor-name: --a){:host([anchor='inline']) .fab{anchor-name:--dm-style-fab}:host([anchor='inline']) .panel{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block;margin-block-start:8px}}
+    @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}details.sec::details-content{transition:block-size 160ms ease,content-visibility 160ms allow-discrete}details.drawer[open] .panel{transition:opacity 140ms ease,transform 140ms ease}@starting-style{details.drawer[open] .panel{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow 120ms ease}}
     @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw{forced-color-adjust:none}.pre-btn.active{outline:2px solid Highlight;outline-offset:1px}}
     @media(max-width:40rem){:host(:not([anchor='inline'])){top:10px;right:10px}.panel{position:fixed;top:58px;right:10px;left:10px;inline-size:auto;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
   `
@@ -778,10 +810,10 @@
     const presetsHtml = appPresets.length ? `<div class="presets" data-app-presets></div>` : ''
     const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${esc(opts.appTitle || 'App')}</h3>${presetsHtml}${promoHtml}<div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
     const chipsHtml = samples.length ? `<div class="sample-chips">${samples.map((s) => `<button type="button" class="chip-btn" data-sample="${esc(s.id)}" title="Derive theme from ${esc(s.name)}">${esc(s.name.split(' ')[0])}</button>`).join('')}</div>` : ''
-    const tier2 = isStandard ? `<details class="sec" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
-    const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button><button type="button" data-m-ex:${signal}@.click="dmStyle.promptImport(${sigJs}, dmStyle.panels['${name}'])">import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
+    const tier2 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
+    const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button><button type="button" data-import-css>import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
     const fineGrained = `${toolsBar}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
-    const tier3 = isStandard ? `<details class="sec" data-tier="3"><summary>Fine-Grain Tokens &amp; Export</summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
+    const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary>Fine-Grain Tokens &amp; Export</summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
     const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Cycle light, dark, or auto mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'auto' : (${sigJs} && ${sigJs}.mode === 'auto') ? 'light' : 'dark' })"></button>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
@@ -791,7 +823,8 @@
 
     const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools on or off (off drops what they captured): requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
 
-    return dmWc(name, `<style>${panelShadowCss()}</style><span class="sr-only" role="status" aria-live="polite" data-live></span>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>`, {
+    const impDlg = `<dialog class="imp-dlg" closedby="any" aria-label="Import styles"><form method="dialog"><h3>Import JSON or :root CSS</h3><textarea name="raw" placeholder="Paste JSON or :root { --vars }"></textarea><div class="dlg-act"><button type="submit" value="cancel">Cancel</button><button type="submit" value="apply">Apply</button></div></form></dialog>`
+    return dmWc(name, `<style>${panelShadowCss()}</style><span class="sr-only" role="status" aria-live="polite" data-live></span>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>${impDlg}`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
@@ -819,6 +852,27 @@
           }
           copyBtn.addEventListener('click', onCopy)
           cleanups.push(() => { clearTimeout(copyTimer); copyBtn.removeEventListener('click', onCopy) })
+        }
+
+        const impBtn = root.querySelector('[data-import-css]'), dlg = root.querySelector('dialog.imp-dlg')
+        if (impBtn) {
+          const applyImp = (txt) => {
+            if (!txt || typeof globalThis.dmSet !== 'function') return
+            globalThis.dmSet(sigKey, importVals(readSig(signal) || initVals(allDefs), txt, allDefs))
+            announce('Styles imported')
+          }
+          const onImp = () => {
+            if (dlg && typeof dlg.showModal === 'function') {
+              const ta = dlg.querySelector('textarea')
+              if (ta) ta.value = ''
+              try { dlg.showModal(); ta && ta.focus(); return } catch (_) {}
+            }
+            applyImp(globalThis.prompt ? globalThis.prompt('Paste JSON or :root { --vars }', '') : '')
+          }
+          const onDlgClose = () => { if (dlg.returnValue === 'apply') applyImp((dlg.querySelector('textarea') || {}).value) }
+          impBtn.addEventListener('click', onImp)
+          if (dlg) dlg.addEventListener('close', onDlgClose)
+          cleanups.push(() => { impBtn.removeEventListener('click', onImp); if (dlg) dlg.removeEventListener('close', onDlgClose) })
         }
 
         // DevTools load only when switched on (opts.tools is the dm-tools.js URL): nobody else pays for them. On for this tab.
@@ -960,7 +1014,12 @@
     let fired = false
     const onVal = (val) => {
       if (!val || typeof val !== 'object') return
-      const vars = applyVars(varRoot, reconcileVars(varRoot, val, activeDefs))
+      const vars = reconcileVars(varRoot, val, activeDefs)
+      if (val.mode === 'auto' && hasStd(activeDefs) && supportsLightDark()) {
+        const { rootVars, darkOnly } = buildDualVars(val, activeDefs)
+        const isDarkNow = vars['color-scheme'] === 'dark'
+        applyVars(varRoot, isDarkNow ? { ...rootVars, ...darkOnly } : rootVars)
+      } else applyVars(varRoot, vars)
       if (!hydrating) {
         fired = true
         if (persist) try { globalThis.localStorage && localStorage.setItem(persist, JSON.stringify(val)) } catch (_) {}
