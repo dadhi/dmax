@@ -7,7 +7,7 @@
     "vendor:libs": "node tools/vendor-libs.js",
     "vendor:libs:all": "node tools/vendor-libs.js --all",
     "build:min": "node tools/minify-dmax.js",
-    "test:min": "node tools/minify-dmax.js",
+    "test:min": "node tools/minify-dmax.js && node tests/dmax.min.e2e.js",
     "bench:browser": "node tools/bench-browser.js",
     "bench:devtools": "node tools/bench-devtools.js",
     "bench:morph-sse": "node tools/bench-morph-sse.js",
