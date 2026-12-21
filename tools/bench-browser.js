@@ -20,6 +20,12 @@ const DATASTAR_FILE = path.join(ROOT, 'tools', 'vendor', 'datastar.js')
 const FIXI_FILE = path.join(ROOT, 'tools', 'vendor', 'fixi.js')
 const PAXI_FILE = path.join(ROOT, 'tools', 'vendor', 'paxi.js')
 const SSEXI_FILE = path.join(ROOT, 'tools', 'vendor', 'ssexi.js')
+const HTMX_FILE = path.join(ROOT, 'tools', 'vendor', 'htmx.min.js')
+const IDIOMORPH_FILE = path.join(ROOT, 'tools', 'vendor', 'idiomorph-ext.min.js')
+const HTMX_SSE_FILE = path.join(ROOT, 'tools', 'vendor', 'htmx-ext-sse.js')
+const HTMX4_FILE = path.join(ROOT, 'tools', 'vendor', 'htmx4.min.js')
+const HTMX4_SSE_FILE = path.join(ROOT, 'tools', 'vendor', 'htmx4-sse.min.js')
+const ALPINE_FILE = path.join(ROOT, 'tools', 'vendor', 'alpine.min.js')
 const MANIFEST_FILE = path.join(ROOT, 'tools', 'vendor', 'manifest.json')
 
 const ARGS = new Map()
@@ -36,7 +42,9 @@ const WARMUP = Math.max(2, Number(ARGS.get('warmup') || 8))
 const ITERS = Math.max(10, Number(ARGS.get('iters') || 30))
 const CPU_RATE = Math.max(1, Number(ARGS.get('cpu') || 1))
 const ONLY_FW = ARGS.get('fw') ? new Set(ARGS.get('fw').split(',')) : null
+const ONLY_SC = ARGS.get('scenario') ? new Set(ARGS.get('scenario').split(',')) : null
 const OUTPUT_JSON = ARGS.has('json')
+const BOOT_COUNT = 1000
 
 const FOCUS_ROW = 11
 const FOCUS_COL = 17
@@ -156,10 +164,13 @@ function renderPointedParts(cells, seq) {
   }
 }
 
-function renderFeedTbody(startId, count, seq) {
+function renderFeedTbody(startId, count, seq, filterEven = false) {
   const parts = [`<tbody id="feed-body" data-seq="${seq}">`]
+  const ids = []
   for (let i = 0; i < count; i++) {
     const id = startId - i
+    if (filterEven && (id & 1)) continue
+    ids.push(id)
     parts.push(`<tr id="feed-row-${id}"><td class="id">#${id}</td><td class="label">Event ${id}</td><td class="val">${(id * 37) % 1000}</td></tr>`)
   }
   parts.push(`</tbody>`)
@@ -167,9 +178,9 @@ function renderFeedTbody(startId, count, seq) {
     html: parts.join(''),
     expect: {
       seq: String(seq),
-      firstId: `feed-row-${startId}`,
-      lastId: `feed-row-${startId - count + 1}`,
-      rows: count
+      firstId: `feed-row-${ids[0]}`,
+      lastId: `feed-row-${ids[ids.length - 1]}`,
+      rows: ids.length
     }
   }
 }
@@ -184,6 +195,36 @@ function renderSignalsApp(fw) {
     const items = []
     for (let i = 0; i < SIGNAL_FANOUT; i++) items.push(`<span id="sig-${i}" class="sig-cell" data-text="$n + ${i}"></span>`)
     return `<div id="bench-app" data-signals="{n: 0}"><button id="sig-bump" data-on:click="$n++">+1</button><div class="sig-grid">${items.join('')}</div></div>`
+  }
+  if (fw === 'alpine') {
+    const items = []
+    for (let i = 0; i < SIGNAL_FANOUT; i++) items.push(`<span id="sig-${i}" class="sig-cell" x-text="n + ${i}"></span>`)
+    return `<div id="bench-app" x-data="{ n: 0 }"><button id="sig-bump" @click="n++">+1</button><div class="sig-grid">${items.join('')}</div></div>`
+  }
+  return ''
+}
+
+function renderBootApp(fw) {
+  // 1,000 bound elements (500 text + 250 class/show + 250 click) + 500 static nodes
+  const parts = []
+  for (let i = 0; i < 500; i++) parts.push(`<i class="st">s${i}</i>`)
+  if (fw === 'dmax') {
+    for (let i = 0; i < 500; i++) parts.push(`<span id="b-t-${i}" data-m-ex:.@n="val + ${i}"></span>`)
+    for (let i = 0; i < 250; i++) parts.push(`<div data-m-cl+on@flag="val">r${i}</div>`)
+    for (let i = 0; i < 250; i++) parts.push(`<button type="button" data-m-ex:n^inc@.click>b${i}</button>`)
+    return `<div id="bench-app" data-m-si='{"n":1,"flag":true}'>${parts.join('')}</div>`
+  }
+  if (fw === 'datastar') {
+    for (let i = 0; i < 500; i++) parts.push(`<span id="b-t-${i}" data-text="$n + ${i}"></span>`)
+    for (let i = 0; i < 250; i++) parts.push(`<div data-class:on="$flag">r${i}</div>`)
+    for (let i = 0; i < 250; i++) parts.push(`<button type="button" data-on:click="$n++">b${i}</button>`)
+    return `<div id="bench-app" data-signals="{n: 1, flag: true}">${parts.join('')}</div>`
+  }
+  if (fw === 'alpine') {
+    for (let i = 0; i < 500; i++) parts.push(`<span id="b-t-${i}" x-text="n + ${i}"></span>`)
+    for (let i = 0; i < 250; i++) parts.push(`<div :class="{ on: flag }">r${i}</div>`)
+    for (let i = 0; i < 250; i++) parts.push(`<button type="button" @click="n++">b${i}</button>`)
+    return `<div id="bench-app" x-data="{ n: 1, flag: true }">${parts.join('')}</div>`
   }
   return ''
 }
@@ -201,19 +242,35 @@ function measureBytes(buf) {
 function readBundleSizes() {
   const manifest = fs.existsSync(MANIFEST_FILE) ? JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8')) : {}
   const fixiStack = Buffer.concat([FIXI_FILE, PAXI_FILE, SSEXI_FILE].map(f => fs.readFileSync(f)))
+  const bundles = [
+    { name: 'dmax (minified)', file: 'dist/dmax.min.js', ...measureBytes(fs.readFileSync(DMAX_MIN)) },
+    { name: 'dmax (source)', file: 'dmax.js', ...measureBytes(fs.readFileSync(DMAX_SRC)) },
+    { name: `Datastar ${manifest.datastar?.version || ''}`.trim(), file: 'tools/vendor/datastar.js', ...measureBytes(fs.readFileSync(DATASTAR_FILE)) },
+    { name: 'fixi + paxi + ssexi', file: 'tools/vendor/{fixi,paxi,ssexi}.js', ...measureBytes(fixiStack) }
+  ]
+  if (fs.existsSync(HTMX_FILE) && fs.existsSync(IDIOMORPH_FILE) && fs.existsSync(HTMX_SSE_FILE)) {
+    const htmxStack = Buffer.concat([HTMX_FILE, IDIOMORPH_FILE, HTMX_SSE_FILE].map(f => fs.readFileSync(f)))
+    bundles.push({ name: `htmx ${manifest.htmx?.version || '2'} + idio + sse`, file: 'tools/vendor/{htmx,idiomorph,sse}.js', ...measureBytes(htmxStack) })
+  }
+  if (fs.existsSync(HTMX4_FILE) && fs.existsSync(HTMX4_SSE_FILE)) {
+    const htmx4Stack = Buffer.concat([HTMX4_FILE, HTMX4_SSE_FILE].map(f => fs.readFileSync(f)))
+    bundles.push({ name: `htmx ${manifest.htmx4?.version || '4'} + hx-sse`, file: 'tools/vendor/{htmx4,htmx4-sse}.min.js', ...measureBytes(htmx4Stack) })
+  }
+  if (fs.existsSync(ALPINE_FILE)) {
+    bundles.push({ name: `Alpine ${manifest.alpine?.version || ''}`.trim(), file: 'tools/vendor/alpine.min.js', ...measureBytes(fs.readFileSync(ALPINE_FILE)) })
+  }
   return {
     versions: {
       datastar: manifest.datastar?.version || 'unknown',
       fixi: manifest.fixi?.version || 'unknown',
       paxi: manifest.paxi?.version || 'unknown',
-      ssexi: manifest.ssexi?.version || 'unknown'
+      ssexi: manifest.ssexi?.version || 'unknown',
+      htmx: manifest.htmx?.version || 'unknown',
+      htmx4: manifest.htmx4?.version || 'unknown',
+      idiomorph: manifest.idiomorph?.version || 'unknown',
+      alpine: manifest.alpine?.version || 'unknown'
     },
-    bundles: [
-      { name: 'dmax (minified)', file: 'dist/dmax.min.js', ...measureBytes(fs.readFileSync(DMAX_MIN)) },
-      { name: 'dmax (source)', file: 'dmax.js', ...measureBytes(fs.readFileSync(DMAX_SRC)) },
-      { name: `Datastar ${manifest.datastar?.version || ''}`.trim(), file: 'tools/vendor/datastar.js', ...measureBytes(fs.readFileSync(DATASTAR_FILE)) },
-      { name: 'fixi + paxi + ssexi', file: 'tools/vendor/{fixi,paxi,ssexi}.js', ...measureBytes(fixiStack) }
-    ]
+    bundles
   }
 }
 
@@ -356,11 +413,26 @@ function formatSseFrame(fw, kind, payload) {
     if (kind === 'feed') return `event: ${JSON.stringify({ target: '#feed-body' })}\ndata: ${payload.html}\n\n`
     return `event: ${JSON.stringify({ target: '#bench-app' })}\ndata: ${payload.html}\n\n`
   }
+  if (fw === 'htmx') {
+    if (kind === 'pointed') {
+      const oob = payload.frags.map(f => `<template>${f.html.replace(/^<(\w+)/, '<$1 hx-swap-oob="outerHTML"')}</template>`).join('')
+      return `event: patch\ndata: ${oob}\n\n`
+    }
+    return `event: patch\ndata: ${payload.html}\n\n`
+  }
+  if (fw === 'htmx4') {
+    if (kind === 'pointed') {
+      const oob = payload.frags.map(f => `<hx-partial hx-target="#${f.id}" hx-swap="outerMorph">${f.html}</hx-partial>`).join('')
+      return `data: ${oob}\n\n`
+    }
+    return `data: ${payload.html}\n\n`
+  }
   throw new Error(`Unknown framework: ${fw}`)
 }
 
-function renderBenchPage(fw, mode, initialHtml, streamId) {
-  const usesSse = mode !== 'signals'
+function renderBenchPage(fw, mode, initialHtml, streamId, kind = 'grid') {
+  const usesSse = mode !== 'signals' && mode !== 'boot'
+  const isBoot = mode === 'boot'
   const commonHead = `<!doctype html>
 <html>
 <head>
@@ -374,10 +446,16 @@ function renderBenchPage(fw, mode, initialHtml, streamId) {
   .bench-form { display: flex; gap: 8px; margin-bottom: 8px; }
   .sig-grid { display: grid; grid-template-columns: repeat(20, 44px); gap: 2px; margin-top: 6px; }
   .sig-cell { border: 1px solid #ddd; padding: 2px; text-align: right; }
+  .on { color: #059669; }
 </style>
 <script>
 (() => {
   window.__benchErrors = [];
+  window.__bootLoafs = [];
+  window.__tBootStart = performance.now();
+  try {
+    new PerformanceObserver(l => { for (const e of l.getEntries()) window.__bootLoafs.push(e.duration); }).observe({ type: 'long-animation-frame', buffered: true });
+  } catch {}
   window.addEventListener('error', e => window.__benchErrors.push(String(e.message || e.error)));
   window.addEventListener('unhandledrejection', e => window.__benchErrors.push(String(e.reason)));
   window.__tRecv = 0;
@@ -393,6 +471,22 @@ function renderBenchPage(fw, mode, initialHtml, streamId) {
       return res;
     });
   };
+  if (typeof EventSource !== 'undefined') {
+    const esAdd = EventSource.prototype.addEventListener;
+    EventSource.prototype.addEventListener = function(type, listener, opts) {
+      if (typeof listener === 'function' && type !== 'open' && type !== 'error') {
+        const wrapped = function(ev) {
+          if (window.__frameArmed) {
+            window.__tRecv = performance.now();
+            window.__frameArmed = false;
+          }
+          return listener.call(this, ev);
+        };
+        return esAdd.call(this, type, wrapped, opts);
+      }
+      return esAdd.call(this, type, listener, opts);
+    };
+  }
   window.__seedForm = () => {
     const inp = document.getElementById('bench-input');
     if (!inp) return;
@@ -431,7 +525,8 @@ function renderBenchPage(fw, mode, initialHtml, streamId) {
         const tLayout = performance.now();
         obs.disconnect();
         clearTimeout(timer);
-        const t0 = window.__tRecv || tDom;
+        if (!window.__tRecv) { reject(new Error('Missing SSE __tRecv timestamp for ' + selector)); return true; }
+        const t0 = window.__tRecv;
         const snap = kind === 'feed'
           ? {
               firstId: document.querySelector('#feed-body > tr:first-child')?.id || '',
@@ -490,12 +585,29 @@ function renderBenchPage(fw, mode, initialHtml, streamId) {
 
   let fwHead = ''
   let trigger = ''
+  const targetSel = mode === 'feed' ? '#feed-body' : '#bench-app'
   if (fw === 'dmax') {
-    fwHead = `<script src="/lib/dmax.min.js"></script>`
+    fwHead = isBoot ? `<script defer src="/lib/dmax.min.js"></script>` : `<script src="/lib/dmax.min.js"></script>`
     if (usesSse) trigger = `<div id="sse-hook" data-m-get^sse^open-hidden@_init="/sse/${streamId}"></div>`
   } else if (fw === 'datastar') {
     fwHead = `<script type="module" src="/lib/datastar.js"></script>`
     if (usesSse) trigger = `<div id="sse-hook" data-init="@get('/sse/${streamId}', {openWhenHidden: true})"></div>`
+  } else if (fw === 'alpine') {
+    fwHead = `<script defer src="/lib/alpine.min.js"></script>`
+  } else if (fw === 'htmx') {
+    fwHead = `<script src="/lib/htmx.min.js"></script><script src="/lib/idiomorph-ext.min.js"></script><script src="/lib/htmx-ext-sse.js"></script>`
+    if (usesSse) {
+      trigger = kind === 'pointed'
+        ? `<div id="sse-hook" hx-ext="sse,morph" sse-connect="/sse/${streamId}" sse-swap="patch" hx-swap="none"></div>`
+        : `<div id="sse-hook" hx-ext="sse,morph" sse-connect="/sse/${streamId}" sse-swap="patch" hx-target="${targetSel}" hx-swap="morph:outerHTML"></div>`
+    }
+  } else if (fw === 'htmx4') {
+    fwHead = `<script src="/lib/htmx4.min.js"></script><script src="/lib/htmx4-sse.min.js"></script><script>htmx.config.sse = { pauseOnBackground: false };</script>`
+    if (usesSse) {
+      trigger = kind === 'pointed'
+        ? `<div id="sse-hook" hx-sse:connect="/sse/${streamId}" hx-swap="none"></div>`
+        : `<div id="sse-hook" hx-sse:connect="/sse/${streamId}" hx-target="${targetSel}" hx-swap="outerMorph"></div>`
+    }
   } else if (fw === 'fixi') {
     fwHead = `<script src="/lib/fixi.js"></script><script src="/lib/paxi.js"></script><script src="/lib/ssexi.js"></script>
 <script>
@@ -507,7 +619,7 @@ window.addEventListener('load', () => {
   if (hook) hook.dispatchEvent(new Event('bench-start'));
 });
 </script>`
-    if (usesSse) trigger = `<div id="sse-hook" fx-action="/sse/${streamId}" fx-method="GET" fx-trigger="bench-start" fx-target="#bench-app" fx-swap="morph"></div>`
+    if (usesSse) trigger = `<div id="sse-hook" fx-action="/sse/${streamId}" fx-method="GET" fx-trigger="bench-start" fx-target="${targetSel}" fx-swap="morph"></div>`
   }
 
   return `${commonHead}
@@ -530,6 +642,12 @@ function startServer(initialPages) {
     '/lib/paxi.js': fs.readFileSync(PAXI_FILE),
     '/lib/ssexi.js': fs.readFileSync(SSEXI_FILE)
   }
+  if (fs.existsSync(HTMX_FILE)) libs['/lib/htmx.min.js'] = fs.readFileSync(HTMX_FILE)
+  if (fs.existsSync(IDIOMORPH_FILE)) libs['/lib/idiomorph-ext.min.js'] = fs.readFileSync(IDIOMORPH_FILE)
+  if (fs.existsSync(HTMX_SSE_FILE)) libs['/lib/htmx-ext-sse.js'] = fs.readFileSync(HTMX_SSE_FILE)
+  if (fs.existsSync(HTMX4_FILE)) libs['/lib/htmx4.min.js'] = fs.readFileSync(HTMX4_FILE)
+  if (fs.existsSync(HTMX4_SSE_FILE)) libs['/lib/htmx4-sse.min.js'] = fs.readFileSync(HTMX4_SSE_FILE)
+  if (fs.existsSync(ALPINE_FILE)) libs['/lib/alpine.min.js'] = fs.readFileSync(ALPINE_FILE)
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1')
@@ -538,12 +656,13 @@ function startServer(initialPages) {
       res.end(libs[url.pathname])
       return
     }
-    const pageMatch = url.pathname.match(/^\/page\/([a-z]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/)
+    const pageMatch = url.pathname.match(/^\/page\/([a-z0-9]+)\/([a-z0-9-]+)\/([a-z0-9-]+)$/)
     if (pageMatch) {
       const [, fw, mode, streamId] = pageMatch
-      const html = mode === 'signals' ? renderSignalsApp(fw) : initialPages[mode]
+      const kind = url.searchParams.get('kind') || 'grid'
+      const html = mode === 'signals' ? renderSignalsApp(fw) : mode === 'boot' ? renderBootApp(fw) : initialPages[mode]
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
-      res.end(renderBenchPage(fw, mode, html, streamId))
+      res.end(renderBenchPage(fw, mode, html, streamId, kind))
       return
     }
     const sseMatch = url.pathname.match(/^\/sse\/([a-z0-9-]+)$/)
@@ -628,14 +747,51 @@ let streamSeq = 1
 async function runOneRound(browser, server, fw, scenario) {
   const streamId = `s${streamSeq++}`
   const isSignals = scenario.kind === 'signals'
-  const streamPromise = isSignals ? null : server.waitStream(streamId)
-  const tab = await browser.openTab(`http://127.0.0.1:${server.port}/page/${fw}/${scenario.mode}/${streamId}`)
+  const isBoot = scenario.kind === 'boot'
+  const streamPromise = (isSignals || isBoot) ? null : server.waitStream(streamId)
+  const pageUrl = `http://127.0.0.1:${server.port}/page/${fw}/${scenario.mode}/${streamId}?kind=${scenario.kind}`
+  const tab = isBoot ? await browser.openTab('about:blank') : await browser.openTab(pageUrl)
   try {
     await tab.send('Page.enable')
     await tab.send('Runtime.enable')
     if (CPU_RATE > 1) await tab.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE })
 
     const samples = []
+    if (isBoot) {
+      await tab.send('Network.enable')
+      await tab.send('Network.setCacheDisabled', { cacheDisabled: true })
+      await tab.send('Performance.enable')
+      const m0 = (await tab.send('Performance.getMetrics')).metrics
+      const script0 = (m0.find(x => x.name === 'ScriptDuration')?.value || 0) * 1000
+      await tab.send('Page.navigate', { url: pageUrl })
+      const res = await tab.evalJs(`new Promise((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('Cold boot timeout for ${fw}')), 15000);
+        const poll = () => {
+          const first = document.getElementById('b-t-0'), last = document.getElementById('b-t-499');
+          if (first && last && first.textContent === '1' && last.textContent === '500') {
+            const tDom = performance.now();
+            void document.getElementById('bench-host').getBoundingClientRect().height;
+            const tLayout = performance.now();
+            clearTimeout(t);
+            const loafs = (window.__bootLoafs || []).filter(d => d >= 50);
+            requestAnimationFrame(() => resolve({
+              domMs: Math.max(0, tDom - window.__tBootStart),
+              totalMs: Math.max(0, tLayout - window.__tBootStart),
+              loafs: loafs.length,
+              maxLoaf: loafs.length ? Math.max(...loafs) : 0
+            }));
+          } else setTimeout(poll, 4);
+        };
+        poll();
+      })`)
+      const m1 = (await tab.send('Performance.getMetrics')).metrics
+      const scriptMs = Math.max(0, (m1.find(x => x.name === 'ScriptDuration')?.value || 0) * 1000 - script0)
+      const pageErrors = await tab.evalJs('window.__benchErrors')
+      if (pageErrors && pageErrors.length) throw new Error(`${fw}/${scenario.name} page errors: ${pageErrors.join(' | ')}`)
+      samples.push({ domMs: scriptMs, totalMs: res.totalMs })
+      return { samples, formState: `LoAFs:${res.loafs}${res.maxLoaf ? `(${Math.round(res.maxLoaf)}ms)` : ''}` }
+    }
+
     if (isSignals) {
       // Wait for initial signal render (sig-0 === '0') so module/runtime is initialized.
       await tab.evalJs(`new Promise((resolve, reject) => {
@@ -707,14 +863,27 @@ async function main() {
   const initialGridVer = renderGridHtml(baseCells, 0, 'base', 'short', baseCells).html
   const initialFeed = `<table id="feed-table"><thead><tr><th>ID</th><th>Label</th><th>Val</th></tr></thead>${renderFeedTbody(1000, 100, 0).html}</table>`
 
+  const hasHtmx = fs.existsSync(HTMX_FILE) && fs.existsSync(IDIOMORPH_FILE) && fs.existsSync(HTMX_SSE_FILE)
+  const hasHtmx4 = fs.existsSync(HTMX4_FILE) && fs.existsSync(HTMX4_SSE_FILE)
+  const hasAlpine = fs.existsSync(ALPINE_FILE)
+  const ssePeers = ['dmax', 'datastar', ...(hasHtmx ? ['htmx'] : []), ...(hasHtmx4 ? ['htmx4'] : []), 'fixi']
+  const sigPeers = ['dmax', 'datastar', ...(hasAlpine ? ['alpine'] : [])]
+
   const scenarios = [
+    {
+      name: 'cold-boot-1000',
+      mode: 'boot',
+      kind: 'boot',
+      checkForm: false,
+      frameworks: sigPeers
+    },
     {
       name: 'full-morph-small',
       mode: 'grid',
       kind: 'grid',
       waitSelector: '#bench-app',
       checkForm: true,
-      frameworks: ['dmax', 'datastar', 'fixi'],
+      frameworks: ssePeers,
       stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? smallCells : baseCells, seq, i % 2 === 0 ? 'small' : 'base')
     },
     {
@@ -723,7 +892,7 @@ async function main() {
       kind: 'grid',
       waitSelector: '#bench-app',
       checkForm: true,
-      frameworks: ['dmax', 'datastar', 'fixi'],
+      frameworks: ssePeers,
       stepPayload: (i, seq) => renderGridHtml(i % 2 === 0 ? largeCells : baseCells, seq, i % 2 === 0 ? 'large' : 'base')
     },
     {
@@ -732,8 +901,26 @@ async function main() {
       kind: 'feed',
       waitSelector: '#feed-body',
       checkForm: false,
-      frameworks: ['dmax', 'datastar', 'fixi'],
+      frameworks: ssePeers,
       stepPayload: (i, seq) => renderFeedTbody(1001 + i, 100, seq)
+    },
+    {
+      name: 'keyed-delete-first-100',
+      mode: 'feed',
+      kind: 'feed',
+      waitSelector: '#feed-body',
+      checkForm: false,
+      frameworks: ssePeers,
+      stepPayload: (i, seq) => renderFeedTbody(999 - i, 100, seq)
+    },
+    {
+      name: 'keyed-filter-100',
+      mode: 'feed',
+      kind: 'feed',
+      waitSelector: '#feed-body',
+      checkForm: false,
+      frameworks: ssePeers,
+      stepPayload: (i, seq) => renderFeedTbody(1000, 100, seq, i % 2 === 0)
     },
     {
       name: 'pointed-oob-4',
@@ -741,7 +928,7 @@ async function main() {
       kind: 'pointed',
       waitSelector: `#cell-${FOCUS_ROW}-${FOCUS_COL}`,
       checkForm: false,
-      frameworks: ['dmax', 'datastar', 'fixi'],
+      frameworks: ssePeers,
       stepPayload: (i, seq) => renderPointedParts(i % 2 === 0 ? smallCells : baseCells, seq)
     },
     {
@@ -749,7 +936,7 @@ async function main() {
       mode: 'signals',
       kind: 'signals',
       checkForm: false,
-      frameworks: ['dmax', 'datastar']
+      frameworks: sigPeers
     },
     {
       name: 'full-morph-small (data-m-v)',
@@ -776,10 +963,12 @@ async function main() {
   try {
     const results = []
     for (const sc of scenarios) {
+      if (ONLY_SC && !ONLY_SC.has(sc.name)) continue
       const fws = sc.frameworks.filter(fw => !ONLY_FW || ONLY_FW.has(fw))
       if (!fws.length) continue
       const byFw = new Map(fws.map(fw => [fw, { samples: [], formState: 'n/a' }]))
-      for (let round = 0; round < ROUNDS; round++) {
+      const roundCount = sc.kind === 'boot' ? Math.max(ROUNDS, 5) : ROUNDS
+      for (let round = 0; round < roundCount; round++) {
         // Rotate framework order every round (Latin-square style) to cancel thermal/boost bias.
         const order = fws.map((_, idx) => fws[(idx + round) % fws.length])
         for (const fw of order) {
@@ -812,25 +1001,30 @@ async function main() {
       return
     }
 
-    console.log('dmax real-browser SSE + morph + signals benchmark')
+    console.log('dmax real-browser SSE + morph + signals + cold-boot benchmark')
     console.log(`env: ${env.browser} | Node ${env.node} | ${env.cpu} (${env.platform}) | CPU ${env.cpuThrottle}`)
     console.log(`run: ${ROUNDS} interleaved rounds x (${WARMUP} warmup + ${ITERS} measured) = ${env.totalSamples} samples/cell, fresh tab per round`)
-    console.log('metric: event arrival -> DOM update + Blink style/layout flush (ms; lower is better)')
+    console.log('metric: event arrival -> DOM update + Blink style/layout flush (ms; lower is better; cold-boot dom p50 = CDP ScriptDuration)')
     console.log('')
     console.log('Bundle sizes:')
-    console.log(`${pad('Library', 24)} ${pad('Raw', 10, true)} ${pad('Gzip -9', 10, true)} ${pad('Brotli -11', 11, true)}`)
+    console.log(`${pad('Library', 30)} ${pad('Raw', 10, true)} ${pad('Gzip -9', 10, true)} ${pad('Brotli -11', 11, true)}`)
     for (const b of bundleInfo.bundles) {
-      console.log(`${pad(b.name, 24)} ${pad(fmtBytes(b.raw), 10, true)} ${pad(fmtBytes(b.gz), 10, true)} ${pad(fmtBytes(b.br), 11, true)}`)
+      console.log(`${pad(b.name, 30)} ${pad(fmtBytes(b.raw), 10, true)} ${pad(fmtBytes(b.gz), 10, true)} ${pad(fmtBytes(b.br), 11, true)}`)
     }
     console.log('')
-    console.log('Latency (DOM + layout p50/p95, DOM-only p50):')
+    console.log('Latency (DOM + layout p50/p95, DOM-only / Script p50):')
     const dmaxBase = new Map(results.filter(r => r.framework === 'dmax').map(r => [r.scenario, r.p50]))
-    console.log(`${pad('Scenario', 34)} ${pad('Framework', 16)} ${pad('p50 ms', 8, true)} ${pad('p95 ms', 8, true)} ${pad('dom p50', 8, true)} ${pad('vs dmax', 8, true)}  Form state`)
+    const fwLabel = (fw) => fw === 'datastar' ? `datastar ${bundleInfo.versions.datastar}`
+      : fw === 'fixi' ? 'fixi+paxi+ssexi'
+      : fw === 'htmx' ? `htmx ${bundleInfo.versions.htmx}+idio`
+      : fw === 'htmx4' ? `htmx ${bundleInfo.versions.htmx4}+sse`
+      : fw === 'alpine' ? `alpine ${bundleInfo.versions.alpine}`
+      : fw
+    console.log(`${pad('Scenario', 34)} ${pad('Framework', 18)} ${pad('p50 ms', 8, true)} ${pad('p95 ms', 8, true)} ${pad('dom p50', 8, true)} ${pad('vs dmax', 8, true)}  Notes`)
     for (const r of results) {
-      const label = r.framework === 'datastar' ? `datastar ${bundleInfo.versions.datastar}` : r.framework === 'fixi' ? 'fixi+paxi+ssexi' : r.framework
       const base = dmaxBase.get(r.scenario)
       const rel = base ? `${(r.p50 / base).toFixed(2)}x` : '-'
-      console.log(`${pad(r.scenario, 34)} ${pad(label, 16)} ${pad(r.p50.toFixed(2), 8, true)} ${pad(r.p95.toFixed(2), 8, true)} ${pad(r.domP50.toFixed(2), 8, true)} ${pad(rel, 8, true)}  ${r.formState}`)
+      console.log(`${pad(r.scenario, 34)} ${pad(fwLabel(r.framework), 18)} ${pad(r.p50.toFixed(2), 8, true)} ${pad(r.p95.toFixed(2), 8, true)} ${pad(r.domP50.toFixed(2), 8, true)} ${pad(rel, 8, true)}  ${r.formState}`)
     }
   } finally {
     await browser.close()

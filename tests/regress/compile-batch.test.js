@@ -14,15 +14,38 @@ const noncePage = (body) => new Promise((resolve) => {
 })
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
-test('a patch compiles its new expressions in one script', async () => {
+test('a patch compiles its new complex expressions in one script', async () => {
   const { window, document, errors } = await noncePage('<div id="r"></div>')
   await tick()
   window.scripts = 0
-  window.applyDmaxPatchElements({ html: `<div id="r"><b id="a" data-m-ex:.title="'a' + 1"></b><i id="b" data-m-ex:.title="'b' + 2"></i>
-    <u id="c" data-m-ex:.title="'c' + 3"></u><s id="d" data-m-ex:.title="'d' + 4"></s></div>` })
+  window.applyDmaxPatchElements({ html: `<div id="r"><b id="a" data-m-ex:.title="['a', 1].join('')"></b><i id="b" data-m-ex:.title="['b', 2].join('')"></i>
+    <u id="c" data-m-ex:.title="['c', 3].join('')"></u><s id="d" data-m-ex:.title="['d', 4].join('')"></s></div>` })
   await tick()
   assert.deepStrictEqual(['a', 'b', 'c', 'd'].map((id) => document.getElementById(id).title), ['a1', 'b2', 'c3', 'd4'])
   assert.strictEqual(window.scripts, 1)
+  assert.deepStrictEqual(errors, [])
+})
+
+test('fast-path expressions run with 0 scripts and 0 eval under strict CSP', async () => {
+  const { window, document, errors } = await noncePage('<div id="r" data-m-si=\'{"n":4,"open":false,"mode":"dark","h":null}\'></div>')
+  await tick()
+  window.scripts = 0
+  window.applyDmaxPatchElements({ html: `<div id="r">
+    <span id="a" data-m-ex:.@n="val + 'rem'"></span>
+    <span id="b" data-m-ex:.="dm.n * 2"></span>
+    <span id="c" data-m-ex:.="dm.open ? 'Close' : 'Open'"></span>
+    <span id="d" data-m-ex:.="dm.h?.status ?? 'ok'"></span>
+    <span id="e" data-m-ex:.aria-pressed="dm.mode === 'dark' ? 'true' : 'false'"></span>
+    <span id="f" data-m-ex:.="!dm.open"></span>
+  </div>` })
+  await tick()
+  assert.strictEqual(document.getElementById('a').textContent, '4rem')
+  assert.strictEqual(document.getElementById('b').textContent, '8')
+  assert.strictEqual(document.getElementById('c').textContent, 'Open')
+  assert.strictEqual(document.getElementById('d').textContent, 'ok')
+  assert.strictEqual(document.getElementById('e').ariaPressed, 'true')
+  assert.strictEqual(document.getElementById('f').textContent, 'true')
+  assert.strictEqual(window.scripts, 0)
   assert.deepStrictEqual(errors, [])
 })
 

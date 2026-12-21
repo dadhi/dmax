@@ -27,7 +27,7 @@ Links:
 - working order: semantic HTML, then CSS, then dmax for dataflow, then imperative JS only at foreign-library boundaries
 - few small orthogonal features over many special cases
 - read-source mods compose as a pipeline (left-to-right): selectors (`^el`, `^sel`, `^sel-all`) pick a value source, transforms (`^attrs`) map it, `^` extracts a sub-path or array index
-- write modes (`^replace`, `^merge`, `^append`, `^prepend`, `^inc`, `^dec`) fall back to `^replace` when a mode does not fit the target values
+- write modes (`^replace`, `^merge`, `^append`, `^prepend`, `^inc`, `^dec`, `^toggle`) fall back to `^replace` when a mode does not fit the target values
 - no backend SDK required; see `protocol.md` for the plain HTML/JSON/SSE contract
 
 ## Quick start
@@ -274,7 +274,8 @@ Response handling:
 - `^replace` (default) -- replace signal value
 - `^merge` -- merge (objects merge, arrays/strings concat)
 - `^append` / `^prepend` -- append/prepend to signal value
-- `^inc` / `^dec` -- increment/decrement numeric by one
+- `^inc` / `^dec` -- increment/decrement numeric by `1`, or by an optional numeric/signal step (`^inc.5`, `^dec.0.5`, `^inc.step`, `^inc._wc.step`)
+- `^toggle` -- flip a boolean target value (`!prev`) without an expression
 
 Headers:
 - `^h.<name>` -- set header from named signal (kebab to header-canonical)
@@ -388,60 +389,71 @@ See `style.md` for the full API and `examples/style-starter.html` for a 5-minute
 
 ## Comparison
 
-### dmax vs Datastar
+How `dmax` compares against the smallest and fastest hypermedia and declarative HTML runtimes (zero-dep single bundle vs. multi-plugin stacks):
 
-| Topic | dmax | Datastar |
-| --- | --- | --- |
-| Local state | first-class via `data-m-si` | lighter, more server-centric |
-| Signal/property sync | strong | weaker emphasis |
-| Two-way sync | built in | less central |
-| List rendering | built in via `data-m-it` | different approach |
-| Web components | template declaration via `data-m-wc`, host props via `data-m-ex` | further along conceptually |
-| SSE | strong | strong |
-| DOM morphing | built in | built in |
-| Client payload control | explicit (`+x`, `^send-all`, `^url`, `^body`) | broader server-driven conventions |
-| CQRS / server-first | supported (SSE on load + POST commands) | native |
+| Capability | `dmax` | Datastar `1.0.5` | `htmx 4` + `hx-sse` | `htmx 2` + `idiomorph` + `sse` | Alpine `3` + `ajax` + `morph` | `fixi` + `paxi` + `ssexi` |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Brotli (`-11`)** | **19.9 KB** | 12.5 KB | 13.5 KB | 19.9 KB | ~21 KB *(17.6 KB core)* | 2.8 KB |
+| **Signals / local state** | ✅ (`data-m-si`, `_wc`) | ✅ | ❌ | ❌ | ✅ (`x-data`) | ❌ |
+| **Inline expressions & 2-way sync** | ✅ (`data-m-ex`, `^rw`) | ✅ | ❌ | ❌ | ✅ | ❌ |
+| **Client keyed lists** | ✅ (`data-m-it`) | ❌ *(server)* | ❌ *(server)* | ❌ *(server)* | ✅ (`x-for`) | ❌ *(server)* |
+| **Web Components** | ✅ (`data-m-wc`, DSD) | Interop | Manual | Manual | Manual | Manual |
+| **HTTP actions & SSE** | ✅ (`fetch` + stream) | ✅ (`fetch` + stream) | ✅ (`fetch` + `hx-sse`) | ✅ (XHR + `EventSource`) | Plugin (`alpine-ajax`) | ✅ (`fixi` + `ssexi`) |
+| **DOM morph + form ownership** | ✅ (**4/4** controls) | ✅ *(3/4: keeps checkbox)* | ✅ *(3/4: keeps checkbox)* | ✅ (**4/4** controls) | Plugin (`@alpinejs/morph`) | ✅ *(1/4)* |
+| **Strict CSP (`no unsafe-eval`)** | ✅ (`data-nonce`, 0-script fast-path) | ❌ *(eval)* | ✅ *(no exprs)* | ✅ *(no exprs)* | Separate CSP build | ✅ *(no exprs)* |
 
-### dmax vs Fixi
-
-| Topic | dmax | Fixi stack |
-| --- | --- | --- |
-| Packaging | one integrated runtime | several tiny libraries |
-| State | first-class signal store | more DOM/immediate style |
-| Sync | `data-m-ex`, `^rw` | less unified |
-| Actions | built in | `fixi.js` |
-| SSE | built in | `ssexi.js` |
-| Morphing | built in | `paxi.js` |
-| Imperative escape | plain JS | dedicated helper libs |
+*Other notable reference points:* **VanJS** (~1.0 KB br) and **petite-vue** (~5.4 KB br) cover tiny client reactivity without HTTP/SSE/morphing; **Hotwire Turbo** (~21 KB br, needs Stimulus for local state) and **Unpoly** (~35–42 KB br) target heavier server-driven stacks.
 
 ## Benchmarks
 
-Measured with `npm run bench:browser` (zero-dependency loopback HTTP + SSE harness driving real headless Chrome over CDP — no JSDOM emulation and no cross-window heap deltas).
+Measured with `npm run bench:browser` (zero-dependency loopback HTTP + SSE harness driving real headless Chrome over CDP — no JSDOM emulation). Following Alex Russell's P75 mobile baseline budgets (`infrequently.org`, targeting ~$300 Android / Celeron hardware where total first-load JS must stay well under ~350 KiB compressed and synchronous frames under 50 ms), we report both **CPU `4x` mobile-throttled** and **CPU `1x` desktop** numbers alongside cold-start parse+scan boot latency.
 
 ### Bundle size
 
-Exact byte counts (deterministic):
+Exact deterministic byte counts (`tools/vendor/manifest.json` pinned bundles):
 
 | Library | Raw | Gzip (`-9`) | Brotli (`-11`) | Included in bundle |
 | --- | ---: | ---: | ---: | --- |
-| `dmax` (`dist/dmax.min.js`) | 49.9 KB | 20.6 KB | 18.8 KB | signals, expressions, `data-m-it` lists, `data-m-wc` components, actions, SSE, morph |
-| `dmax` (`dmax.js` source) | 110.9 KB | 33.7 KB | 29.2 KB | unminified source |
-| Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph |
-| `fixi` + `paxi` + `ssexi` | 9.2 KB | 3.2 KB | 2.8 KB | actions, SSE, morph (no signal store, lists, or components) |
+| `dmax` (`dist/dmax.min.js`) | 53.2 KB | 21.9 KB | **19.9 KB** | signals, expressions (0-eval fast-path), `data-m-it` lists, `data-m-wc` WCs + streamed DSD, actions, SSE, morph |
+| `dmax` (`dmax.js` source) | 112.4 KB | 34.0 KB | 29.6 KB | unminified source |
+| Datastar `1.0.5` | 34.8 KB | 13.8 KB | 12.5 KB | signals, expressions, actions, SSE, morph (no client lists / WC DSL) |
+| `htmx 4.0.2` + `hx-sse` | 42.4 KB | 15.0 KB | 13.5 KB | `fetch()` actions, built-in morph, `hx-sse` (no signals / lists / WCs) |
+| `htmx 2.0.11` + `idiomorph` + `sse` | 70.4 KB | 22.2 KB | 19.9 KB | XHR actions, `idiomorph` morph, `EventSource` SSE (no signals / lists / WCs) |
+| Alpine `3.17.6` *(core only)* | 54.7 KB | 19.4 KB | 17.6 KB | reactive directives & lists (no HTTP actions, SSE, or morph) |
+| `fixi` + `paxi` + `ssexi` | 9.2 KB | 3.2 KB | 2.8 KB | minimal actions, SSE, morph (no signals, lists, WCs, or form sync) |
 
-### Runtime latency (real headless Chrome)
+### Runtime latency & cold-start boot (real headless Chrome)
 
-Environment: Chrome `158.0.8127.108`, Node `v24.18.0`, Intel Core i9-8950HK (`win32 x64`), CPU `1x`.  
-Method: `3` interleaved rounds (rotating framework order each round to cancel CPU boost drift) × (`8` warmup + `30` measured) = `90` samples per cell in fresh tabs. Every iteration verifies exact DOM sums/row counts and measures event arrival through DOM update + forced Blink style/layout flush (`p50` / `p95` ms, lower is better).
+Environment: Chrome `159.0.8154.108`, Node `v24.18.0`, Intel Core i9-8950HK (`win32 x64`).  
+Method: `3` interleaved rounds (Latin-square framework rotation to cancel CPU boost drift) × (`5` warmup + `20` measured) = `60` samples per cell in fresh tabs (`5` fresh uncached tabs for `cold-boot-1000`). Every iteration verifies exact DOM sums/row counts and measures event arrival (`ReadableStream` or `EventSource`) through DOM update + forced Blink style/layout flush (`p50` ms, lower is better).
 
-| Scenario | `dmax` p50 (p95) | Datastar `1.0.5` p50 (p95) | `fixi+paxi+ssexi` p50 (p95) | Notes |
-| --- | ---: | ---: | ---: | --- |
-| `full-morph-small` (32×32 grid, ~44 KB, 1 cell changed) | **6.1 (9.0) ms** | 13.2 (17.3) ms | 11.7 (20.0) ms | DOM-only p50: `3.5` vs `10.7` vs `9.7` ms; server-owned unfocused form controls match markup in 4/4 with `dmax`, 3/4 with Datastar (keeps checkbox), 1/4 with fixi+paxi+ssexi |
-| `full-morph-small (data-m-v stubs)` *(dmax opt-in)* | **3.5 (5.9) ms** | — | — | unchanged rows sent as empty stubs `<tr id="row-r" data-m-v="r-0"></tr>` (~4.8 KB wire, -89% bytes; `1.0` ms DOM-only, 3.5× faster than full HTML) |
-| `full-morph-large` (32×32 grid, ~44 KB, 220 cells changed) | **13.4 (22.1) ms** | 33.9 (48.7) ms | 21.0 (33.6) ms | DOM-only p50: `7.0` vs `24.1` vs `13.6` ms |
-| `keyed-prepend-100` (100-row keyed table, prepend 1) | **2.4 (3.1) ms** | 3.0 (4.5) ms | 3.4 (5.7) ms | O(1) prepend fast-path without allocating a key map (`1.5` vs `2.3` vs `2.8` ms DOM-only) |
-| `pointed-oob-4` (4 targeted SSE fragments) | **1.2 (2.1) ms** | 2.6 (3.9) ms | 1.9 (3.0) ms | DOM-only p50: `0.2` vs `0.8` vs `0.4` ms |
-| `signals-fanout-200` (1 click → 200 bound spans) | **2.5 (3.4) ms** | 2.7 (4.2) ms | — | in-place `Text.nodeValue` update + direct value pass (`0.6` vs `0.7` ms DOM-only) |
+#### CPU `4x` (Alex Russell P75 mobile-throttled baseline)
+
+| Scenario | `dmax` | Datastar `1.0.5` | `htmx 4.0.2` + `sse` | `htmx 2.0.11` + `idio` | `fixi+paxi+ssexi` | Alpine `3.17.6` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cold-boot-1000` *(1k bound + 500 static)* | **364.6 ms** *(163 ms JS)* | 651.9 ms *(430 ms JS)* | — | — | — | 983.7 ms *(658 ms JS)* |
+| `full-morph-small` *(32×32 grid, 1 cell)* | **24.6 ms** *(4/4 form)* | 45.4 ms *(3/4)* | 49.4 ms *(3/4)* | 64.5 ms *(4/4)* | 51.8 ms *(1/4)* | — |
+| `full-morph-small (data-m-v stubs)` *(opt-in)* | **18.5 ms** *(6.0 ms DOM)* | — | — | — | — | — |
+| `full-morph-large` *(32×32 grid, 220 cells)* | **66.0 ms** *(28.3 ms DOM)* | 96.2 ms | 107.4 ms | 89.5 ms | 80.3 ms *(1/4)* | — |
+| `keyed-prepend-100` *(prepend 1, drop tail)* | **6.5 ms** | 10.1 ms | 11.4 ms | 16.2 ms | 11.0 ms | — |
+| `keyed-delete-first-100` *(drop head, append 1)* | **6.3 ms** | 10.3 ms | 11.1 ms | 16.2 ms | 25.3 ms | — |
+| `keyed-filter-100` *(100 ↔ 50 rows)* | **10.7 ms** | 16.8 ms | 15.8 ms | 20.1 ms | 15.4 ms | — |
+| `pointed-oob-4` *(4 targeted SSE fragments)* | **5.3 ms** *(1.0 ms DOM)* | 6.1 ms | 9.7 ms | 10.1 ms | 6.3 ms | — |
+| `signals-fanout-200` *(1 click → 200 spans)* | **8.7 ms** *(1.8 ms DOM)* | 13.4 ms *(5.7 ms DOM)* | — | — | — | 21.0 ms *(13.0 ms DOM)* |
+
+#### CPU `1x` (desktop)
+
+| Scenario | `dmax` p50 (p95) | Datastar `1.0.5` | `htmx 4.0.2` + `sse` | `htmx 2.0.11` + `idio` | `fixi+paxi+ssexi` | Alpine `3.17.6` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `cold-boot-1000` *(1k bound + 500 static)* | **46.7 (61.0) ms** *(17.6 ms JS)* | 65.0 ms *(36.4 ms JS)* | — | — | — | 84.4 ms *(50.1 ms JS)* |
+| `full-morph-small` *(32×32 grid, 1 cell)* | **4.1 (5.6) ms** | 7.3 ms | 7.9 ms | 10.9 ms | 9.0 ms | — |
+| `full-morph-small (data-m-v stubs)` *(opt-in)* | **2.7 (3.0) ms** | — | — | — | — | — |
+| `full-morph-large` *(32×32 grid, 220 cells)* | **8.9 (16.0) ms** | 16.4 ms | 19.0 ms | 15.6 ms | 15.4 ms | — |
+| `keyed-prepend-100` *(prepend 1, drop tail)* | **1.0 (1.4) ms** | 1.7 ms | 1.9 ms | 2.9 ms | 2.0 ms | — |
+| `keyed-delete-first-100` *(drop head, append 1)* | **1.1 (1.4) ms** | 1.8 ms | 1.9 ms | 3.0 ms | 4.6 ms | — |
+| `keyed-filter-100` *(100 ↔ 50 rows)* | **1.2 (2.1) ms** | 2.4 ms | 2.5 ms | 3.3 ms | 2.7 ms | — |
+| `pointed-oob-4` *(4 targeted SSE fragments)* | **0.9 (1.1) ms** | 1.2 ms | 1.4 ms | 1.9 ms | 1.0 ms | — |
+| `signals-fanout-200` *(1 click → 200 spans)* | **1.5 (2.1) ms** *(0.4 ms DOM)* | 2.4 ms *(0.9 ms DOM)* | — | — | — | 3.5 ms *(2.1 ms DOM)* |
 
 Reproduce locally:
 
