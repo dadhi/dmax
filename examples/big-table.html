@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — 10,000-Row Live Trading Grid (Sparklines, Sort, Filter &amp; Sparse SSE)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
+  <style>
+    :root { --ex-max: 78rem }
+    main { display: grid; gap: .85rem }
+    .hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font: 550 var(--text-xs)/1.3 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums }
+    .hud strong { color: var(--ink) }
+    .hud-grp { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem }
+    .hud-pill { padding: .15rem .5rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line) }
+    .hud-pill.live { background: var(--good-soft); color: var(--good-soft-on); border-color: transparent }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1) }
+    .controls input[type=search] { flex: 1 1 11rem }
+    .scrub-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .45rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); font: 500 var(--text-xs)/1.2 var(--font-mono); font-variant-numeric: tabular-nums }
+    .scrub-bar input[type=range] { flex: 1 1 12rem; accent-color: var(--accent); margin: 0 }
+
+    .grid-wrap { border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); overflow: auto; max-block-size: min(62dvh, 36rem); overscroll-behavior: contain; scrollbar-gutter: stable }
+    table.mkt { width: 100%; min-inline-size: 54rem; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums }
+    table.mkt caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+    table.mkt thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); border-bottom: 1px solid var(--line-strong); font: 650 11.5px/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-dim); white-space: nowrap }
+    table.mkt thead th:has(> button) { padding: 0 }
+    table.mkt thead th > button { display: flex; align-items: center; justify-content: space-between; gap: .3rem; width: 100%; min-block-size: 32px; padding: .45rem .6rem; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; cursor: pointer }
+    table.mkt thead th.num > button { justify-content: flex-end }
+    table.mkt thead th > button:hover { background: var(--surface-3); color: var(--ink) }
+    table.mkt thead th > button::after { content: '⇅'; opacity: .35; font-size: 11px }
+    table.mkt thead th[aria-sort="ascending"] > button { color: var(--accent) }
+    table.mkt thead th[aria-sort="ascending"] > button::after { content: '▲'; opacity: 1 }
+    table.mkt thead th[aria-sort="descending"] > button { color: var(--accent) }
+    table.mkt thead th[aria-sort="descending"] > button::after { content: '▼'; opacity: 1 }
+
+    table.mkt tbody tr { content-visibility: auto; contain-intrinsic-block-size: auto 36px; border-bottom: 1px solid var(--line) }
+    table.mkt tbody tr:hover { background: var(--surface-2) }
+    table.mkt td { padding: .35rem .6rem; font-size: 13px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    table.mkt td.num, table.mkt th.num { text-align: right; font-family: var(--font-mono) }
+
+    .star-btn { min-inline-size: 26px; min-block-size: 26px; padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-size: 14px; line-height: 1; cursor: pointer }
+    .star-btn[aria-pressed="true"] { color: var(--warn) }
+    .sym { font: 700 13px/1.2 var(--font-mono); color: var(--ink) }
+    .sec-tag { display: inline-block; padding: .08rem .42rem; border-radius: 999px; font: 600 10.5px/1.2 var(--font-mono); background: var(--surface-2); color: var(--ink-dim) }
+    .chg { font-weight: 650; padding: .1rem .38rem; border-radius: 5px }
+    .chg.up { background: var(--good-soft); color: var(--good-soft-on) }
+    .chg.dn { background: var(--bad-soft); color: var(--bad-soft-on) }
+    .vol-cell { background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 16%, transparent) var(--vp, 0%), transparent var(--vp, 0%)) }
+    .spark { display: block; inline-size: 96px; block-size: 24px; overflow: visible }
+    .spark-base { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2 }
+    .spark-line { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+    .spark-line.up { stroke: var(--good) }
+    .spark-line.dn { stroke: var(--bad) }
+    .spark-dot.up { fill: var(--good) }
+    .spark-dot.dn { fill: var(--bad) }
+
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes tick-up0 { from { background: color-mix(in oklab, var(--good) 24%, transparent) } }
+      @keyframes tick-up1 { from { background: color-mix(in oklab, var(--good) 24%, transparent) } }
+      @keyframes tick-dn0 { from { background: color-mix(in oklab, var(--bad) 24%, transparent) } }
+      @keyframes tick-dn1 { from { background: color-mix(in oklab, var(--bad) 24%, transparent) } }
+      tr[data-tick="up0"] td.px { animation: tick-up0 420ms ease-out }
+      tr[data-tick="up1"] td.px { animation: tick-up1 420ms ease-out }
+      tr[data-tick="dn0"] td.px { animation: tick-dn0 420ms ease-out }
+      tr[data-tick="dn1"] td.px { animation: tick-dn1 420ms ease-out }
+    }
+    @media (forced-colors: active) {
+      .star-btn[aria-pressed="true"] { color: Highlight }
+      .spark-line.up, .spark-line.dn { stroke: CanvasText }
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"q":"","sector":"all","watched":false,"sort":"vol","dir":"desc","offset":0,"paused":false,"rate":10,"perf":{"total":10000,"matched":10000,"domRows":50,"morphMs":"0.0","wireB":0,"ticks":0}}'
+        data-m-get^debounce.60@_init@q@sector@watched@sort@dir@offset+q+sector+watched+sort+dir+offset="/api/market/window"
+        data-m-get^sse^stat._stream@_init@paused@rate+paused+rate="/api/market/ticks">
+    <header>
+      <h1>10,000-Row Live Trading Grid</h1>
+      <p>No AG Grid or virtual-scroll library: the server indexes <strong>10,000 instruments</strong> and slices a 50-row viewport (<code>table-layout: fixed</code> + <code>content-visibility: auto</code>). Live market ticks stream <strong>sparse single-<code>&lt;tr&gt;</code> SSE patches</strong> only for visible rows that actually changed, complete with inline 16-tick SVG trading sparklines, volume depth bars, and native <code>commandfor</code> column sorting.</p>
+    </header>
+
+    <div class="hud" aria-label="Grid performance telemetry">
+      <div class="hud-grp">
+        <span class="hud-pill" data-m-cl+live@!paused data-m-ex:.@paused@rate="dm.paused ? '⏸ Paused' : '● Live ' + dm.rate + ' Hz'">● Live</span>
+        <span>Server rows: <strong data-m-ex:.@perf.matched@perf.total="(dm.perf.matched || 0).toLocaleString() + ' / ' + (dm.perf.total || 10000).toLocaleString()">10,000 / 10,000</strong></span>
+        <span>DOM <code>&lt;tr&gt;</code>: <strong data-m-ex:.@perf.domRows>50</strong></span>
+      </div>
+      <div class="hud-grp">
+        <span>Morph: <strong data-m-ex:.@perf.morphMs="dm.perf.morphMs + ' ms'">0.0 ms</strong></span>
+        <span>Last tick: <strong data-m-ex:.@perf.wireB="dm.perf.wireB + ' B'">0 B</strong></span>
+        <span>Ticks: <strong data-m-ex:.@perf.ticks>0</strong></span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <input id="q-inp" type="search" placeholder="Filter 10,000 tickers (e.g. NVDA, EQ042)…" aria-label="Filter tickers"
+             data-m-ex:.value="dm.q" data-m-ex:q@.input="el.value" data-m-ex:offset@.input="0">
+      <select id="sector-sel" aria-label="Sector"
+              data-m-ex:.value="dm.sector" data-m-ex:sector@.change="el.value" data-m-ex:offset@.change="0">
+        <option value="all">All sectors</option>
+        <option value="Tech">Tech</option>
+        <option value="Semis">Semis</option>
+        <option value="Finance">Finance</option>
+        <option value="Energy">Energy</option>
+        <option value="Health">Health</option>
+        <option value="Crypto">Crypto</option>
+      </select>
+      <button type="button" id="watch-btn" data-m-ex:.aria-pressed="String(dm.watched)" data-m-ex:watched^toggle@.click data-m-ex:offset@.click="0" data-m-ex:.@watched="dm.watched ? '★ Watchlist' : '☆ Watchlist'">☆ Watchlist</button>
+      <button type="button" id="pause-btn" data-m-ex:.aria-pressed="String(dm.paused)" data-m-ex:paused^toggle@.click data-m-ex:.@paused="dm.paused ? '▶ Resume' : '⏸ Pause'">⏸ Pause</button>
+      <button type="button" id="rate-btn" data-m-ex:rate@.click="dm.rate === 10 ? 30 : 10" data-m-ex:.@rate="'Rate: ' + dm.rate + ' Hz'">Rate: 10 Hz</button>
+    </div>
+
+    <div class="scrub-bar">
+      <button type="button" id="prev-win" data-m-ex:.disabled="dm.offset <= 0" data-m-ex:offset@.click="Math.max(0, dm.offset - 50)">← Prev 50</button>
+      <input id="win-scrub" type="range" min="0" step="50" aria-label="Viewport row offset"
+             data-m-ex:.max="Math.max(0, (dm.perf.matched || 50) - 50)"
+             data-m-ex:.value="dm.offset"
+             data-m-ex:offset@.input="+el.value">
+      <button type="button" id="next-win" data-m-ex:.disabled="dm.offset + 50 >= (dm.perf.matched || 0)" data-m-ex:offset@.click="Math.min(Math.max(0, (dm.perf.matched || 50) - 50), dm.offset + 50)">Next 50 →</button>
+      <span data-m-ex:.@offset@perf.matched="'Rows ' + (dm.perf.matched ? (dm.offset + 1) + '–' + Math.min(dm.offset + 50, dm.perf.matched) : '0') + ' of ' + (dm.perf.matched || 0).toLocaleString()">Rows 1–50 of 10,000</span>
+    </div>
+
+    <div id="sort-status" class="sr-only" role="status" aria-live="polite"></div>
+
+    <div class="grid-wrap">
+      <table id="market-grid" class="mkt">
+        <caption>10,000 live market instruments (50-row server window)</caption>
+        <colgroup>
+          <col style="width:2.4rem">
+          <col style="width:6.2rem">
+          <col style="width:5.5rem">
+          <col style="width:6.8rem">
+          <col style="width:5.8rem">
+          <col style="width:10.5rem">
+          <col style="width:7.2rem">
+          <col style="width:7.5rem">
+        </colgroup>
+        <thead id="mkt-head">
+          <tr>
+            <th scope="col" aria-label="Watchlist">★</th>
+            <th scope="col" data-m-ex:.aria-sort="dm.sort === 'sym' ? (dm.dir === 'asc' ? 'ascending' : 'descending') : null"><button type="button" aria-description="Sortable" commandfor="market-grid" command="--sort-sym">Ticker</button></th>
+            <th scope="col">Sector</th>
+            <th scope="col" class="num" data-m-ex:.aria-sort="dm.sort === 'price' ? (dm.dir === 'asc' ? 'ascending' : 'descending') : null"><button type="button" aria-description="Sortable" commandfor="market-grid" command="--sort-price">Last</button></th>
+            <th scope="col" class="num" data-m-ex:.aria-sort="dm.sort === 'chg' ? (dm.dir === 'asc' ? 'ascending' : 'descending') : null"><button type="button" aria-description="Sortable" commandfor="market-grid" command="--sort-chg">Δ %</button></th>
+            <th scope="col" class="num">Bid / Ask</th>
+            <th scope="col">16-Tick Chart</th>
+            <th scope="col" class="num" aria-sort="descending" data-m-ex:.aria-sort="dm.sort === 'vol' ? (dm.dir === 'asc' ? 'ascending' : 'descending') : null"><button type="button" aria-description="Sortable" commandfor="market-grid" command="--sort-vol">Volume</button></th>
+          </tr>
+        </thead>
+        <tbody id="mkt-rows">
+          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:1.5rem">Indexing 10,000 instruments…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <script src="./nav.js"></script>
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- Wire MWG sortable-table invoker commands + measure live morph time ----
+    ;(() => {
+      const table = document.getElementById('market-grid'), status = document.getElementById('sort-status')
+      const applySort = (col) => {
+        const nextDir = (window.dm.sort === col && window.dm.dir === 'desc') ? 'asc' : 'desc'
+        window.dmSet({ sort: col, dir: nextDir, offset: 0 })
+        const btn = table.querySelector(`button[command="--sort-${col}"]`)
+        if (status && btn) status.textContent = `Sorted by ${btn.textContent.trim()}, ${nextDir === 'asc' ? 'ascending' : 'descending'}`
+      }
+      table.addEventListener('command', (e) => {
+        const m = /^--sort-(.+)$/.exec(e.command || '')
+        if (m) applySort(m[1])
+      })
+      // Fallback for browsers without Invoker Commands (commandfor)
+      if (!('commandForElement' in ((window.HTMLButtonElement && HTMLButtonElement.prototype) || {}))) {
+        table.tHead.addEventListener('click', (e) => {
+          const btn = e.target.closest?.('button[command^="--sort-"]')
+          if (btn) applySort(btn.getAttribute('command').slice(7))
+        })
+      }
+
+      // Measure pure applyDmaxPatchElements duration across SSE ticks & window refreshes
+      if (typeof window.applyDmaxPatchElements === 'function') {
+        const orig = window.applyDmaxPatchElements
+        window.applyDmaxPatchElements = (args) => {
+          const t0 = performance.now(), out = orig(args), ms = performance.now() - t0
+          if (window.dm?.perf) window.dmSet('perf.morphMs', ms.toFixed(2))
+          return out
+        }
+      }
+    })()
+
+    // ---- Fake Server: 10,000-instrument market engine + sparse SSE tick broadcaster ----
+    ;(() => {
+      const sse = (ev, ...lines) => 'event: ' + ev + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+      const enc = new TextEncoder()
+      const TOTAL = 10000, WIN = 50
+      const SECTORS = ['Tech', 'Semis', 'Finance', 'Energy', 'Health', 'Crypto']
+      const FEATURED = [
+        ['NVDA', 'Semis', 138.4], ['AAPL', 'Tech', 228.9], ['MSFT', 'Tech', 426.5], ['AMD', 'Semis', 162.1],
+        ['TSLA', 'Tech', 248.3], ['AVGO', 'Semis', 176.2], ['JPM', 'Finance', 214.8], ['XOM', 'Energy', 118.6],
+        ['LLY', 'Health', 892.4], ['BTCUSD', 'Crypto', 96420], ['ETHUSD', 'Crypto', 3480], ['ASML', 'Semis', 745.1]
+      ]
+
+      // Deterministic PRNG for repeatable 10,000-row dataset
+      let seed = 42
+      const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
+      const rows = new Array(TOTAL)
+      for (let i = 0; i < TOTAL; i++) {
+        const feat = FEATURED[i]
+        const sym = feat ? feat[0] : 'EQ' + String(i).padStart(4, '0')
+        const sector = feat ? feat[1] : SECTORS[i % SECTORS.length]
+        const base = feat ? feat[2] : +(12 + rnd() * 480).toFixed(2)
+        const hist = new Array(16)
+        let p = base
+        for (let k = 0; k < 16; k++) { p = Math.max(0.5, +(p * (1 + (rnd() - 0.495) * 0.012)).toFixed(2)); hist[k] = p }
+        const vol = Math.round((feat ? 18000000 : 120000) + rnd() * (feat ? 42000000 : 8500000))
+        rows[i] = { id: i, sym, sector, open: base, price: p, hist, vol, watched: i < 4, rev: 1, dir: p >= base ? 'up' : 'dn' }
+      }
+      const byId = rows
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+      const sparkSvg = (r) => {
+        const h = r.hist
+        let lo = h[0], hi = h[0]
+        for (let i = 1; i < h.length; i++) { if (h[i] < lo) lo = h[i]; if (h[i] > hi) hi = h[i] }
+        const span = hi - lo || 1, up = h[h.length - 1] >= h[0] ? 'up' : 'dn'
+        let pts = ''
+        for (let i = 0; i < h.length; i++) {
+          const x = (i * (92 / (h.length - 1)) + 2).toFixed(1)
+          const y = (21 - ((h[i] - lo) / span) * 18).toFixed(1)
+          pts += (i ? ' ' : '') + x + ',' + y
+        }
+        const lastY = (21 - ((h[h.length - 1] - lo) / span) * 18).toFixed(1)
+        const openY = Math.max(2, Math.min(22, 21 - ((r.open - lo) / span) * 18)).toFixed(1)
+        return `<svg class="spark" viewBox="0 0 96 24" aria-hidden="true"><line class="spark-base" x1="2" y1="${openY}" x2="94" y2="${openY}"/><polyline class="spark-line ${up}" points="${pts}"/><circle class="spark-dot ${up}" cx="94" cy="${lastY}" r="2.2"/></svg>`
+      }
+
+      const fmtVol = (v) => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : String(v)
+      const renderRow = (r, tickDir = '') => {
+        const chg = ((r.price - r.open) / r.open) * 100
+        const up = chg >= 0 ? 'up' : 'dn'
+        const sp = Math.max(0.01, +(r.price * 0.0004).toFixed(2))
+        const vp = Math.min(100, Math.round((r.vol / 60000000) * 100))
+        return `<tr id="r-${r.id}" data-m-v="${r.rev}"${tickDir ? ` data-tick="${tickDir}"` : ''}>` +
+          `<td><button type="button" class="star-btn" aria-label="Watch ${r.sym}" aria-pressed="${r.watched}" data-m-post@.click="/api/market/watch/${r.id}">${r.watched ? '★' : '☆'}</button></td>` +
+          `<td class="sym">${r.sym}</td>` +
+          `<td><span class="sec-tag">${r.sector}</span></td>` +
+          `<td class="num px">${r.price.toFixed(2)}</td>` +
+          `<td class="num"><span class="chg ${up}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</span></td>` +
+          `<td class="num" style="color:var(--ink-dim)">${(r.price - sp).toFixed(2)} / ${(r.price + sp).toFixed(2)}</td>` +
+          `<td aria-label="${r.sym} 16-tick trend ${chg >= 0 ? 'up' : 'down'} ${chg.toFixed(2)}%">${sparkSvg(r)}</td>` +
+          `<td class="num vol-cell" style="--vp:${vp}%">${fmtVol(r.vol)}</td>` +
+        `</tr>`
+      }
+
+      // Active viewport state for sparse SSE patching
+      let viewState = { q: '', sector: 'all', watched: false, sort: 'vol', dir: 'desc', offset: 0 }
+      let visibleIds = [], matchedCount = TOTAL, tickCount = 0
+
+      const computeWindow = () => {
+        const q = viewState.q.trim().toLowerCase(), sec = viewState.sector, wOnly = viewState.watched
+        const filtered = (!q && sec === 'all' && !wOnly)
+          ? rows.slice()
+          : rows.filter((r) => (!wOnly || r.watched) && (sec === 'all' || r.sector === sec) && (!q || r.sym.toLowerCase().includes(q) || r.sector.toLowerCase().includes(q)))
+        const f = viewState.dir === 'asc' ? 1 : -1, s = viewState.sort
+        filtered.sort((a, b) => {
+          if (s === 'sym') return f * collator.compare(a.sym, b.sym)
+          if (s === 'price') return f * (a.price - b.price)
+          if (s === 'chg') return f * (((a.price - a.open) / a.open) - ((b.price - b.open) / b.open))
+          return f * (a.vol - b.vol)
+        })
+        matchedCount = filtered.length
+        const start = Math.max(0, Math.min(viewState.offset, Math.max(0, matchedCount - WIN)))
+        const slice = filtered.slice(start, start + WIN)
+        visibleIds = slice.map((r) => r.id)
+        return slice
+      }
+
+      const realFetch = window.fetch && window.fetch.bind(window)
+      window.fakeServer = { total: TOTAL, live: 0, get visibleIds() { return visibleIds } }
+
+      window.fetch = async (url, init = {}) => {
+        const u = new URL(url, location.href), m = init.method || 'GET'
+        if (m === 'GET' && /\/api\/market\/window$/.test(u.pathname)) {
+          viewState = {
+            q: u.searchParams.get('q') || '',
+            sector: u.searchParams.get('sector') || 'all',
+            watched: u.searchParams.get('watched') === 'true',
+            sort: u.searchParams.get('sort') || 'vol',
+            dir: u.searchParams.get('dir') === 'asc' ? 'asc' : 'desc',
+            offset: Math.max(0, +u.searchParams.get('offset') || 0)
+          }
+          const slice = computeWindow()
+          const bodyHtml = slice.length
+            ? `<tbody id="mkt-rows">${slice.map((r) => renderRow(r)).join('')}</tbody>`
+            : `<tbody id="mkt-rows"><tr><td colspan="8" style="text-align:center;color:var(--muted);padding:1.5rem">No matching instruments in 10,000 rows.</td></tr></tbody>`
+          const out = sse('dm-element', bodyHtml) + sse('dm-signals', JSON.stringify({ perf: { total: TOTAL, matched: matchedCount, domRows: slice.length } }))
+          return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => out }
+        }
+        const wm = m === 'POST' && /\/api\/market\/watch\/(\d+)$/.exec(u.pathname)
+        if (wm) {
+          const r = byId[+wm[1]]
+          if (r) { r.watched = !r.watched; r.rev++ }
+          const out = r ? sse('dm-element', renderRow(r)) : ''
+          return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => out }
+        }
+        if (m === 'GET' && /\/api\/market\/ticks$/.test(u.pathname)) {
+          const paused = u.searchParams.get('paused') === 'true'
+          const rate = Math.max(1, Math.min(60, +u.searchParams.get('rate') || 10))
+          const tickMs = +new URLSearchParams(location.search).get('ms') || Math.round(1000 / rate)
+          if (paused) return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => '' }
+          let timer = 0, over = 0
+          const stop = () => over || (over = 1, clearTimeout(timer), window.fakeServer.live--)
+          const body = new ReadableStream({
+            start(c) {
+              window.fakeServer.live++
+              init.signal?.addEventListener('abort', () => { stop(); try { c.close() } catch (_) {} })
+              const step = () => {
+                if (over) return
+                if (visibleIds.length) {
+                  // Mutate 4 visible instruments per tick -> stream ONLY those 4 changed <tr> elements!
+                  const batch = Math.min(4, visibleIds.length)
+                  let payload = ''
+                  const picked = new Set()
+                  for (let k = 0; k < batch; k++) {
+                    const id = visibleIds[Math.floor(rnd() * visibleIds.length)]
+                    if (picked.has(id)) continue
+                    picked.add(id)
+                    const r = byId[id]
+                    const delta = (rnd() - 0.495) * 0.008
+                    const nextP = Math.max(0.5, +(r.price * (1 + delta)).toFixed(2))
+                    const tDir = nextP >= r.price ? 'up' : 'dn'
+                    r.price = nextP
+                    r.vol += Math.round(rnd() * 45000)
+                    r.hist.shift(); r.hist.push(nextP)
+                    r.rev++
+                    payload += sse('dm-element', renderRow(r, tDir + (r.rev & 1)))
+                  }
+                  tickCount++
+                  const wireB = enc.encode(payload).byteLength
+                  payload += sse('dm-signals', JSON.stringify({ perf: { wireB, ticks: tickCount } }))
+                  try { c.enqueue(enc.encode(payload)) } catch (_) { stop(); return }
+                }
+                timer = setTimeout(step, tickMs)
+              }
+              timer = setTimeout(step, tickMs)
+            },
+            cancel: stop
+          })
+          return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, body }
+        }
+        return realFetch(url, init)
+      }
+    })()
+  </script>
+</body>
+</html>

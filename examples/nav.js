@@ -11,7 +11,12 @@
         { file: 'job-progress.html', title: 'Job Progress Stream', blurb: 'One streaming POST driving <progress>, append-only log, and Cancel abort.' },
         { file: 'metrics-live.html', title: 'Live Metrics Dashboard', blurb: 'Live SSE feed, zero-JS SVG sparkline WC, and @_interval polling.' },
         { file: 'form-upload.html', title: 'Multipart & Multi-Button Form', blurb: 'Native FormData(form, submitter), binary file uploads, and form-associated WC.' },
-        { file: 'table-query-vt.html', title: 'URL Query, Sort & Reorder', blurb: 'data-m-si^query + popstate reset, ^vt view transitions, and stateful moveBefore.' }
+        { file: 'table-query-vt.html', title: 'URL Query, Sort & Reorder', blurb: 'data-m-si^query + Navigation API reset, ^vt view transitions, and stateful moveBefore.' },
+        { file: 'kanban-dnd.html', title: 'Kanban Drag & Drop', blurb: 'Pointer & keyboard DnD, ^vt View Transitions, server WIP limits & multi-tab SSE.' },
+        { file: 'ai-chat-stream.html', title: 'Streaming AI Chat', blurb: 'Token delta append over streaming POST, collapsible tool calls, and instant abort.' },
+        { file: 'command-palette.html', title: 'Cmd+K Command Palette', blurb: 'Native <dialog closedby>, server search, CSS.highlights, and CommandEvent actions.' },
+        { file: 'wizard-flow.html', title: 'Multi-Step Branching Wizard', blurb: 'Zero-JS server state machine with ^vt.forward / ^vt.backward directional slides.' },
+        { file: 'big-table.html', title: '10,000-Row Live Trading Grid', blurb: 'Server-windowed 10k rows, 16-tick SVG sparklines, sparse SSE ticks & commandfor sort.' }
       ]
     },
     {

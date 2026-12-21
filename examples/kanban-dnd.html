@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — Kanban Drag &amp; Drop (Pointer, Keyboard, View Transitions &amp; WIP Rules)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
+  <style>
+    :root { --ex-max: 72rem; --drop-marker-color: var(--accent) }
+    main { display: grid; gap: 1rem }
+    .head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem }
+    .add-form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem }
+    .add-form input { min-inline-size: 13rem }
+    .banner { min-block-size: 1.75rem; display: flex; align-items: center; gap: .5rem; padding: .35rem .7rem; border-radius: var(--radius-1); font-size: var(--text-sm); border: 1px solid transparent; transition: background var(--dur-fast), border-color var(--dur-fast) }
+    .banner:empty { padding-block: 0; border-color: transparent }
+    .banner.warn { background: var(--warn-soft); color: var(--warn-soft-on); border-color: var(--warn) }
+    .banner.ok { background: var(--good-soft); color: var(--good-soft-on); border-color: var(--good) }
+
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; align-items: start }
+    @media (max-width: 52rem) { .board { grid-template-columns: 1fr } }
+
+    .col { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-2); min-block-size: 18rem; transition: border-color var(--dur-fast), background var(--dur-fast) }
+    .col.drop-over { border-color: var(--accent); background: color-mix(in oklab, var(--accent-soft) 45%, var(--surface-2)) }
+    .col.wip-full .col-count { background: var(--warn-soft); color: var(--warn-soft-on) }
+    .col-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-inline: .15rem }
+    .col-head h2 { margin: 0; font-size: .95rem; font-weight: 650; display: flex; align-items: center; gap: .4rem }
+    .col-dot { inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--col-c, var(--accent)) }
+    .col-count { font: 600 var(--text-xs)/1.2 var(--font-mono); padding: .15rem .48rem; border-radius: 999px; background: var(--surface-1); color: var(--ink-dim); border: 1px solid var(--line); font-variant-numeric: tabular-nums }
+
+    /* Drop list: relative for layout midpoint math, NO transform/filter/contain so fixed drop marker stays accurate */
+    .cards { position: relative; display: grid; gap: .55rem; align-content: start; min-block-size: 13rem; padding: .15rem }
+    .cards[data-drop]::before, .cards[data-drop]::after { content: ''; position: fixed; pointer-events: none; z-index: 60 }
+    .cards[data-drop]::after { left: var(--drop-x, 0px); top: var(--drop-y, 0px); width: var(--drop-w, 0px); height: 2.5px; border-radius: 99px; background: var(--drop-marker-color); transform: translateY(-50%) }
+    .cards[data-drop]::before { left: calc(var(--drop-x, 0px) - 4px); top: var(--drop-y, 0px); width: 8px; height: 8px; border-radius: 999px; border: 2px solid var(--drop-marker-color); background: var(--surface-1); transform: translateY(-50%) }
+    .empty-slot { margin: 0; padding: 1.5rem .5rem; text-align: center; font-size: var(--text-xs); color: var(--ink-muted); border: 1px dashed var(--line-strong); border-radius: var(--radius-1) }
+
+    .kcard { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .5rem; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); box-shadow: var(--shadow-1); scroll-margin: 1rem; view-transition-class: kanban-card }
+    .kcard:has(.drag-handle:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px }
+    .kcard.is-grabbed { z-index: 50; box-shadow: var(--shadow-3); border-color: var(--accent); scale: 1.02 }
+    .kcard.is-pointer-drag { pointer-events: none }
+    .kcard-body { display: grid; gap: .35rem; min-inline-size: 0 }
+    .kcard-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem }
+    .kcard-id { font: 600 var(--text-xs)/1 var(--font-mono); color: var(--ink-muted) }
+    .prio { font: 600 11px/1.1 var(--font-mono); padding: .12rem .42rem; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em }
+    .prio.high { background: var(--bad-soft); color: var(--bad-soft-on) }
+    .prio.med { background: var(--warn-soft); color: var(--warn-soft-on) }
+    .prio.low { background: var(--accent-soft); color: var(--accent-soft-on) }
+    .kcard-title { font-weight: 600; font-size: var(--text-sm); line-height: 1.3; color: var(--ink); overflow-wrap: anywhere }
+    .kcard details { font-size: var(--text-xs); color: var(--ink-dim) }
+    .kcard summary { cursor: pointer; font-weight: 550; color: var(--ink-dim) }
+    .kcard details ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .15rem }
+
+    .drag-handle { display: inline-grid; place-items: center; align-self: start; inline-size: 28px; block-size: 28px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 15px; line-height: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: .72 }
+    .drag-handle:is(:hover, :focus-visible) { background: var(--surface-2); color: var(--ink); opacity: 1; outline: none }
+    .drag-handle[aria-pressed='true'] { background: var(--accent); color: var(--accent-on); opacity: 1 }
+
+    .kbd-hint { grid-column: 1 / -1; font: 500 11px/1.2 var(--font-mono); color: var(--accent); display: none }
+    .kcard:has(.drag-handle:focus-visible) .kbd-hint, .kcard.is-grabbed .kbd-hint { display: block }
+
+    html.is-dragging, html.is-dragging * { cursor: grabbing !important }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+
+    ::view-transition-group(.kanban-card) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-emphasized) }
+    @media (prefers-reduced-motion: reduce) {
+      .kcard { transition: none }
+      ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important }
+    }
+    @media (forced-colors: active) {
+      .cards[data-drop]::before, .cards[data-drop]::after { background: Highlight; border-color: Highlight }
+      .kcard.is-grabbed { outline: 2px solid Highlight }
+    }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"board":{"viewers":1}}' data-m-get^sse^stat._live@_init="/api/board/stream">
+    <header class="head-row">
+      <div>
+        <h1>Kanban Drag &amp; Drop</h1>
+        <p>Pointer + keyboard accessible drag-and-drop (<code>setPointerCapture</code>, layout midpoints, grab–move–drop on <code>Space</code> + arrow keys) paired with server-authoritative <strong>WIP limit = 3</strong> on <em>In Progress</em>, smooth <code>^vt</code> View Transitions, <code>Node.moveBefore</code> preserving open <code>&lt;details&gt;</code> checklists, and multi-tab SSE sync.</p>
+      </div>
+      <form class="add-form" data-m-post^form^vt@.submit^prevent="/api/cards">
+        <input name="title" placeholder="New card title…" aria-label="New card title" required>
+        <select name="prio" aria-label="Priority">
+          <option value="med">Med</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+        <button type="submit" class="primary">+ Add</button>
+      </form>
+    </header>
+
+    <div id="board-banner" class="banner" role="status" aria-live="polite"></div>
+    <div id="dnd-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <section id="board" class="board" aria-label="Sprint board">
+      <div class="col"><p class="empty-slot">Loading board…</p></div>
+    </section>
+
+    <footer class="row" style="justify-content:space-between;font-size:var(--text-xs);color:var(--ink-dim)">
+      <span>Tip: drag a 4th card into <strong>In Progress</strong> to test server WIP rejection, or open a card's checklist before moving it.</span>
+      <span data-m-ex:.@board.viewers="(val || 1) + (val === 1 ? ' tab connected' : ' tabs connected')"></span>
+    </footer>
+  </main>
+
+  <script src="./nav.js"></script>
+  <script src="../dmax.js"></script>
+  <script>
+    // ---- Accessible Pointer + Keyboard Drag Controller (Modern Web Guidance v1) ----
+    ;(() => {
+      const live = document.getElementById('dnd-live')
+      let liveTimer = 0
+      const announce = (msg, delay = 0) => {
+        if (!live) return
+        clearTimeout(liveTimer); live.textContent = ''
+        liveTimer = setTimeout(() => { live.textContent = msg }, delay)
+      }
+      const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)
+      const cols = () => [...document.querySelectorAll('.cards[data-col]')]
+      const cardsIn = (list, exclude) => [...list.querySelectorAll(':scope > .kcard')].filter((c) => c !== exclude)
+
+      const commitMove = async (cardId, toCol, toIdx, refocusId) => {
+        const body = new URLSearchParams({ id: cardId, col: toCol, index: String(toIdx) }).toString()
+        await window.dmFetch('/api/cards/move', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, vt: true })
+        if (refocusId) {
+          const el = document.getElementById(refocusId)
+          if (el) {
+            if (kbdGrab && kbdGrab.card.id === refocusId) {
+              kbdGrab.card = el; kbdGrab.handle = el.querySelector('.drag-handle')
+              el.classList.add('is-grabbed')
+              kbdGrab.handle?.setAttribute('aria-pressed', 'true')
+              setHint(el, true)
+            }
+            el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+            el.querySelector('.drag-handle')?.focus({ preventScroll: true })
+          }
+        }
+      }
+
+      // Compute drop index & fixed drop-marker coordinates from sibling layout midpoints
+      let activeList = null
+      const clearMarkers = () => {
+        if (activeList) { activeList.removeAttribute('data-drop'); activeList.closest('.col')?.classList.remove('drop-over'); activeList = null }
+      }
+      const findDrop = (list, clientY, dragged) => {
+        const lr = list.getBoundingClientRect()
+        const relY = Math.max(0, Math.min(list.scrollHeight, clientY - lr.top - list.clientTop + list.scrollTop))
+        const sibs = cardsIn(list, dragged)
+        let idx = sibs.length
+        for (let i = 0; i < sibs.length; i++) {
+          const mid = sibs[i].offsetTop + sibs[i].offsetHeight / 2
+          if (relY < mid) { idx = i; break }
+        }
+        // Check no-op (dropping into dragged card's own slot)
+        const all = cardsIn(list, null), curIdx = all.indexOf(dragged)
+        // Compute marker Y from neighbor rects
+        let y
+        if (!sibs.length) y = lr.top + 22
+        else if (idx === 0) y = sibs[0].getBoundingClientRect().top - 4
+        else if (idx >= sibs.length) y = sibs[sibs.length - 1].getBoundingClientRect().bottom + 4
+        else {
+          const a = sibs[idx - 1].getBoundingClientRect(), b = sibs[idx].getBoundingClientRect()
+          y = (a.bottom + b.top) / 2
+        }
+        return { idx, isNoOp: curIdx >= 0 && idx === curIdx, x: lr.left + 4, y, w: Math.max(0, lr.width - 8) }
+      }
+
+      // 1. Pointer drag (mouse + touch + stylus via setPointerCapture)
+      let drag = null
+      const endPointerDrag = (commit) => {
+        if (!drag) return
+        const d = drag; drag = null
+        document.documentElement.classList.remove('is-dragging')
+        clearMarkers()
+        const fromRect = d.card.getBoundingClientRect()
+        d.card.classList.remove('is-grabbed', 'is-pointer-drag')
+        d.card.style.translate = ''
+        if (commit && d.targetList && !d.noOp) {
+          const colName = d.targetList.closest('.col')?.dataset.colLabel || d.targetList.dataset.col
+          announce(`Moved ${d.title} to ${colName}, position ${d.targetIdx + 1}`)
+          commitMove(d.card.id, d.targetList.dataset.col, d.targetIdx)
+        } else {
+          if (!reduced() && d.card.animate) {
+            const toRect = d.card.getBoundingClientRect()
+            const dx = fromRect.left - toRect.left, dy = fromRect.top - toRect.top
+            if (Math.abs(dx) + Math.abs(dy) > 1) d.card.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(0.2,0,0,1)' })
+          }
+          if (!commit) announce(`Cancelled moving ${d.title}`)
+        }
+      }
+
+      document.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || drag) return
+        const handle = e.target.closest?.('.drag-handle')
+        if (!handle) return
+        const card = handle.closest('.kcard')
+        if (!card) return
+        e.preventDefault()
+        if (kbdGrab) endKbdGrab(false)
+        try { handle.setPointerCapture?.(e.pointerId) } catch (_) {}
+        document.documentElement.classList.add('is-dragging')
+        card.classList.add('is-grabbed', 'is-pointer-drag')
+        drag = { id: e.pointerId, handle, card, startX: e.clientX, startY: e.clientY, title: card.dataset.title || card.id, targetList: null, targetIdx: 0, noOp: true }
+      })
+
+      document.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return
+        drag.card.style.translate = `${e.clientX - drag.startX}px ${e.clientY - drag.startY}px`
+        const colEl = [...document.querySelectorAll('.col')].find((c) => {
+          const r = c.getBoundingClientRect()
+          return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+        })
+        const hit = colEl?.querySelector('.cards[data-col]')
+        if (!hit) { clearMarkers(); drag.targetList = null; drag.noOp = true; return }
+        if (activeList && activeList !== hit) clearMarkers()
+        activeList = hit
+        hit.closest('.col')?.classList.add('drop-over')
+        const drop = findDrop(hit, e.clientY, drag.card)
+        drag.targetList = hit; drag.targetIdx = drop.idx; drag.noOp = drop.isNoOp
+        if (drop.isNoOp) hit.removeAttribute('data-drop')
+        else {
+          hit.setAttribute('data-drop', '')
+          hit.style.setProperty('--drop-x', Math.round(drop.x) + 'px')
+          hit.style.setProperty('--drop-y', Math.round(drop.y) + 'px')
+          hit.style.setProperty('--drop-w', Math.round(drop.w) + 'px')
+        }
+      })
+
+      document.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) endPointerDrag(true) })
+      document.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) endPointerDrag(false) })
+      document.addEventListener('lostpointercapture', (e) => { if (drag && e.target === drag.handle) endPointerDrag(false) })
+
+      // 2. Keyboard grab-move-drop (Space/Enter to grab, Arrows to move/switch column, Space/Enter to drop, Esc to cancel)
+      let kbdGrab = null
+      const setHint = (card, grabbed) => {
+        const h = card?.querySelector('.kbd-hint')
+        if (h) h.textContent = grabbed ? 'Arrows move · Space drop · Esc cancel' : 'Space to reorder'
+      }
+      const endKbdGrab = (commit) => {
+        if (!kbdGrab) return
+        const g = kbdGrab; kbdGrab = null
+        g.handle.setAttribute('aria-pressed', 'false')
+        g.card.classList.remove('is-grabbed')
+        setHint(g.card, false)
+        if (!commit) {
+          announce(`Cancelled moving ${g.title}`)
+          const curEl = document.getElementById(g.card.id), curList = curEl?.closest('[data-col]')
+          const actualCol = curList?.dataset.col, actualIdx = curList ? cardsIn(curList, null).indexOf(curEl) : -1
+          if (actualCol && (g.origCol !== actualCol || g.origIdx !== actualIdx)) commitMove(g.card.id, g.origCol, g.origIdx, g.card.id)
+        } else {
+          announce(`Dropped ${g.title}`)
+        }
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (drag) { e.preventDefault(); endPointerDrag(false); return }
+          if (kbdGrab) { e.preventDefault(); endKbdGrab(false); return }
+        }
+        const handle = e.target.closest?.('.drag-handle')
+        if (!handle) return
+        const card = handle.closest('.kcard'), list = card?.closest('.cards[data-col]')
+        if (!card || !list) return
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault()
+          if (kbdGrab && kbdGrab.card === card) { endKbdGrab(true); return }
+          if (kbdGrab) endKbdGrab(true)
+          const idx = cardsIn(list, null).indexOf(card)
+          kbdGrab = { card, handle, title: card.dataset.title || card.id, origCol: list.dataset.col, origIdx: idx, curCol: list.dataset.col, curIdx: idx }
+          handle.setAttribute('aria-pressed', 'true')
+          card.classList.add('is-grabbed')
+          setHint(card, true)
+          announce(`Grabbed ${kbdGrab.title}. Use arrow keys to move, Space to drop, Escape to cancel.`)
+          return
+        }
+        if (!kbdGrab || kbdGrab.card !== card) return
+        const allCols = cols(), colIdx = allCols.indexOf(list), sibs = cardsIn(list, null), curIdx = sibs.indexOf(card)
+        let nextCol = list.dataset.col, nextIdx = curIdx
+        if (e.key === 'ArrowUp' && curIdx > 0) nextIdx = curIdx - 1
+        else if (e.key === 'ArrowDown' && curIdx < sibs.length - 1) nextIdx = curIdx + 1
+        else if (e.key === 'ArrowLeft' && colIdx > 0) { nextCol = allCols[colIdx - 1].dataset.col; nextIdx = cardsIn(allCols[colIdx - 1], null).length }
+        else if (e.key === 'ArrowRight' && colIdx < allCols.length - 1) { nextCol = allCols[colIdx + 1].dataset.col; nextIdx = cardsIn(allCols[colIdx + 1], null).length }
+        else return
+        e.preventDefault()
+        kbdGrab.curCol = nextCol; kbdGrab.curIdx = nextIdx
+        const colLabel = document.querySelector(`.col[data-col-id="${nextCol}"]`)?.dataset.colLabel || nextCol
+        announce(`Moved ${kbdGrab.title} to ${colLabel}, position ${nextIdx + 1}`, 120)
+        commitMove(card.id, nextCol, nextIdx, card.id)
+      })
+
+      document.addEventListener('focusin', (e) => {
+        const card = e.target.closest?.('.kcard')
+        if (card && e.target.matches?.(':focus-visible')) card.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      })
+      document.addEventListener('focusout', (e) => {
+        if (kbdGrab && e.target === kbdGrab.handle && e.relatedTarget !== kbdGrab.handle) {
+          // Defer one microtask so focus restoration after commitMove doesn't cancel the grab
+          queueMicrotask(() => { if (kbdGrab && document.activeElement !== kbdGrab.handle) endKbdGrab(true) })
+        }
+      })
+    })()
+
+    // ---- Fake Server: authoritative board state, WIP=3 enforcement, BroadcastChannel multi-tab SSE ----
+    ;(() => {
+      const sse = (ev, ...lines) => 'event: ' + ev + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+      const enc = new TextEncoder()
+      const KEY = 'dmax.kanban.v1'
+      const COLS = [
+        { id: 'todo', label: 'Backlog', color: 'var(--ink-muted)', wip: 0 },
+        { id: 'doing', label: 'In Progress', color: 'var(--accent)', wip: 3 },
+        { id: 'done', label: 'Done', color: 'var(--good)', wip: 0 }
+      ]
+      const SEED = [
+        { id: 'card-101', code: 'DM-101', col: 'todo', prio: 'high', title: 'Stream Declarative Shadow DOM patches', checks: ['Use template.setHTMLUnsafe()', 'Morph shadowRoot in place'] },
+        { id: 'card-102', code: 'DM-102', col: 'todo', prio: 'med', title: 'Ship zero-eval compileFn fast path', checks: ['Handle dm.* & wc.* reads', 'Keep eval fallback for complex JS'] },
+        { id: 'card-103', code: 'DM-103', col: 'doing', prio: 'high', title: 'Adopt Navigation API for ^query sync', checks: ['Guard currententrychange re-entrancy', 'Keep popstate fallback'] },
+        { id: 'card-104', code: 'DM-104', col: 'doing', prio: 'med', title: 'Custom Highlight API in DevTools search', checks: ['Zero <mark> DOM mutation', 'Forced-colors Mark/MarkText'] },
+        { id: 'card-105', code: 'DM-105', col: 'doing', prio: 'low', title: 'Audit examples with Modern Web Guidance v1', checks: ['Separate transition-behavior', 'Safari closedby fallback'] },
+        { id: 'card-106', code: 'DM-106', col: 'done', prio: 'low', title: 'Deduplicate theme.css dark shadows', checks: ['Use nested light-dark() tokens'] }
+      ]
+      let nextNum = 107
+      const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw) } catch (_) {} return SEED.map((c) => ({ ...c, checks: [...c.checks] })) }
+      let cards = load()
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cards)) } catch (_) {} }
+
+      const cardHtml = (c) =>
+        `<article id="${c.id}" class="kcard" data-m-si:_wc='{"open":false}' data-title="${esc(c.title)}" style="view-transition-name:${c.id}">` +
+          `<button type="button" class="drag-handle" aria-label="Move ${esc(c.title)}" aria-pressed="false" title="Drag or press Space to reorder">⠿</button>` +
+          `<div class="kcard-body">` +
+            `<div class="kcard-top"><span class="kcard-id">${esc(c.code)}</span><span class="prio ${c.prio}">${c.prio}</span></div>` +
+            `<div class="kcard-title">${esc(c.title)}</div>` +
+            (c.checks.length ? `<details data-m-ex@.^rw@_wc.open><summary>Checklist (${c.checks.length})</summary><ul>${c.checks.map((ch) => `<li>${esc(ch)}</li>`).join('')}</ul></details>` : '') +
+          `</div>` +
+          `<span class="kbd-hint" aria-hidden="true">Space to reorder</span>` +
+        `</article>`
+
+      const renderBoard = () => `<section id="board" class="board" aria-label="Sprint board">${COLS.map((col) => {
+        const list = cards.filter((c) => c.col === col.id)
+        const full = col.wip > 0 && list.length >= col.wip
+        const count = col.wip ? `${list.length} / ${col.wip}` : String(list.length)
+        return `<div class="col${full ? ' wip-full' : ''}" data-col-id="${col.id}" data-col-label="${esc(col.label)}">` +
+          `<div class="col-head"><h2><span class="col-dot" style="--col-c:${col.color}"></span>${esc(col.label)}</h2><span class="col-count" title="${col.wip ? 'WIP limit: ' + col.wip : 'Card count'}">${count}</span></div>` +
+          `<div class="cards" data-col="${col.id}">${list.length ? list.map(cardHtml).join('') : '<p class="empty-slot">Drop cards here</p>'}</div>` +
+        `</div>`
+      }).join('')}</section>`
+
+      const banner = (cls, msg) => sse('dm-element', `<div id="board-banner" class="banner${cls ? ' ' + cls : ''}" role="status" aria-live="polite">${esc(msg)}</div>`)
+
+      const clients = new Set()
+      const bus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dmax.kanban.v1') : null
+      const peers = new Set()
+      const tabId = Math.random().toString(36).slice(2, 8)
+      const pushAll = (extra = '') => {
+        const msg = sse('dm-element', renderBoard()) + sse('dm-signals', JSON.stringify({ board: { viewers: clients.size + peers.size } })) + extra
+        for (const c of clients) try { c.enqueue(enc.encode(msg)) } catch (_) { clients.delete(c) }
+      }
+      if (bus) {
+        bus.onmessage = ({ data }) => {
+          if (!data || data.from === tabId) return
+          if (data.type === 'hello') { peers.add(data.from); bus.postMessage({ type: 'here', from: tabId }); pushAll() }
+          else if (data.type === 'here') { peers.add(data.from); pushAll() }
+          else if (data.type === 'bye') { peers.delete(data.from); pushAll() }
+          else if (data.type === 'sync') { cards = load(); pushAll() }
+        }
+        bus.postMessage({ type: 'hello', from: tabId })
+        window.addEventListener('pagehide', () => bus.postMessage({ type: 'bye', from: tabId }))
+      }
+
+      const realFetch = window.fetch && window.fetch.bind(window)
+      window.fakeServer = { get cards() { return cards }, reset() { cards = SEED.map((c) => ({ ...c, checks: [...c.checks] })); save(); pushAll() } }
+      window.fetch = async (url, init = {}) => {
+        const u = new URL(url, location.href), m = init.method || 'GET'
+        if (m === 'GET' && /\/api\/board\/stream$/.test(u.pathname)) {
+          let ctrl
+          const body = new ReadableStream({
+            start(c) {
+              ctrl = c; clients.add(c)
+              c.enqueue(enc.encode(sse('dm-element', renderBoard()) + sse('dm-signals', JSON.stringify({ board: { viewers: clients.size + peers.size } }))))
+              init.signal?.addEventListener('abort', () => { clients.delete(c); try { c.close() } catch (_) {} })
+            },
+            cancel() { clients.delete(ctrl) }
+          })
+          return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, body }
+        }
+        if (m === 'POST' && /\/api\/cards\/move$/.test(u.pathname)) {
+          const f = new URLSearchParams(init.body || '')
+          const id = f.get('id'), toCol = f.get('col'), toIdx = Math.max(0, +f.get('index') || 0)
+          const card = cards.find((c) => c.id === id), targetMeta = COLS.find((c) => c.id === toCol)
+          if (!card || !targetMeta) return { ok: true, status: 200, headers: { get: () => 'text/event-stream' }, text: async () => sse('dm-element', renderBoard()) }
+          const inTarget = cards.filter((c) => c.col === toCol && c.id !== id)
+          if (targetMeta.wip > 0 && card.col !== toCol && inTarget.length >= targetMeta.wip) {
+            const out = sse('dm-element', renderBoard()) + banner('warn', `Rejected by server: "${targetMeta.label}" is at WIP limit (${inTarget.length}/${targetMeta.wip}). Card returned to ${COLS.find((c) => c.id === card.col).label}.`)
+            return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => out }
+          }
+          // Reorder cleanly within target column
+          cards = cards.filter((c) => c.id !== id)
+          card.col = toCol
+          const before = cards.filter((c) => c.col !== toCol)
+          const colList = cards.filter((c) => c.col === toCol)
+          colList.splice(Math.min(toIdx, colList.length), 0, card)
+          cards = COLS.flatMap((c) => c.id === toCol ? colList : before.filter((x) => x.col === c.id))
+          save(); bus?.postMessage({ type: 'sync', from: tabId })
+          const out = sse('dm-element', renderBoard()) + banner('ok', `Moved ${card.code} to ${targetMeta.label} (#${Math.min(toIdx, colList.length - 1) + 1}).`)
+          pushAll()
+          return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => out }
+        }
+        if (m === 'POST' && /\/api\/cards$/.test(u.pathname)) {
+          const f = new URLSearchParams(init.body || '')
+          const title = (f.get('title') || '').trim(), prio = ['high', 'med', 'low'].includes(f.get('prio')) ? f.get('prio') : 'med'
+          if (title) {
+            const n = nextNum++
+            cards.unshift({ id: 'card-' + n, code: 'DM-' + n, col: 'todo', prio, title, checks: ['Verify in browser'] })
+            save(); bus?.postMessage({ type: 'sync', from: tabId }); pushAll()
+          }
+          return { ok: true, status: 200, headers: { get: (n) => /^content-type$/i.test(n) ? 'text/event-stream' : null }, text: async () => sse('dm-element', renderBoard()) + banner('ok', title ? `Added "${title}" to Backlog.` : '') }
+        }
+        return realFetch(url, init)
+      }
+    })()
+  </script>
+</body>
+</html>

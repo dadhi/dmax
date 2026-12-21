@@ -39,10 +39,15 @@ async function load(name, query = '', { scaleInterval = 1, shared = { store: {},
       const dlg = win.HTMLDialogElement.prototype
       dlg.showModal = dlg.show = function () { this.setAttribute('open', '') }
       dlg.close = function () { this.removeAttribute('open') }
-      // invoker commands: <button commandfor=id command=show-modal|close>
+      // invoker commands: <button commandfor=id command=show-modal|close|--custom>
+      Object.defineProperty(win.HTMLButtonElement.prototype, 'commandForElement', { configurable: true, get() { return win.document.getElementById(this.getAttribute('commandfor') || '') } })
       win.document.addEventListener('click', (e) => {
         const b = e.target.closest && e.target.closest('[commandfor]'), t = b && win.document.getElementById(b.getAttribute('commandfor'))
-        if (t) t.dispatchEvent(new win.Event('command')), b.getAttribute('command') === 'show-modal' ? t.showModal() : t.close()
+        if (!t) return
+        const cmd = b.getAttribute('command') || ''
+        t.dispatchEvent(Object.assign(new win.Event('command'), { command: cmd, source: b }))
+        if (cmd === 'show-modal' && t.showModal) t.showModal()
+        else if (cmd === 'close' && t.close) t.close()
       })
       // two tabs of one browser share storage and a channel
       win.BroadcastChannel = class { constructor() { bus.add(this) } postMessage(data) { for (const c of bus) if (c !== this) setTimeout(() => c.onmessage && c.onmessage({ data }), 0) } }
@@ -501,6 +506,166 @@ const pages = {
     window.dmTools.set3d(true)
     await until(() => document.documentElement.classList.contains('dm-tools-3d'))
     window.dmTools.destroy()
+    p.finish()
+  },
+
+  async 'kanban-dnd'() {
+    const p = await load('kanban-dnd')
+    const { $, $$, key, window } = p
+    await until(() => $$('.kcard').length === 6)
+    assert.strictEqual($$('[data-col="doing"] > .kcard').length, 3, 'In Progress starts at WIP limit 3/3')
+
+    // 1. Server WIP rejection: keyboard grab Backlog card-101 and move right into full In Progress (3/3)
+    const h101 = $('#card-101 .drag-handle')
+    h101.focus()
+    key(h101, ' ')
+    assert.strictEqual(h101.getAttribute('aria-pressed'), 'true', 'Space grabs card for keyboard move')
+    key(h101, 'ArrowRight')
+    await until(() => /WIP limit/i.test($('#board-banner').textContent))
+    assert.strictEqual($$('[data-col="doing"] > .kcard').length, 3, 'WIP limit blocks 4th card in In Progress')
+    assert.strictEqual($('#card-101').closest('[data-col]').dataset.col, 'todo', 'rejected card stays in Backlog')
+    key(h101, 'Escape')
+
+    // 2. Same-column reorder preserves exact <details> DOM node via moveBefore; cross-column move preserves open checklist
+    const det = $('#card-103 details')
+    det.open = true; p.fire(det, 'toggle')
+    const h103 = $('#card-103 .drag-handle')
+    h103.focus()
+    key(h103, ' ')
+    key(h103, 'ArrowDown')
+    await until(() => $$('[data-col="doing"] > .kcard')[1].id === 'card-103')
+    assert.strictEqual($('#card-103 details'), det, 'same-column reorder preserved exact <details> DOM node')
+    assert.strictEqual(det.open, true, 'open <details> survived same-column reorder')
+    key(h103, 'ArrowRight')
+    await until(() => $('#card-103').closest('[data-col]').dataset.col === 'done')
+    assert.strictEqual($('#card-103 details'), det, 'cross-column move preserved exact <details> DOM node')
+    assert.strictEqual(det.open, true, 'open <details> checklist survived cross-column move')
+    key($('#card-103 .drag-handle'), ' ')
+
+    // 3. Now In Progress has room (2/3): add a new card to Backlog
+    $('input[name="title"]').value = 'Ship Kanban DnD'
+    p.fire($('.add-form'), 'submit')
+    await until(() => $$('.kcard').length === 7 && /Ship Kanban DnD/.test($('#board').textContent))
+    p.finish()
+  },
+
+  async 'ai-chat-stream'() {
+    const p = await load('ai-chat-stream', '?ms=5')
+    const { $, $$, window } = p
+    // 1. Click starter prompt -> tool card resolves, tokens append, code block appears
+    $('[data-pick*="morphing"]').click()
+    await until(() => $('#asst-1-foot') && /Done · \d+ tokens/.test($('#asst-1-foot').textContent))
+    assert(/✓ lookup_docs/.test($('#tool-1 summary').textContent), 'tool call resolved in place')
+    assert($('#asst-1-out').textContent.includes('moveBefore'), 'streamed token deltas assembled answer')
+    assert($('#asst-1-extra.code-card'), 'fenced code block rendered')
+    assert.strictEqual(window.fakeServer.live, 0, 'stream closed cleanly')
+
+    // 2. Start a slower stream & abort mid-flight via Stop button
+    const p2 = await load('ai-chat-stream', '?ms=40')
+    p2.$('[data-pick*="wire bytes"]').click()
+    await until(() => p2.$('#asst-1-out') && p2.$('#asst-1-out').textContent.length > 0)
+    p2.$('#stop-btn').click()
+    assert.strictEqual(p2.dm._gen.busy, false, 'Stop immediately ends busy state')
+    assert.strictEqual(p2.dm.chat.status, 'Stopped', 'status reflects user abort')
+    const snap = p2.$('#asst-1-out').textContent
+    await sleep(120)
+    assert.strictEqual(p2.window.fakeServer.live, 0, 'server stopped generator timer on abort')
+    assert.strictEqual(p2.$('#asst-1-out').textContent, snap, 'no further tokens arrived after Stop')
+    p2.finish()
+    p.finish()
+  },
+
+  async 'command-palette'() {
+    const p = await load('command-palette')
+    const { $, $$, fire, key, window } = p
+    const hlMap = new Map()
+    window.CSS = { ...(window.CSS || {}), highlights: hlMap }
+    window.Highlight = function (...ranges) { this.ranges = ranges }
+    window.StaticRange = function (init) { Object.assign(this, init) }
+    await until(() => $$('.cmdk-opt').length >= 7)
+
+    // 1. Open palette via Ctrl+K and filter to "density"
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+    assert.strictEqual($('#cmdk').hasAttribute('open'), true, 'Ctrl+K opens native modal dialog')
+    const inp = $('#cmdk-q')
+    inp.value = 'density'; fire(inp, 'input')
+    await until(() => $$('.cmdk-opt').length === 1 && $('.cmdk-opt').dataset.cmd === '--density-toggle')
+    assert(hlMap.has('cmdk-match') && hlMap.get('cmdk-match').ranges.length >= 1, 'CSS.highlights highlights matching text without <mark> nodes')
+    assert.strictEqual($('#cmdk-list mark'), null, 'no <mark> elements injected into listbox')
+
+    // 2. Press Enter to execute command -> CommandEvent updates dm.lastCmd, closes dialog & logs on server
+    key(inp, 'Enter')
+    await until(() => p.dm.lastCmd === '--density-toggle' && p.dm.density === 'compact')
+    assert.strictEqual($('#cmdk').hasAttribute('open'), false, 'running command closes dialog')
+    assert.strictEqual(hlMap.has('cmdk-match'), false, 'closing dialog clears CSS.highlights')
+    await until(() => /Toggle layout density/.test($('#cmd-log').textContent))
+    p.finish()
+  },
+
+  async 'wizard-flow'() {
+    const p = await load('wizard-flow')
+    const { $, fire, dm } = p
+    await until(() => $('#w-name'))
+
+    // 1. Server collision rejection on "prod-api" keeps Step 1 with error
+    $('#w-name').value = 'prod-api'
+    fire($('#wiz-form'), 'submit')
+    await until(() => /already deployed/i.test($('#wiz-err').textContent))
+    assert.strictEqual(dm.step, '1', 'rejected slug stays on Step 1')
+
+    // 2. Branch to Edge Worker -> Step 2 renders Worker-specific fields (#w-kv, #w-cpu)
+    $('#w-name').value = 'edge-router'
+    $('input[name="kind"][value="worker"]').checked = true
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '2' && $('#w-kv'))
+    assert.strictEqual($('#w-reg'), null, 'container fields omitted for worker branch')
+
+    // 3. Edit KV namespace, click Back (preserves draft!), then Forward to Step 2 and Step 3 Review
+    $('#w-kv').value = 'tokens-kv'
+    $('#back-btn').click()
+    await until(() => dm.step === '1' && $('#w-name'))
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '2' && $('#w-kv').value === 'tokens-kv')
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '3' && /tokens-kv/.test($('#wizard-card').textContent))
+
+    // 4. Deploy -> Step 4 confirmation, then Reset -> Step 1
+    fire($('#wiz-form'), 'submit')
+    await until(() => dm.step === '4' && /Deployed edge-router/.test($('#wizard-card').textContent))
+    $('#reset-wiz').click()
+    await until(() => dm.step === '1' && $('#w-name'))
+    p.finish()
+  },
+
+  async 'big-table'() {
+    const p = await load('big-table', '?ms=20')
+    const { $, $$, fire, dm, window } = p
+    await until(() => $$('#mkt-rows tr').length === 50)
+    assert.strictEqual(dm.perf.total, 10000, 'server indexes 10,000 instruments')
+    assert.strictEqual(dm.perf.domRows, 50, 'DOM stays capped at 50 rows')
+    assert.strictEqual($$('#mkt-rows svg.spark').length, 50, 'every visible row renders an inline 16-tick SVG sparkline')
+
+    // 1. Live sparse SSE ticks update visible rows without rebuilding all 50 rows
+    const beforeTicks = dm.perf.ticks
+    await until(() => dm.perf.ticks >= beforeTicks + 2)
+    assert(dm.perf.wireB > 0 && dm.perf.wireB < 8000, 'sparse SSE tick streams only changed visible rows')
+
+    // 2. Pause stops server stream cleanly
+    $('#pause-btn').click()
+    await until(() => dm.paused === true && window.fakeServer.live === 0)
+
+    // 3. Sort by price via invoker command button -> aria-sort updates declaratively and top row is highest price (BTCUSD)
+    $('button[command="--sort-price"]').click()
+    await until(() => dm.sort === 'price' && $('#mkt-rows tr .sym').textContent === 'BTCUSD')
+    assert.strictEqual($('button[command="--sort-price"]').closest('th').getAttribute('aria-sort'), 'descending')
+
+    // 4. Search narrows 10,000 rows to NVDA; star toggle updates row via single-<tr> POST
+    const q = $('#q-inp')
+    q.value = 'NVDA'; fire(q, 'input')
+    await until(() => $$('#mkt-rows tr').length === 1 && $('#mkt-rows tr .sym').textContent === 'NVDA')
+    const star = $('#mkt-rows .star-btn'), was = star.getAttribute('aria-pressed')
+    star.click()
+    await until(() => $('#mkt-rows .star-btn').getAttribute('aria-pressed') !== was)
     p.finish()
   }
 }
