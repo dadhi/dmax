@@ -19,6 +19,9 @@ Links:
 - `job-progress` example (one POST, a stream of progress): <https://dadhi.github.io/dmax/examples/job-progress.html>
 - `metrics-live` example (live metrics with a template chart): <https://dadhi.github.io/dmax/examples/metrics-live.html>
 - `wc-inline-edit` example (inline edit as a template component): <https://dadhi.github.io/dmax/examples/wc-inline-edit.html>
+- `form-upload` example (multipart `FormData`, multi-button submitter intent & form-associated Shadow WC): <https://dadhi.github.io/dmax/examples/form-upload.html>
+- `table-query-vt` example (URL-synced filter/sort via `^query`, `^vt` View Transitions & stateful keyed reorder): <https://dadhi.github.io/dmax/examples/table-query-vt.html>
+- `devtools-xray` example (interactive 2D/3D X-Ray DevTools playground with live traffic, routes & WC props): <https://dadhi.github.io/dmax/examples/devtools-xray.html>
 - `kanban-dnd` example (pointer & keyboard drag-and-drop with View Transitions, server WIP limits & multi-tab SSE): <https://dadhi.github.io/dmax/examples/kanban-dnd.html>
 - `ai-chat-stream` example (streaming AI token deltas over one POST, tool calls & instant abort): <https://dadhi.github.io/dmax/examples/ai-chat-stream.html>
 - `command-palette` example (`Cmd+K` native `<dialog>`, server search, `CSS.highlights` & `CommandEvent`): <https://dadhi.github.io/dmax/examples/command-palette.html>
@@ -483,16 +486,17 @@ npm run bench:morph-sse                          # jsdom micro-bench (no browser
 | File | Purpose |
 | --- | --- |
 | `dmax.js` | main runtime |
-| `dist/dmax.min.js` | minified build |
+| `dm-style.js` | OKLCH/APCA style engine + floating/inline inspector panel |
+| `dm-tools.js` | 2D/3D X-Ray DevTools overlay (traffic, routes, signals, WC props, RUM) |
+| `dist/dmax.min.js`, `dist/dm-style.min.js`, `dist/dm-tools.min.js` | minified builds |
 | `index.html` | notebook + live examples |
-| `examples/m-ex-cel.html` | single-file SSE/grid example |
-| `examples/*.html` (six pattern samples) | contacts, edit dialog, live todos, job progress, live metrics, inline-edit component, each with an in-page fake SSE server; `tests/examples.e2e.js` runs them |
-| `examples/style-starter.html` | style-panel starter |
-| `dm-style.js` | style helper + generic style panel |
+| `examples/index.html`, `examples/nav.js`, `examples/theme.css` | grouped examples gallery, shared navigation/theme chrome, and token stylesheet |
+| `examples/*.html` (18 examples) | core hypermedia patterns, showcases, Web Components, Style Studio, and DevTools X-Ray (offline-ready with in-page mock servers; `tests/examples.e2e.js` runs them) |
 | `asserts.js` | inline assert helpers for notebook tests |
 | `protocol.md` | backend wire contract |
 | `wc.md` | `data-m-wc` design sketch |
 | `style.md` | style-system principles |
+| `devtools.md` | `dm-tools.js` design & browser-support notes |
 
 ## Development
 

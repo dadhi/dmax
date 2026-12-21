@@ -4,24 +4,11 @@
   <meta charset="utf-8">
   <title>dmax — Style Studio (OKLCH · APCA · Image-to-Theme)</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
   <style>
-    :root {
-      --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem; --space-5: 1.5rem; --space-6: 2rem;
-      --radius-1: .5rem; --radius-2: .875rem; --radius-3: 1.25rem; --r: .875rem; --line-1: 1px; --line-2: 2px; --size-wrap: 72rem;
-      --bg: oklch(97.4% .009 257); --surface-1: oklch(99.2% .005 257); --surface-2: oklch(95.2% .01 257); --surface-3: oklch(92.6% .011 257);
-      --ink: oklch(20.5% .02 257); --ink-dim: oklch(43% .015 257); --line: oklch(89% .011 257); --line-strong: oklch(84% .012 257);
-      --accent: oklch(54% .175 257); --accent-hover: oklch(49% .175 257); --accent-soft: oklch(94.5% .05 257); --accent-line: oklch(83% .07 257); --accent-on: oklch(98.5% .006 257); --accent-soft-on: oklch(34% .08 257);
-      --secondary: oklch(54% .14 293); --secondary-on: oklch(98.5% .006 293);
-      --good-soft: oklch(94.5% .04 152); --good-soft-on: oklch(32% .06 152); --warn-soft: oklch(94.5% .045 76); --warn-soft-on: oklch(34% .06 76); --bad-soft: oklch(94.5% .045 25); --bad-soft-on: oklch(34% .07 25);
-      --font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; --font-sans: var(--font-display);
-      --font-serif: 'Iowan Old Style', 'Charter', Georgia, serif; --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-      --tracking-display: -0.025em; --text-xs: .75rem; --text-sm: .875rem; --text-base: .96875rem; --text-lg: 1.125rem; --text-xl: 1.375rem; --text-2xl: 1.875rem; --text-3xl: clamp(2rem, 1.4rem + 2vw, 2.75rem);
-      --dur-fast: 120ms; --dur-base: 180ms; --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-    }
+    :root { --size-wrap: 72rem; --ex-max: 72rem; --r: .875rem; --line-1: 1px; --line-2: 2px; --text-2xl: 1.875rem; --text-3xl: clamp(2rem, 1.4rem + 2vw, 2.75rem); }
 
-    * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
-    body { font: 400 var(--text-base)/1.55 var(--font-sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+    body { font: 400 var(--text-base)/1.55 var(--font-sans); }
 
     #style-starter {
       min-block-size: 100dvb; color: var(--ink);
@@ -38,11 +25,7 @@
     .spread { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
     .xs { font-size: var(--text-xs); }
 
-    .topbar { border-block-end: var(--line-1) solid var(--line); background: color-mix(in oklab, var(--bg) 82%, transparent); }
-    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); }
-    .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
-    .nav-links a { color: var(--ink-dim); text-decoration: none; transition: color var(--dur-fast); }
-    .nav-links a:hover { color: var(--ink); }
+    .hero-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
     .brand-mark { display: inline-flex; align-items: center; gap: .5rem; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
     .brand-dot { inline-size: .65rem; block-size: .65rem; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
@@ -55,14 +38,14 @@
     .dim { color: var(--ink-dim); font-size: var(--text-sm); }
     code { font: 500 .86em/1.3 var(--font-mono); }
 
-    .hero-head { padding-block: var(--space-6) var(--space-5); display: grid; gap: var(--space-3); }
+    .hero-head { padding-block: var(--space-5) var(--space-5); display: grid; gap: var(--space-3); }
     .pill { display: inline-flex; align-items: center; gap: .38rem; padding: .24rem .62rem; border-radius: 999px; font: 500 var(--text-xs)/1.2 var(--font-sans); background: var(--surface-2); color: var(--ink-dim); border: var(--line-1) solid var(--line); }
     .pill.accent { background: var(--accent-soft); color: var(--accent-soft-on); border-color: var(--accent-line); }
     .pill.good { background: var(--good-soft); color: var(--good-soft-on); border-color: transparent; }
     .pill.warn { background: var(--warn-soft); color: var(--warn-soft-on); border-color: transparent; }
     .pill.bad { background: var(--bad-soft); color: var(--bad-soft-on); border-color: transparent; }
 
-    main { display: grid; gap: var(--space-5); padding-block-end: var(--space-6); }
+    main.wrap { max-width: none; padding: 0 0 var(--space-6); display: grid; gap: var(--space-5); }
     .panel { background: var(--surface-1); border: var(--line-1) solid var(--line); border-radius: var(--radius-3); padding: var(--space-5); box-shadow: var(--shadow-1); min-inline-size: 0; }
     .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-4); }
 
@@ -91,8 +74,9 @@
     .preview-stage { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: var(--space-4); align-items: center; }
     .preview-frame { aspect-ratio: 16 / 11; inline-size: 100%; border-radius: var(--radius-1); overflow: hidden; background: var(--surface-3); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-1); }
     .preview-frame img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
-    .upload-label { cursor: pointer; }
-    .upload-label input { display: none; }
+    .upload-label { position: relative; cursor: pointer; }
+    .upload-label input { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .upload-label:has(input:focus-visible) { outline: var(--line-2) solid var(--accent); outline-offset: 2px; }
 
     .swatch-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: var(--space-2); }
     .swatch-chip, .sample-btn { display: grid; gap: .28rem; padding: .35rem; border-radius: var(--radius-1); border: var(--line-1) solid var(--line); background: var(--surface-1); color: var(--ink); cursor: pointer; text-align: left; transition: border-color var(--dur-fast), transform var(--dur-fast); }
@@ -167,7 +151,14 @@
     .toast { position: fixed; inset: auto auto 1.25rem 50%; margin: 0; border: 0; transform: translateX(-50%); padding: .5rem .9rem; border-radius: 999px; background: var(--ink); color: var(--bg); font: 500 var(--text-xs)/1.2 var(--font-mono); box-shadow: var(--shadow-3); z-index: 950; opacity: 0; pointer-events: none; transition: opacity var(--dur-fast, 120ms) ease, display var(--dur-fast, 120ms), overlay var(--dur-fast, 120ms); transition-behavior: allow-discrete; }
     .toast.show, .toast:popover-open { opacity: 1; }
     @starting-style { .toast:popover-open { opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      #style-starter, .btn, .swatch-chip, .sample-btn, .ramp-cell, .dropzone, .bar-fill, .toast { transition: none; }
+      .btn:active, .swatch-chip:hover, .sample-btn:hover, .ramp-cell:hover { transform: none; }
+    }
+    @media (forced-colors: active) {
+      .swatch-dot, .ramp-cell, .contrast-sample, .bar-fill, .brand-dot { forced-color-adjust: none; }
+      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
+    }
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
 
     @media (max-width: 56rem) { .workbench, .specimen-grid, .ref-grid, .guide-grid, .tier-grid { grid-template-columns: 1fr; } }
@@ -179,25 +170,19 @@
   <div id="style-starter" data-m-si='{"stylePanel":{"open":false},"exportDual":false,"oklchHelp":"OKLCH: L = perceptual lightness (0%–100%), C = chroma (color strength), H = hue angle (0–360 deg)."}'>
     <dm-style-panel></dm-style-panel>
 
-    <nav class="topbar" aria-label="Studio actions">
-      <div class="wrap topbar-inner">
-        <div class="nav-links">
-          <span class="brand-mark"><span class="brand-dot" aria-hidden="true"></span> dmax Style Studio</span>
-          <a href="#design-guide">Design Guide</a>
-        </div>
+    <header class="wrap hero-head">
+      <div class="hero-bar">
+        <span class="eyebrow"><span class="brand-dot" aria-hidden="true" style="display:inline-block;vertical-align:middle;margin-inline-end:.4rem"></span>80/20 Design Token Engine · Zero Dependencies</span>
         <div class="row-wrap">
-          <button type="button" class="btn ghost" id="quick-mode-btn"
+          <a class="btn ghost sm" href="#design-guide">Design Guide</a>
+          <button type="button" class="btn ghost sm" id="quick-mode-btn"
             data-m-ex:.@style="(dmStyle.valsToVars(val)['color-scheme'] === 'dark') ? '☀ Switch to Light' : '☾ Switch to Dark'"
             data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: (dmStyle.valsToVars(dm.style)['color-scheme'] === 'dark') ? 'light' : 'dark' })"></button>
-          <button type="button" class="btn soft" id="open-drawer-btn"
-            data-m-ex:style-panel.open@.click="!dm.stylePanel.open"
+          <button type="button" class="btn soft sm" id="open-drawer-btn"
+            data-m-ex:style-panel.open^toggle@.click
             data-m-ex:.@style-panel.open="val ? 'Close Inspector' : 'Open Inspector'"></button>
         </div>
       </div>
-    </nav>
-
-    <header class="wrap hero-head">
-      <span class="eyebrow">80/20 Design Token Engine · Zero Dependencies</span>
       <h1>Derive a calibrated OKLCH design system from any image.</h1>
       <p class="lead">Drop a product photo or choose a studio scene below. <code>dm-style.js</code> clusters dominant colors in OKLab, derives harmonized 12-step ramps and subtly brand-tinted neutrals, calibrates APCA foreground ink automatically, and exports clean <code>:root</code> CSS custom properties.</p>
       <div class="row-wrap">
@@ -304,14 +289,14 @@
                 </select>
               </label>
 
-              <label class="field"><span>Primary Accent Seed</span>
-                <div class="seed-row">
+              <div class="field"><span id="seed-label">Primary Accent Seed</span>
+                <div class="seed-row" role="group" aria-labelledby="seed-label">
                   <input id="seed-color-picker" class="seed-swatch" type="color" aria-label="Primary seed color"
                     data-m-ex:.value@style="dmStyle.oklchToHex(val && val.toneAccent) || '#3b82f6'"
                     data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { toneAccent: dmStyle.hexToOklch(val) })">
                   <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style="(val && val.toneAccent) || ''" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
                 </div>
-              </label>
+              </div>
             </div>
 
             <div class="stack-2">
@@ -340,11 +325,11 @@
               <div class="kpi-card"><small>Error budget</small><strong>99.94%</strong><span class="pill warn" style="justify-self:start">2 alerts</span></div>
             </div>
             <div class="row-wrap" style="margin-bottom:var(--space-3)">
-              <button type="button" class="btn primary">Deploy tokens</button>
-              <button type="button" class="btn secondary">Secondary action</button>
-              <button type="button" class="btn soft">Soft emphasis</button>
-              <button type="button" class="btn">Outline</button>
-              <button type="button" class="btn ghost">Ghost</button>
+              <button type="button" class="btn primary" data-preview-toast="Primary CTA (--accent / --accent-on)">Deploy tokens</button>
+              <button type="button" class="btn secondary" data-preview-toast="Secondary action (--secondary / --secondary-on)">Secondary action</button>
+              <button type="button" class="btn soft" data-preview-toast="Soft emphasis (--accent-soft / --accent-soft-on)">Soft emphasis</button>
+              <button type="button" class="btn" data-preview-toast="Outline button (--surface-1 / --line-strong)">Outline</button>
+              <button type="button" class="btn ghost" data-preview-toast="Ghost button (transparent / --ink-dim)">Ghost</button>
             </div>
             <div class="notice">
               <span>All surface pairings update in real time — flip Light / Dark or change Vividness to stress-test readability.</span>
@@ -542,9 +527,9 @@
     <div class="toast" id="copy-toast" popover="manual" role="status" aria-live="polite"></div>
   </div>
 
+  <script src="./nav.js"></script>
   <script src="../dmax.js"></script>
   <script src="../dm-style.js"></script>
-  <script src="./nav.js"></script>
   <script>
     (() => {
       const $ = (id) => document.getElementById(id)
@@ -600,7 +585,7 @@
       const buildRamp = (el, prefix) => {
         for (let i = 1; i <= 12; i++) {
           const tok = `--${prefix}-${i}`, btn = mkBtn('ramp-cell', String(i), () => copyText(`var(${tok})`, tok))
-          btn.dataset.token = tok; btn.style.setProperty('--cell-bg', `var(${tok})`); btn.style.background = `var(${tok})`; btn.title = `Copy var(${tok})`
+          btn.dataset.token = tok; btn.style.setProperty('--cell-bg', `var(${tok})`); btn.style.background = `var(${tok})`; btn.title = `Copy var(${tok})`; btn.setAttribute('aria-label', `Copy var(${tok})`)
           el.appendChild(btn)
         }
       }
@@ -628,7 +613,9 @@
         }
       }
 
-      dmSet('style', dmStyle.initVals())
+      const savedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
+      const initMode = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      dmSet('style', initMode === 'dark' ? dmStyle.deriveTheme({ mode: 'dark' }) : dmStyle.initVals())
       dmStyle.pin(root, { target: document.documentElement, samples: STUDIO_SAMPLES, onChange: (_, vars) => updateDynamicMetrics(vars) })
 
       // Live Recipe B inline toolbar demo (scoped to #inline-demo-root; defs:[] inherits page light/dark surface)
@@ -658,6 +645,7 @@
         currentPalette.swatches.forEach((sw, i) => {
           const btn = mkBtn('swatch-chip', `<span class="swatch-dot" style="background:${sw.hex}"></span><code>${sw.hex}</code>`, () => applySwatch(i, false))
           btn.setAttribute('aria-pressed', String(i === currentSwatchIdx))
+          btn.setAttribute('aria-label', `Anchor primary brand on ${sw.hex}`)
           btn.title = `Anchor primary brand on ${sw.hex} (${sw.oklch})`
           swatchStrip.appendChild(btn)
         })
@@ -716,7 +704,8 @@
         applySwatch(currentSwatchIdx, true)
         showToast('Matched image polarity (' + currentPalette.suggestedMode + ')')
       })
-      $('copy-css-btn').addEventListener('click', () => dmStyle.copy(dm.style, dmStyle.defs, { dual: dm.exportDual }) && showToast(dm.exportDual ? 'Copied dual light-dark() CSS' : 'Copied :root CSS custom properties'))
+      $('copy-css-btn').addEventListener('click', () => copyText(dmStyle.exportCss(dm.style, dmStyle.defs, { dual: dm.exportDual }), dm.exportDual ? 'dual light-dark() CSS' : ':root CSS custom properties'))
+      document.querySelectorAll('[data-preview-toast]').forEach((b) => b.addEventListener('click', () => showToast(b.dataset.previewToast)))
       document.querySelectorAll('[data-copy-recipe]').forEach((b) => b.addEventListener('click', () => { const pre = $(b.dataset.copyRecipe); if (pre) copyText(pre.textContent, b.dataset.copyRecipe) }))
     })()
   </script>

@@ -40,9 +40,9 @@
           <span class="pill" data-m-ex:.="'step ' + wc.step"></span>
         </div>
         <div class="row">
-          <button type="button" data-m-ex:_wc.count@.click="wc.count - wc.step">−</button>
+          <button type="button" data-m-ex:.aria-label="'Decrease ' + (wc.label || 'counter')" data-m-ex:_wc.count@.click="wc.count - wc.step">−</button>
           <span class="counter-val" data-m-ex:.="wc.count"></span>
-          <button type="button" data-m-ex:_wc.count@.click="wc.count + wc.step">+</button>
+          <button type="button" data-m-ex:.aria-label="'Increase ' + (wc.label || 'counter')" data-m-ex:_wc.count@.click="wc.count + wc.step">+</button>
           <span style="color:var(--muted)" data-m-ex:.="'(×10 = ' + (wc.count * 10) + ')'"></span>
         </div>
         <div class="slot-body" style="font-size:13px;color:var(--muted)"><slot>Default slot fallback</slot></div>
@@ -81,13 +81,14 @@
         button.copied {
           background: var(--accent, oklch(55% .16 150));
           border-color: var(--accent, oklch(55% .16 150));
-          color: #fff;
+          color: var(--accent-on, #fff);
         }
+        @media (prefers-reduced-motion: reduce) { button { transition: none; } }
       </style>
       <button type="button"
-        data-m-cl+copied="wc.copied"
-        data-m-ex:_wc.copied@.click="(navigator.clipboard?.writeText?.(wc.text || '').catch(()=>{}), setTimeout(() => dmSetHost(el.getRootNode().host, 'copied', false), wc.resetMs || 1200), true)">
-        <span data-m-sh^hidden="!wc.copied"><slot>Copy</slot></span><span data-m-sh^hidden="wc.copied">✓ Copied!</span>
+        data-m-cl+copied="wc.copied === 'ok'"
+        data-m-ex@.click="const h = el.getRootNode().host; (navigator.clipboard?.writeText ? navigator.clipboard.writeText(wc.text || '').then(() => 'ok', () => 'err') : Promise.resolve('err')).then((s) => { dmSetHost(h, 'copied', s); setTimeout(() => dmSetHost(h, 'copied', ''), wc.resetMs || 1200) })">
+        <span data-m-sh^hidden="!wc.copied"><slot>Copy</slot></span><span data-m-sh^hidden="wc.copied === 'ok'">✓ Copied!</span><span data-m-sh^hidden="wc.copied === 'err'">Copy unavailable</span>
       </button>
     </template>
 
@@ -96,14 +97,14 @@
       <p>Declared via <code>&lt;template data-m-wc^dom.open="dm-copy-btn"&gt;</code>. The <code>&lt;style&gt;</code> block is compiled once into one shared <code>CSSStyleSheet</code> adopted by every instance (zero per-instance style parsing), while CSS custom properties pass themes through the shadow boundary.</p>
       <div class="row">
         <dm-copy-btn text="npm install dmax" reset-ms="1400">Copy install cmd</dm-copy-btn>
-        <dm-copy-btn text="data-m-wc^dom.open" style="--accent:oklch(55% .18 290)">Copy directive (violet theme)</dm-copy-btn>
-        <dm-copy-btn text="wc.count * wc.step" style="--accent:oklch(55% .17 150)">Copy expression (green theme)</dm-copy-btn>
+        <dm-copy-btn text="data-m-wc^dom.open" style="--accent:var(--secondary);--accent-on:var(--secondary-on)">Copy directive (secondary theme)</dm-copy-btn>
+        <dm-copy-btn text="wc.count * wc.step" style="--accent:var(--good);--accent-on:var(--good-on)">Copy expression (success theme)</dm-copy-btn>
       </div>
     </section>
 
     <!-- 3. Declarative Shadow DOM (DSD) SSR Hydration -->
     <template data-m-wc^dom.open="dm-dsd-card" data-m-wc-props="votes:num">
-      <style>:host{display:block}:host([hidden]){display:none}.box{padding:.8rem;border:1px dashed #94a3b8;border-radius:.65rem}</style>
+      <style>:host{display:block}:host([hidden]){display:none}.box{padding:.8rem;border:1px dashed var(--line-strong,oklch(70% .02 255));border-radius:.65rem}</style>
       <div class="box">Client fallback template (not cloned when DSD already exists)</div>
     </template>
 
@@ -134,7 +135,7 @@
         data-m-ex:form-out@.submit^prevent="JSON.stringify(Object.fromEntries(new FormData(el).entries()))">
         <label style="display:grid;gap:.2rem;font-size:13px">
           Native Light-DOM input
-          <input name="owner" value="alice" style="padding:.4rem .55rem;border:1px solid var(--line);border-radius:.45rem">
+          <input name="owner" value="alice">
         </label>
         <label style="display:grid;gap:.2rem;font-size:13px">
           Form-associated Shadow WC
@@ -149,10 +150,10 @@
     <!-- 5. Why we intentionally skip Tier 3 -->
     <section class="card">
       <h2>5. Why We Intentionally Skip Tier 3 (Design Boundaries)</h2>
-      <p>Every feature below was evaluated against Lit, Datastar Rocket, and Enhance and deliberately kept out of <code>dmax</code> core. Keeping them out keeps <code>dmax</code> small (~18 KB gz), zero-build, and hypermedia-first:</p>
+      <p>Every feature below was evaluated against Lit, Datastar Rocket, and Enhance and deliberately kept out of <code>dmax</code> core. Keeping them out keeps <code>dmax</code> small (~21 KB brotli), zero-build, and hypermedia-first:</p>
       <table>
         <thead>
-          <tr><th>Skipped Tier 3 idea</th><th>Why we do not build it</th><th>Optimal dmax pattern instead</th></tr>
+          <tr><th scope="col">Skipped Tier 3 idea</th><th scope="col">Why we do not build it</th><th scope="col">Optimal dmax pattern instead</th></tr>
         </thead>
         <tbody>
           <tr>
@@ -181,11 +182,11 @@
         <strong>Zero-WC scoped row demo (plain HTML + <code>data-m-si:_wc</code> + <code>data-m-sh^hidden</code>):</strong>
         <div class="row" style="margin-top:.45rem">
           <div data-m-si:_wc='{"open":false}' class="row">
-            <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
+            <button type="button" data-m-ex:_wc.open^toggle@.click data-m-ex:.aria-expanded="String(!!wc.open)" data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
             <span data-m-sh^hidden="wc.open" class="pill reveal">Row A details (no custom element!)</span>
           </div>
           <div data-m-si:_wc='{"open":false}' class="row">
-            <button type="button" data-m-ex:_wc.open@.click="!wc.open" data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
+            <button type="button" data-m-ex:_wc.open^toggle@.click data-m-ex:.aria-expanded="String(!!wc.open)" data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
             <span data-m-sh^hidden="wc.open" class="pill reveal">Row B details (independent!)</span>
           </div>
         </div>
@@ -205,11 +206,13 @@
         .wrap:focus-within { outline: 2px solid var(--accent, oklch(58% .19 257)); outline-offset: 1px; }
         .hash { color: var(--ink-dim, oklch(65% .04 255)); font-weight: 700; transition: color .15s; }
         :host(:state(filled)) .hash { color: var(--good, oklch(55% .16 150)); }
-        input { border: 0; outline: 0; font: inherit; field-sizing: content; min-width: 5rem; max-width: 16rem; background: transparent; color: inherit; }
+        input { border: 0; outline: 0; font: inherit; width: 10rem; min-width: 5rem; max-width: 16rem; background: transparent; color: inherit; }
+        @supports (field-sizing: content) { input { field-sizing: content; width: auto; } }
+        @media (prefers-reduced-motion: reduce) { .hash { transition: none; } }
       </style>
       <span class="wrap">
-        <span class="hash">#</span>
-        <input data-m-ex:.value="wc.value || ''" data-m-ex:_wc.value@.input="el.value">
+        <span class="hash" aria-hidden="true">#</span>
+        <input aria-label="Tag" data-m-ex@.input^rw@_wc.value>
       </span>
     `, {
       props: 'value',

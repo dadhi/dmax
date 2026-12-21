@@ -2,13 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>dmax — contacts: search, infinite scroll, bulk update</title>
+  <title>dmax — Contacts: Search, Infinite Scroll &amp; Bulk Update</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    search, form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 }
+    main { display: grid; gap: .9rem }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between }
+    search, form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0 }
     fieldset { display: contents }
-    output { color: var(--ink-dim) }
+    output, #bulk-status { color: var(--ink-dim); font-size: var(--text-sm); font-variant-numeric: tabular-nums }
+    #bulk-status { min-height: 1.3em; margin: 0 }
+    .chk-hit { display: inline-grid; place-items: center; min-inline-size: 28px; min-block-size: 28px; cursor: pointer }
+    .chk-hit input { margin: 0; inline-size: 16px; block-size: 16px; accent-color: var(--accent) }
   </style>
 </head>
 <body>
@@ -18,27 +23,32 @@
     <p>Read <code>data-m-get^debounce.200^stat._s@.input+q="/api/contacts"</code> as: on <code>input</code>, wait 200 ms, GET <code>/api/contacts</code> with signal <code>q</code>, and keep the request status in <code>_s</code>.</p>
 
     <!-- data-m-get^form sends no fields, so the search input is bound to the signal q and sent with +q -->
-    <search>
-      <input type="search" placeholder="Search contacts" aria-label="Search contacts"
-             data-m-ex@.input^rw@q
-             data-m-get^debounce.200^stat._s@.input+q="/api/contacts">
-      <output data-m-ex:.="dm._s?.busy ? 'Searching…' : dm.count + ' matches'"></output>
-    </search>
+    <div class="card toolbar">
+      <search>
+        <input type="search" placeholder="Search contacts" aria-label="Search contacts"
+               data-m-ex@.input^rw@q
+               data-m-get^debounce.200^stat._s@.input+q="/api/contacts">
+        <output data-m-ex:.="dm._s?.busy ? 'Searching…' : dm.count + ' matches'"></output>
+      </search>
 
-    <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". The form resets itself when the answer completes, so no tick outlives its request -->
-    <form id="bulk" data-m-put^form^stat._bulk@.submit^prevent="/api/contacts/status"
-          data-m-ex@_bulk.complete="val && el.reset()">
-      <fieldset data-m-ex:.disabled@_bulk.busy>
-        <select name="status" aria-label="New status"><option>active</option><option>inactive</option></select>
-        <button>Apply to selected</button>
-      </fieldset>
-    </form>
+      <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". The form resets itself when the answer completes, so no tick outlives its request -->
+      <form id="bulk" data-m-put^form^stat._bulk@.submit^prevent="/api/contacts/status"
+            data-m-ex@_bulk.complete="val && el.reset()">
+        <fieldset data-m-ex:.disabled@_bulk.busy>
+          <select name="status" aria-label="New status"><option>active</option><option>inactive</option></select>
+          <button type="submit" class="primary">Apply to selected</button>
+        </fieldset>
+      </form>
+    </div>
+    <p id="bulk-status" role="status"></p>
 
-    <table>
-      <caption>Contacts</caption>
-      <thead><tr><th>Select</th><th>Name</th><th>Email</th><th>Status</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
-    </table>
+    <div class="card" style="padding:.25rem .75rem">
+      <table>
+        <caption>Contacts</caption>
+        <thead><tr><th scope="col">Select</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+      </table>
+    </div>
   </main>
 
   <script src="./nav.js"></script>
@@ -50,7 +60,7 @@
     const FIRST = 'Ada Ben Cleo Dev Eli Fay Gus Hana Ivo Jun Kit Lena'.split(' '), LAST = 'Park Ito Rossi Cole Nair'.split(' ')
     const contacts = LAST.flatMap((l) => FIRST.map((f) => ({ name: f + ' ' + l, email: (f + '.' + l).toLowerCase() + '@example.test', status: 'active' })))
     contacts.forEach((c, i) => (c.id = i + 1))
-    const row = (c) => `<tr id="c${c.id}"><td><input type="checkbox" name="ids" value="${c.id}" form="bulk" aria-label="Select ${esc(c.name)}"></td><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${c.status}</td></tr>`
+    const row = (c) => `<tr id="c${c.id}"><td><label class="chk-hit"><input type="checkbox" name="ids" value="${c.id}" form="bulk" aria-label="Select ${esc(c.name)}"></label></td><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${c.status}</td></tr>`
     // the sentinel: when it scrolls into view it fetches the next page
     const more = (n) => `<tr id="more" data-m-get@_viewed+q="/api/contacts?page=${n}"><td colspan="4">Loading…</td></tr>`
 
@@ -64,8 +74,10 @@
       }],
       ['PUT', /\/api\/contacts\/status$/, ({ form }) => {
         const hit = contacts.filter((c) => form.getAll('ids').includes('' + c.id))
-        hit.forEach((c) => (c.status = form.get('status')))
-        return hit.length ? sse('dm-element', hit.map(row).join('')) : ''
+        const st = form.get('status')
+        hit.forEach((c) => (c.status = st))
+        if (!hit.length) return sse('dm-element', '<p id="bulk-status" role="status">Select at least one contact first.</p>')
+        return sse('dm-element', hit.map(row).join('')) + sse('dm-element', `<p id="bulk-status" role="status">Updated ${hit.length} contact${hit.length === 1 ? '' : 's'} to ${esc(st)}.</p>`)
       }]
     ]
     const LAG = +new URLSearchParams(location.search).get('ms') || 60, realFetch = window.fetch && window.fetch.bind(window)

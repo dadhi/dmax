@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>dmax — one POST, a stream of progress</title>
+  <title>dmax — One POST, a Stream of Progress</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
     :root { --ex-max: 36rem }
-    form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 }
+    form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0 0 .85rem }
     input[type=number] { width: 5.5rem }
     progress { width: 100%; height: 1rem; accent-color: var(--accent) }
-    output { display: block; font-weight: 600; margin-top: .35rem }
-    ol { padding-left: 1.25rem }
+    output { display: block; font-weight: 600; margin-top: .45rem; font-variant-numeric: tabular-nums }
+    ol { padding-left: 1.25rem; margin: .75rem 0 0 }
   </style>
 </head>
 <body>
@@ -20,15 +20,17 @@
     <p>A long job that reports as it goes, like Datastar's <a href="https://data-star.dev/examples/progress_bar">progress bar</a>, where the server re-sends a whole SVG on every tick. Here a tick is one number (about 60 bytes with its framing) written into a native <code>&lt;progress&gt;</code>, and the log grows by <code>append</code>. A row can be rejected and the job still finishes. The Import button is busy exactly while the answer streams, and Cancel is <code>abort</code> on the same status: no indicator signal to declare. 12 lines of markup.</p>
     <p>Read <code>data-m-post^form^stat._job@.submit^prevent="/api/import"</code> as: on submit, POST the form to <code>/api/import</code>, stop the page's own submit, and keep the request status (<code>busy</code>, <code>abort</code>, <code>open</code>) in <code>_job</code>.</p>
 
-    <form data-m-post^form^stat._job@.submit^prevent="/api/import">
-      <label>Rows <input name="rows" type="number" value="40" min="1" max="200" required></label>
-      <button data-m-ex:.disabled@_job.busy>Import</button>
-      <!-- stopping is the client's choice, so the client sets the stage -->
-      <button type="button" data-m-ex:.disabled@!_job.busy data-m-ex:job.stage@.click="(dm._job.abort(), 'Cancelled')">Cancel</button>
-    </form>
-    <progress max="100" value="0" aria-label="Import progress" data-m-ex:.value@job.pct></progress>
-    <output data-m-ex:.@job.stage></output>
-    <ol id="log" aria-live="polite"></ol>
+    <section class="card">
+      <form data-m-post^form^stat._job@.submit^prevent="/api/import">
+        <label>Rows <input name="rows" type="number" value="40" min="1" max="200" required></label>
+        <button type="submit" class="primary" data-m-ex:.disabled@_job.busy>Import</button>
+        <!-- stopping is the client's choice, so the client sets the stage -->
+        <button type="button" data-m-ex:.disabled@!_job.busy data-m-ex:job.stage@.click="(dm._job.abort(), 'Cancelled')">Cancel</button>
+      </form>
+      <progress max="100" value="0" aria-label="Import progress" data-m-ex:.value@job.pct></progress>
+      <output data-m-ex:.@job.stage></output>
+      <ol id="log" aria-live="polite"></ol>
+    </section>
   </main>
 
   <script src="./nav.js"></script>

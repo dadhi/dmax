@@ -33,11 +33,12 @@
     .summary-dl { margin: 0; display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: .4rem 1rem; font-size: var(--text-sm) }
     .summary-dl dt { color: var(--ink-dim) }
     .summary-dl dd { margin: 0; font-weight: 600; font-family: var(--font-mono) }
-    .cost-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; background: var(--good-soft); color: var(--good-soft-on); font: 650 var(--text-sm)/1.2 var(--font-mono) }
+    .cost-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; background: var(--good-soft); color: var(--good-soft-on); font: 650 var(--text-sm)/1.2 var(--font-mono); font-variant-numeric: tabular-nums }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
     .wiz-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--line) }
     .wiz-actions[inert] { opacity: .55 }
 
-    /* Wave 1 Typed View Transitions: directional slide animations (MWG v1) */
+    /* Typed View Transitions: directional slide animations (MWG v1) */
     @keyframes slide-to-left { to { transform: translateX(-28%); opacity: 0 } }
     @keyframes slide-from-right { from { transform: translateX(28%); opacity: 0 } }
     @keyframes slide-to-right { to { transform: translateX(28%); opacity: 0 } }
@@ -60,10 +61,10 @@
 <body>
   <!-- Zero client wizard JS: server owns the draft, branching schema, validation, and step transitions -->
   <main data-m-si^query.push='{"step":"1"}'
-        data-m-get^stat._wiz@_init+step="/api/wizard">
+        data-m-get^stat._wiz@_init@_window.popstate+step="/api/wizard">
     <header>
       <h1>Multi-Step Branching Wizard</h1>
-      <p><strong>Zero client state-machine JS.</strong> The server owns the draft, branching Step 2 schema (<em>Container</em> vs <em>Static CDN</em> vs <em>Edge Worker</em>), and validation. Stepping uses Wave 1 <strong>typed View Transitions</strong> (<code>^vt.forward</code> / <code>^vt.backward</code>) for directional CSS slides plus <code>data-m-si^query</code> for URL &amp; browser Back/Forward sync.</p>
+      <p><strong>Zero client state-machine JS.</strong> The server owns the draft, branching Step 2 schema (<em>Container</em> vs <em>Static CDN</em> vs <em>Edge Worker</em>), and validation. Stepping uses <strong>typed View Transitions</strong> (<code>^vt.forward</code> / <code>^vt.backward</code>) for directional CSS slides plus <code>data-m-si^query.push</code> for URL &amp; browser Back/Forward sync.</p>
     </header>
 
     <ol id="stepper" class="stepper" aria-label="Deployment steps">
@@ -72,8 +73,9 @@
       <li class="step-item"><span class="step-num">3</span><span>Review</span></li>
     </ol>
 
+    <div id="wiz-status" class="sr-only" role="status" aria-live="polite" data-m-ex:.@step="'Step ' + dm.step"></div>
     <div class="wizard-stage">
-      <section id="wizard-card" class="card wizard-card" aria-live="polite">
+      <section id="wizard-card" class="card wizard-card">
         <p style="color:var(--muted)">Loading wizard…</p>
       </section>
     </div>

@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <title>dmax — 3D X-Ray DevTools Showcase (dm-tools.js)</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    :root { --ex-max: 64rem; --sse: oklch(56% .2 305) }
+    :root { --ex-max: 64rem }
     main { padding-bottom: 5rem; display: grid; gap: 1.2rem }
     .hero { display: grid; gap: .75rem; padding: 1.25rem 1.35rem; border-radius: var(--radius-2); background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--shadow-1) }
-    button.sse { background: var(--sse); color: #fff; border-color: transparent }
+    button.sse { background: var(--secondary); color: var(--secondary-on); border-color: transparent }
+    button.sse:hover:not(:disabled) { background: color-mix(in oklch, var(--secondary) 88%, var(--ink)); color: var(--secondary-on) }
     button.write { background: var(--warn); color: var(--warn-on); border-color: transparent }
+    button.write:hover:not(:disabled) { background: color-mix(in oklch, var(--warn) 88%, var(--ink)); color: var(--warn-on) }
+    .pill, li code { font-variant-numeric: tabular-nums }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
     @media (max-width: 48rem) { .grid { grid-template-columns: 1fr } }
     .card { display: grid; gap: .65rem; align-content: start }
@@ -34,11 +36,12 @@
       </div>
       <div class="row">
         <button type="button" class="primary" id="launch-xray-btn">◫ Launch 3D X-Ray + Traffic Burst</button>
-        <button type="button" id="toggle-tools-btn">⚡ Open DevTools Drawer</button>
+        <button type="button" id="toggle-tools-btn" data-m-ex@.click="window.dmTools?.toggle(el)">⚡ Open DevTools Drawer</button>
         <button type="button" class="sse" id="stream-btn"
+                data-m-ex:.disabled@_stream.open
                 data-m-get^sse^stat._stream@.click="/api/telemetry/stream"
                 data-m-ex:.="dm._stream.open ? '● Streaming SSE…' : 'Start Live SSE Stream'">Start Live SSE Stream</button>
-        <button type="button" id="stop-stream-btn" data-m-ex:.disabled="!dm._stream.open" data-m-ex@.click="dm._stream.abort?.()">Stop SSE</button>
+        <button type="button" id="stop-stream-btn" data-m-ex:.disabled@!_stream.open data-m-ex@.click="dm._stream.abort?.()">Stop SSE</button>
       </div>
     </section>
 
@@ -153,7 +156,7 @@
           const body = new ReadableStream({
             start(ctrl) {
               const send = () => {
-                if (closed) return
+                if (closed || document.hidden) return
                 tick++
                 const rps = 390 + ((tick * 37) % 140), p95 = 11 + ((tick * 5) % 14), err = +(0.05 + ((tick * 3) % 18) * 0.01).toFixed(2)
                 ctrl.enqueue(enc.encode(sse('dm-signals', JSON.stringify({ metrics: { rps, p95, err } }))))
@@ -171,9 +174,8 @@
         return realFetch(url, init)
       }
 
-      document.getElementById('toggle-tools-btn').addEventListener('click', () => dmTools.toggle())
       document.getElementById('launch-xray-btn').addEventListener('click', () => {
-        dmTools.set3d(true)
+        window.dmTools?.set3d(true)
         setTimeout(() => document.getElementById('cat-refresh').click(), 220)
         setTimeout(() => document.getElementById('deploy-btn').click(), 620)
         setTimeout(() => document.getElementById('ping-health').click(), 1050)

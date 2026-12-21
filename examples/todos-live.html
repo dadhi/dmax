@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>dmax — todos, live for every viewer</title>
+  <title>dmax — Todos, Live for Every Viewer</title>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
@@ -11,14 +11,19 @@
     form input { flex: 1 }
     ul { list-style: none; margin: 0; padding: 0 }
     li { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line) }
+    li:last-child { border-bottom: 0 }
     li span { flex: 1 }
     li[data-done] span { color: var(--ink-dim); text-decoration: line-through }
-    li button { padding: .2rem .55rem }
+    li button { min-inline-size: 28px; min-block-size: 28px; padding: .2rem .5rem; display: inline-grid; place-items: center }
     li button[aria-pressed]::before { content: '○' }
     li button[aria-pressed=true]::before { content: '✓' }
+    #todos p { font-variant-numeric: tabular-nums; margin: .75rem 0 .5rem; font-size: var(--text-sm) }
+    .filters { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .75rem }
+    .filters a { display: inline-flex; align-items: center; min-block-size: 28px; padding: .2rem .65rem; border-radius: var(--radius-1); text-decoration: none; font-size: var(--text-sm); color: var(--ink-dim) }
+    .filters a:hover { background: var(--surface-2); color: var(--ink) }
     /* the filter: one signal sets main[data-filter], two rules hide rows */
     main[data-filter=active] li[data-done], main[data-filter=done] li:not([data-done]) { display: none }
-    main[data-filter=all] a[href="#/"], main[data-filter=active] a[href="#/active"], main[data-filter=done] a[href="#/done"] { font-weight: 700; text-decoration: none }
+    main[data-filter=all] a[href="#/"], main[data-filter=active] a[href="#/active"], main[data-filter=done] a[href="#/done"] { font-weight: 700; color: var(--accent-soft-on); background: var(--accent-soft) }
   </style>
 </head>
 <body>
@@ -32,10 +37,14 @@
 
     <form data-m-post^form@.submit^prevent="/api/todos">
       <input name="title" required placeholder="What needs doing?" aria-label="New todo" data-m-ex@.input^rw@title>
-      <button>Add</button>
+      <button type="submit" class="primary">Add</button>
     </form>
-    <section id="todos"><p>Loading…</p></section>
-    <nav aria-label="Filter"><a href="#/">All</a> · <a href="#/active">Active</a> · <a href="#/done">Done</a></nav>
+    <section id="todos" class="card"><p>Loading…</p></section>
+    <nav class="filters" aria-label="Filter">
+      <a href="#/" data-m-ex:.aria-current@_filter="val === 'all' ? 'page' : null">All</a>
+      <a href="#/active" data-m-ex:.aria-current@_filter="val === 'active' ? 'page' : null">Active</a>
+      <a href="#/done" data-m-ex:.aria-current@_filter="val === 'done' ? 'page' : null">Done</a>
+    </nav>
   </main>
 
   <script src="./nav.js"></script>
@@ -50,8 +59,13 @@
     const bc = 'BroadcastChannel' in window ? new BroadcastChannel(KEY) : null
     const viewers = () => streams.size + Object.values(peers).reduce((a, b) => a + b, 0)
     // the toggle is a button with aria-pressed: the click only asks, the server's render decides the state
-    const render = (todos) => `<section id="todos"><ul>${todos.map((t) => `<li id="t${t.id}" data-m-v="${t.id}-${t.rev}"${t.done ? ' data-done' : ''}><button aria-pressed="${t.done}" aria-label="Done: ${esc(t.title)}" data-m-post@.click="/api/todos/${t.id}/toggle"></button><span>${esc(t.title)}</span><button aria-label="Delete ${esc(t.title)}" data-m-delete@.click="/api/todos/${t.id}">×</button></li>`).join('')}</ul>`
-      + `<p>${todos.filter((t) => !t.done).length} left · ${viewers()} viewer${viewers() === 1 ? '' : 's'}</p><button data-m-delete@.click="/api/todos/done">Clear done</button></section>`
+    const render = (todos) => {
+      const doneCount = todos.filter((t) => t.done).length
+      const list = todos.length
+        ? `<ul>${todos.map((t) => `<li id="t${t.id}" data-m-v="${t.id}-${t.rev}"${t.done ? ' data-done' : ''}><button type="button" aria-pressed="${t.done}" aria-label="Done: ${esc(t.title)}" data-m-post@.click="/api/todos/${t.id}/toggle"></button><span>${esc(t.title)}</span><button type="button" aria-label="Delete ${esc(t.title)}" data-m-delete@.click="/api/todos/${t.id}">×</button></li>`).join('')}</ul>`
+        : '<div style="color:var(--muted);padding:.35rem 0">Nothing left on the list.</div>'
+      return `<section id="todos" class="card">${list}<p>${todos.length - doneCount} left · ${viewers()} viewer${viewers() === 1 ? '' : 's'}</p><button type="button"${doneCount ? '' : ' disabled'} data-m-delete@.click="/api/todos/done">Clear done</button></section>`
+    }
     const push = () => streams.forEach((send) => send(sse('dm-element', render(load()))))
     const tell = () => bc && bc.postMessage({ tab, n: streams.size })
     if (bc) bc.onmessage = (e) => { if (!(e.data.tab in peers)) tell(); peers[e.data.tab] = e.data.n; push() } // an unknown tab gets our count back

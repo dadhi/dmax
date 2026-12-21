@@ -35,6 +35,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 50) {
       win.ReadableStream = globalThis.ReadableStream
       win.TextEncoder = globalThis.TextEncoder
       win.TextDecoder = globalThis.TextDecoder
+      win.structuredClone = globalThis.structuredClone
     }
   })
   const { window } = dom

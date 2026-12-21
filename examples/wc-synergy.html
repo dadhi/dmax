@@ -15,15 +15,16 @@
     .kpi small { display: block; color: var(--ink-dim); font-size: var(--text-xs); }
     .kpi strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
     .island-box { border: 1px solid var(--line); border-radius: var(--radius-2); overflow: hidden; background: var(--surface-2); }
-    .island-bar { display: flex; justify-content: space-between; align-items: center; padding: .45rem .75rem; border-bottom: 1px solid var(--line); background: var(--surface-1); font-size: var(--text-sm); }
+    .island-bar { display: flex; justify-content: space-between; align-items: center; padding: .45rem .75rem; border-bottom: 1px solid var(--line); background: var(--surface-1); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
     svg.graph { display: block; width: 100%; height: 220px; cursor: grab; user-select: none; touch-action: none; }
     svg.graph:active { cursor: grabbing; }
+    svg.graph g[role="button"]:focus-visible circle { stroke: var(--ink); stroke-width: 3; }
     .search-box { border: 1px solid var(--line); border-radius: var(--radius-1); padding: .85rem; background: var(--surface-2); }
     .search-box ul { margin: .5rem 0 0; padding-left: 1.1rem; min-height: 3.5rem; }
     .float-stage { position: relative; min-height: 11rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-2); background: var(--surface-2); overflow: hidden; padding: .75rem; }
     dm-float-note { position: absolute; left: 16px; top: 16px; width: 15rem; background: var(--surface-1); border: 1px solid var(--accent); border-radius: var(--radius-1); box-shadow: var(--shadow-2); overflow: hidden; }
     dm-float-note .handle { cursor: move; padding: .4rem .7rem; background: var(--accent-soft); color: var(--accent-soft-on); border-bottom: 1px solid var(--line); font-weight: 600; font-size: var(--text-sm); user-select: none; touch-action: none; }
-    dm-float-note .body { padding: .6rem .7rem; font-size: var(--text-sm); color: var(--ink-dim); }
+    dm-float-note .body { padding: .6rem .7rem; font-size: var(--text-sm); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -39,7 +40,7 @@
       <p>Every server tick morphs the entire <code>#workspace</code> fragment (updating the island's <code>active-node</code> &amp; <code>tick</code> attributes AND the surrounding KPI cards). Because <code>dm-graph-island</code> sets <code>ignoreChildren: true</code> (equivalent to <code>data-m-no^children</code>), your <strong>pan/zoom/drag state survives every server morph</strong>, while the island reacts immediately to new server attributes and emits <code>node-select</code> back to <code>dmax</code>.</p>
       <div class="row" style="margin-bottom:.75rem">
         <button type="button" class="primary" data-m-ex@.click="window.pushServerMorph()">Push Server Morph Tick</button>
-        <button type="button" id="auto-btn" data-m-ex:auto-stream@.click="window.toggleAutoStream()" data-m-ex:.="dm.autoStream ? 'Stop Simulated SSE Stream' : 'Start Simulated SSE Stream (1.2s)'"></button>
+        <button type="button" id="auto-btn" data-m-ex:.aria-pressed="String(!!dm.autoStream)" data-m-ex:auto-stream@.click="window.toggleAutoStream()" data-m-ex:.="dm.autoStream ? 'Stop Simulated SSE Stream' : 'Start Simulated SSE Stream (1.2s)'"></button>
         <span class="pill" data-m-ex:.="'Selected in dmax: ' + dm.selectedNode"></span>
       </div>
       <div id="workspace" class="split">
@@ -63,7 +64,7 @@
       <div class="search-box">
         <div class="row" style="justify-content:space-between;margin-bottom:.5rem">
           <strong>Host <code>&lt;dm-inspector&gt;</code></strong>
-          <input type="text" placeholder="Type filter…" data-m-ex:.value="wc.filter || ''" data-m-ex:_wc.filter@.input="el.value">
+          <input type="text" aria-label="Filter inspector" placeholder="Type filter…" data-m-ex@.input^rw@_wc.filter>
         </div>
         <div class="slot-target"><slot></slot></div>
       </div>
@@ -88,7 +89,7 @@
           <span class="pill" data-m-ex:.="wc.req && wc.req.busy ? 'searching…' : ((wc.hits || []).length + ' hits')"></span>
         </div>
         <search class="row" style="margin-top:.45rem">
-          <input type="search" placeholder="Search…" aria-label="Search items"
+          <input type="search" placeholder="Search…" data-m-ex:.aria-label="wc.label || 'Search items'"
             data-m-ex:_wc.q@.input="el.value"
             data-m-get^debounce.180^stat._wc.req:_wc.hits@.input="'/mock-search?scope=' + encodeURIComponent(wc.scope || '') + '&q=' + encodeURIComponent(el.value)">
         </search>
@@ -169,7 +170,7 @@
       <div class="island-box">
         <div class="island-bar">
           <span>Interactive SVG Island · pan: <strong data-m-ex:.="Math.round(wc.panX || 0) + ',' + Math.round(wc.panY || 0)">0,0</strong> · active: <strong data-m-ex:.="wc.activeNode || 'auth'"></strong></span>
-          <button type="button" data-m-ex@.click="(dmSetHost(el.closest('dm-graph-island'), 'panX', 0), dmSetHost(el.closest('dm-graph-island'), 'panY', 0))">Reset Pan</button>
+          <button type="button" data-m-ex@.click="dmSetHost(el.closest('dm-graph-island'), { panX: 0, panY: 0 })">Reset Pan</button>
         </div>
         <svg class="graph" viewBox="0 0 480 220" aria-label="Dependency graph"></svg>
       </div>
@@ -177,7 +178,7 @@
       props: 'active-node tick:num',
       ignoreChildren: true,
       setup(host, { set, emit, sub }) {
-        set('panX', 0); set('panY', 0)
+        set({ panX: 0, panY: 0 })
         const svg = host.querySelector('svg.graph')
         const ns = 'http://www.w3.org/2000/svg'
         const g = document.createElementNS(ns, 'g')
@@ -187,28 +188,37 @@
           const line = document.createElementNS(ns, 'line')
           line.setAttribute('x1', byId[a].x); line.setAttribute('y1', byId[a].y)
           line.setAttribute('x2', byId[b].x); line.setAttribute('y2', byId[b].y)
-          line.setAttribute('stroke', '#94a3b8'); line.setAttribute('stroke-width', '2')
+          line.setAttribute('stroke', 'var(--line-strong)'); line.setAttribute('stroke-width', '2')
           g.appendChild(line)
         }
-        const circles = new Map()
+        const nodeEls = new Map()
         for (const n of NODES) {
           const ng = document.createElementNS(ns, 'g')
           ng.style.cursor = 'pointer'
+          ng.setAttribute('tabindex', '0'); ng.setAttribute('role', 'button'); ng.setAttribute('aria-label', 'Select node ' + n.id)
           const c = document.createElementNS(ns, 'circle')
           c.setAttribute('cx', n.x); c.setAttribute('cy', n.y); c.setAttribute('r', '22')
           const t = document.createElementNS(ns, 'text')
           t.setAttribute('x', n.x); t.setAttribute('y', n.y + 4)
-          t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '12'); t.setAttribute('fill', '#fff')
+          t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '12'); t.setAttribute('font-weight', '600')
           t.textContent = n.id
           ng.append(c, t)
-          ng.addEventListener('click', (e) => { e.stopPropagation(); host.activeNode = n.id; emit('node-select', n.id) })
+          const pick = (e) => { e.stopPropagation(); host.activeNode = n.id; emit('node-select', n.id) }
+          ng.addEventListener('click', pick)
+          ng.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e) } })
           g.appendChild(ng)
-          circles.set(n.id, c)
+          nodeEls.set(n.id, { ng, c, t })
         }
         const paint = () => {
           const px = host._wc.panX || 0, py = host._wc.panY || 0, f = host._wc.activeNode || 'auth'
           g.setAttribute('transform', `translate(${px},${py})`)
-          for (const [id, c] of circles) c.setAttribute('fill', id === f ? '#2563eb' : '#475569')
+          for (const [id, { ng, c, t }] of nodeEls) {
+            const on = id === f
+            ng.setAttribute('aria-pressed', String(on))
+            c.setAttribute('fill', on ? 'var(--accent)' : 'var(--surface-3)')
+            c.setAttribute('stroke', on ? 'var(--accent)' : 'var(--line-strong)')
+            t.setAttribute('fill', on ? 'var(--accent-on)' : 'var(--ink)')
+          }
         }
         sub('', paint)
         let drag = null
@@ -219,16 +229,18 @@
         }
         const onMove = (e) => {
           if (!drag) return
-          set('panX', e.clientX - drag.x); set('panY', e.clientY - drag.y)
+          set({ panX: e.clientX - drag.x, panY: e.clientY - drag.y })
         }
         const onUp = () => { drag = null }
         svg.addEventListener('pointerdown', onDown)
         window.addEventListener('pointermove', onMove)
         window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
         return () => {
           svg.removeEventListener('pointerdown', onDown)
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onUp)
         }
       }
     })
@@ -256,7 +268,7 @@
     }
     window.toggleAutoStream = () => {
       if (autoTimer) { clearInterval(autoTimer); autoTimer = 0; return false }
-      autoTimer = setInterval(window.pushServerMorph, 1200)
+      autoTimer = setInterval(() => { if (!document.hidden) window.pushServerMorph() }, 1200)
       return true
     }
 
@@ -275,25 +287,26 @@
       props: 'title',
       ignoreChildren: true,
       setup(host, { set }) {
-        if (host._wc.x == null) set('x', 16)
-        if (host._wc.y == null) set('y', 16)
+        if (host._wc.x == null || host._wc.y == null) set({ x: host._wc.x ?? 16, y: host._wc.y ?? 16 })
         const handle = host.querySelector('.handle')
         let drag = null
         const down = (e) => { handle.setPointerCapture?.(e.pointerId); drag = { dx: e.clientX - host._wc.x, dy: e.clientY - host._wc.y } }
         const move = (e) => {
           if (!drag) return
           const x = Math.max(0, e.clientX - drag.dx), y = Math.max(0, e.clientY - drag.dy)
-          set('x', x); set('y', y)
+          set({ x, y })
           host.style.left = x + 'px'; host.style.top = y + 'px'
         }
         const up = () => { drag = null }
         handle.addEventListener('pointerdown', down)
         window.addEventListener('pointermove', move)
         window.addEventListener('pointerup', up)
+        window.addEventListener('pointercancel', up)
         return () => {
           handle.removeEventListener('pointerdown', down)
           window.removeEventListener('pointermove', move)
           window.removeEventListener('pointerup', up)
+          window.removeEventListener('pointercancel', up)
           dmSet('noteCleanups', (dm.noteCleanups || 0) + 1)
         }
       }

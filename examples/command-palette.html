@@ -44,17 +44,25 @@
     .cmdk-opt-d { font-size: var(--text-xs); color: var(--ink-dim) }
     .cmdk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .85rem; border-top: 1px solid var(--line); background: var(--surface-2); font: 500 11px/1.2 var(--font-mono); color: var(--ink-dim) }
 
+    .cmdk-esc { padding: .2rem .5rem; font: 600 11.5px/1.2 var(--font-mono); border-radius: 6px; min-block-size: 28px }
+    [data-density="compact"] .ws-card { padding: .65rem .8rem }
+    [data-density="compact"] .hero-bar { padding: .5rem .7rem }
+    [data-density="compact"] .cmd-log li { padding: .22rem .45rem }
     ::highlight(cmdk-match) { background: oklch(80% .16 95 / .45); color: var(--ink) }
     @media (forced-colors: active) {
       ::highlight(cmdk-match) { background: Mark; color: MarkText }
       .cmdk-opt[aria-selected='true'] { outline: 2px solid Highlight }
+      .cmdk-top:focus-within { border-bottom: 2px solid Highlight }
     }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
   </style>
 </head>
 <body>
   <main id="workspace" data-m-si='{"q":"","lastCmd":"none","notes":3,"density":"comfortable"}'
-        data-m-ex:last-cmd@.command>
+        data-m-ex:last-cmd@.command
+        data-m-ex:notes^inc@.command^eq.--new-note
+        data-m-ex:density@.command^eq.--density-toggle="dm.density === 'compact' ? 'comfortable' : 'compact'"
+        data-m-ex:.dataset.density@density>
     <header>
       <h1>Global Cmd+K Command Palette</h1>
       <p>Native modal <code>&lt;dialog closedby="any"&gt;</code> + <code>commandfor</code> (zero focus-trap JS, zero backdrop scroll leak), debounced server search (<code>data-m-get^debounce.60</code>), <code>Arrow</code>/<code>Enter</code> keyboard navigation, <strong>CSS Custom Highlight API</strong> (<code>CSS.highlights</code>) match highlighting with zero <code>&lt;mark&gt;</code> DOM mutation, and native <code>CommandEvent</code> actions driving <code>data-m-ex:last-cmd@.command</code>.</p>
@@ -74,7 +82,7 @@
       <section class="card ws-card">
         <h2>Last CommandEvent received</h2>
         <p>Driven declaratively by <code>data-m-ex:last-cmd@.command</code> on <code>&lt;main id="workspace"&gt;</code>:</p>
-        <code id="last-cmd-out" data-m-ex:.@last-cmd="dm.lastCmd">none</code>
+        <code id="last-cmd-out" data-m-ex:.@last-cmd>none</code>
       </section>
       <section class="card ws-card">
         <h2>Command Activity</h2>
@@ -84,20 +92,19 @@
 
     <!-- Native modal dialog: no redundant role="dialog" or aria-modal -->
     <dialog id="cmdk" class="cmdk" closedby="any" aria-labelledby="cmdk-title">
-      <h1 id="cmdk-title" class="sr-only">Command palette</h1>
+      <h2 id="cmdk-title" class="sr-only">Command palette</h2>
       <div class="cmdk-top">
         <span aria-hidden="true">⌕</span>
-        <input id="cmdk-q" type="search" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list"
+        <input id="cmdk-q" type="search" role="combobox" aria-label="Search commands" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list"
                placeholder="Type a command or search…" autofocus
-               data-m-ex:.value="dm.q"
-               data-m-ex:q@.input="el.value"
+               data-m-ex@.input^rw@q
                data-m-get^debounce.60@_init@q+q="/api/commands">
-        <button type="button" class="dm-ex-btn" commandfor="cmdk" command="close" aria-label="Close palette">Esc</button>
+        <button type="button" class="cmdk-esc" commandfor="cmdk" command="close" aria-label="Close palette">Esc</button>
       </div>
       <div id="cmdk-list" class="cmdk-list" role="listbox" aria-label="Matching commands"></div>
       <div class="cmdk-foot">
         <span><kbd>↑</kbd> <kbd>↓</kbd> navigate · <kbd>Enter</kbd> run · <kbd>Esc</kbd> close</span>
-        <span id="cmdk-count">Loading…</span>
+        <span id="cmdk-count" role="status" aria-live="polite">Loading…</span>
       </div>
     </dialog>
   </main>
@@ -150,6 +157,11 @@
         inp.focus(); inp.select?.()
         setActive(0); applyHighlights(inp.value)
       }
+      // Sync focus/highlights on button open + fallback for browsers without Invoker Commands (commandfor)
+      document.getElementById('open-cmdk').addEventListener('click', () => queueMicrotask(openPalette))
+      if (!('commandForElement' in ((window.HTMLButtonElement && HTMLButtonElement.prototype) || {}))) {
+        document.querySelector('.cmdk-esc')?.addEventListener('click', () => dlg.close())
+      }
 
       // Global Cmd+K / Ctrl+K
       document.addEventListener('keydown', (e) => {
@@ -171,12 +183,12 @@
           : Object.assign(new Event('command'), { command: cmd, source: opt })
         ws.dispatchEvent(ev)
         if (cmd === '--theme-toggle') {
-          const cur = document.documentElement.getAttribute('data-theme')
-          document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark')
-        } else if (cmd === '--density-toggle') {
-          window.dmSet('density', window.dm.density === 'compact' ? 'comfortable' : 'compact')
-        } else if (cmd === '--new-note') {
-          window.dmSet('notes', (window.dm.notes || 0) + 1)
+          const navTheme = document.querySelector('.dm-ex-theme')
+          if (navTheme) navTheme.click()
+          else {
+            const cur = document.documentElement.getAttribute('data-theme')
+            document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark')
+          }
         } else if (cmd === '--open-kanban' || cmd === '--open-chat' || cmd === '--open-table') {
           const dest = { '--open-kanban': './kanban-dnd.html', '--open-chat': './ai-chat-stream.html', '--open-table': './table-query-vt.html' }[cmd]
           if (dest) location.href = dest
@@ -210,13 +222,13 @@
       const sse = (ev, ...lines) => 'event: ' + ev + '\n' + lines.map((l) => 'data: ' + l).join('\n') + '\n\n'
       const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
       const COMMANDS = [
-        { group: 'Workspace Actions', cmd: '--new-note', title: 'Create new note', desc: 'Increment workspace note count via CommandEvent', kbd: 'N' },
-        { group: 'Workspace Actions', cmd: '--density-toggle', title: 'Toggle layout density', desc: 'Switch between comfortable and compact spacing', kbd: 'D' },
-        { group: 'Workspace Actions', cmd: '--theme-toggle', title: 'Toggle light / dark theme', desc: 'Flip root data-theme color-scheme token', kbd: 'T' },
-        { group: 'Workspace Actions', cmd: '--clear-log', title: 'Clear activity log', desc: 'Reset server command history feed', kbd: '⌫' },
-        { group: 'Examples', cmd: '--open-kanban', title: 'Kanban Drag & Drop', desc: 'Pointer + keyboard DnD with View Transitions & WIP limit', kbd: 'G K' },
-        { group: 'Examples', cmd: '--open-chat', title: 'Streaming AI Chat', desc: 'Token delta append, tool calls & instant abort', kbd: 'G A' },
-        { group: 'Examples', cmd: '--open-table', title: 'URL Query & Stateful Table', desc: 'data-m-si^query + moveBefore + view-transition-class', kbd: 'G T' }
+        { group: 'Workspace Actions', cmd: '--new-note', title: 'Create new note', desc: 'Increment workspace note count via CommandEvent', kbd: 'action' },
+        { group: 'Workspace Actions', cmd: '--density-toggle', title: 'Toggle layout density', desc: 'Switch between comfortable and compact spacing', kbd: 'layout' },
+        { group: 'Workspace Actions', cmd: '--theme-toggle', title: 'Toggle light / dark theme', desc: 'Flip root data-theme color-scheme token', kbd: 'theme' },
+        { group: 'Workspace Actions', cmd: '--clear-log', title: 'Clear activity log', desc: 'Reset server command history feed', kbd: 'server' },
+        { group: 'Examples', cmd: '--open-kanban', title: 'Kanban Drag & Drop', desc: 'Pointer + keyboard DnD with View Transitions & WIP limit', kbd: 'link' },
+        { group: 'Examples', cmd: '--open-chat', title: 'Streaming AI Chat', desc: 'Token delta append, tool calls & instant abort', kbd: 'link' },
+        { group: 'Examples', cmd: '--open-table', title: 'URL Query & Stateful Table', desc: 'data-m-si^query + moveBefore + view-transition-class', kbd: 'link' }
       ]
       let log = []
       const renderList = (q) => {
