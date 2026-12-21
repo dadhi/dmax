@@ -47,9 +47,11 @@
   if (!document.getElementById('dm-ex-nav-css')) {
     const st = document.createElement('style')
     st.id = 'dm-ex-nav-css'
-    st.textContent = `
+    st.textContent = `${'onpagereveal' in window ? '@view-transition{navigation:auto}\n' : ''}
       .dm-ex-nav,.dm-ex-nav *{box-sizing:border-box}
-      .dm-ex-nav{position:sticky;top:0;z-index:80;border-block-end:1px solid var(--line,#e2e8f0);background:color-mix(in oklab,var(--surface-1,var(--panel,var(--bg,#f8fafc))) 88%,transparent);backdrop-filter:blur(12px);font:13.5px/1.35 var(--font-sans,system-ui,sans-serif);color:var(--ink,#1e293b)}
+      .dm-ex-nav{position:sticky;top:0;z-index:80;view-transition-name:dm-ex-nav;container-type:scroll-state;border-block-end:1px solid var(--line,#e2e8f0);background:color-mix(in oklab,var(--surface-1,var(--panel,var(--bg,#f8fafc))) 88%,transparent);backdrop-filter:blur(12px);font:13.5px/1.35 var(--font-sans,system-ui,sans-serif);color:var(--ink,#1e293b)}
+      .dm-ex-nav::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:var(--shadow-2,0 8px 24px -6px rgba(15,23,42,.12));opacity:0;transition:opacity var(--dur-base,180ms)}
+      @container scroll-state(stuck: top){.dm-ex-nav::after{opacity:1}}
       .dm-ex-nav-in{max-inline-size:var(--size-wrap,72rem);margin-inline:auto;padding:.5rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
       .dm-ex-nav.has-fab .dm-ex-nav-in{padding-inline-end:4rem}
       .dm-ex-crumb{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;flex:1 1 auto;min-inline-size:0}
@@ -65,7 +67,12 @@
       .dm-ex-menu{position:relative}
       .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
       .dm-ex-menu>summary::-webkit-details-marker{display:none}
-      .dm-ex-drop{position:absolute;right:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:var(--surface-1,var(--panel,#fff));box-shadow:0 12px 32px rgba(15,23,42,.16);display:grid;gap:.65rem;z-index:120}
+      .dm-ex-drop{position:absolute;right:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:var(--surface-1,var(--panel,#fff));box-shadow:var(--shadow-2,0 12px 32px rgba(15,23,42,.16));display:grid;gap:.65rem;z-index:120}
+      .dm-ex-drop[popover]{position:fixed;inset:auto;margin:0;color:var(--ink,#1e293b);opacity:0;transform:translateY(-4px);transition:opacity var(--dur-fast,120ms),transform var(--dur-fast,120ms),overlay var(--dur-fast,120ms) allow-discrete,display var(--dur-fast,120ms) allow-discrete}
+      .dm-ex-drop[popover]:not(:popover-open){display:none}
+      .dm-ex-drop[popover]:popover-open{opacity:1;transform:none}
+      @starting-style{.dm-ex-drop[popover]:popover-open{opacity:0;transform:translateY(-4px)}}
+      @supports (position-area: block-end span-inline-start){.dm-ex-menu-btn{anchor-name:--dm-ex-menu}.dm-ex-drop[popover]{position-anchor:--dm-ex-menu;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block;margin-block-start:6px}}
       .dm-ex-nav.has-fab .dm-ex-drop{inline-size:min(20rem,calc(100vw - 5.75rem))}
       .dm-ex-drop h4{margin:0 0 .25rem;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-drop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -83,6 +90,7 @@
     g.items.map((it) => `<li><a href="./${it.file}"${it.file.toLowerCase() === curFile ? ' aria-current="page"' : ''}>${esc(it.title)}</a></li>`).join('')
   }</ul></div>`).join('') + `<div><h4>Reference</h4><ul><li><a href="./index.html"${curFile === 'index.html' ? ' aria-current="page"' : ''}>All Examples Gallery</a></li><li><a href="../index.html">Runtime Notebook &amp; Asserts</a></li></ul></div>`
 
+  const hasPop = 'popover' in HTMLElement.prototype
   const hasFab = !!document.querySelector('dm-style-panel, mx-style-panel')
   const nav = document.createElement('nav')
   nav.className = 'dm-ex-nav' + (hasFab ? ' has-fab' : '')
@@ -99,7 +107,9 @@
       ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
       ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` title="Previous: ${esc(prev.title)}"` : ' aria-disabled="true" tabindex="-1"'}>←</a>
       <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` title="Next: ${esc(next.title)}"` : ' aria-disabled="true" tabindex="-1"'}>→</a>` : ''}
-      <details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>
+      ${hasPop
+        ? `<button type="button" class="dm-ex-btn dm-ex-menu-btn" popovertarget="dm-ex-drop">Examples ▾</button><div id="dm-ex-drop" class="dm-ex-drop" popover="auto">${menuHtml}</div>`
+        : `<details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>`}
     </div>
   </div>`
   document.body.prepend(nav)
@@ -134,9 +144,21 @@
   if (toolsBtn) toolsBtn.addEventListener('click', () => { try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {} loadTools(true) })
   if (location.search.includes('devtools') || (() => { try { return sessionStorage.getItem('dm-tools.on') === '1' } catch (_) { return false } })()) loadTools(false)
 
-  const menu = nav.querySelector('details.dm-ex-menu')
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false })
-  document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false })
+  if (hasPop) {
+    const drop = nav.querySelector('#dm-ex-drop'), btn = nav.querySelector('.dm-ex-menu-btn')
+    if (drop && btn && !(globalThis.CSS && CSS.supports?.('position-area', 'block-end span-inline-start'))) {
+      drop.addEventListener('beforetoggle', (e) => {
+        if (e.newState !== 'open') return
+        const r = btn.getBoundingClientRect()
+        drop.style.top = Math.round(r.bottom + 6) + 'px'
+        drop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px'
+      })
+    }
+  } else {
+    const menu = nav.querySelector('details.dm-ex-menu')
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false })
+    document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false })
+  }
 
   if (cur) {
     const pager = document.createElement('nav')

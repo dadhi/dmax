@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    :root { --ex-max: 54rem }
+    :root { --ex-max: 54rem; interpolate-size: allow-keywords }
     main { display: grid; gap: 1rem }
     .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; padding: .85rem 1rem; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius-2); box-shadow: var(--shadow-1) }
     input[type=search] { flex: 1 1 12rem }
@@ -19,6 +19,9 @@
     .tag.blocked { background: var(--warn-soft); color: var(--warn-soft-on) }
     details summary { cursor: pointer; font-weight: 550 }
     details p { margin-top: .35rem; font-size: var(--text-sm) }
+    details::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-base) var(--ease-standard), content-visibility var(--dur-base) allow-discrete }
+    details[open]::details-content { block-size: auto }
+    ::view-transition-group(.issue-row) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-emphasized) }
     .num { font-variant-numeric: tabular-nums; white-space: nowrap }
   </style>
 </head>
@@ -68,7 +71,7 @@
       { id: 5, title: 'Multipart FormData + SubmitEvent.submitter', status: 'blocked', votes: 7, note: 'Supports binary uploads and multi-button Save Draft / Publish forms.' }
     ]
 
-    const row = (it) => `<tr id="issue-${it.id}" data-m-si:_wc='{"open":false}' style="view-transition-name:issue-${it.id}"><td><details data-m-ex@.^rw@_wc.open><summary>${esc(it.title)}</summary><p>${esc(it.note)}</p></details></td><td><span class="tag ${it.status}">${it.status}</span></td><td class="num"><strong class="v">${it.votes}</strong> <button type="button" data-m-post^vt@.click+q+status+sort="/api/issues/${it.id}/vote">+1</button></td></tr>`
+    const row = (it) => `<tr id="issue-${it.id}" data-m-si:_wc='{"open":false}' style="view-transition-name:issue-${it.id};view-transition-class:issue-row"><td><details data-m-ex@.^rw@_wc.open><summary>${esc(it.title)}</summary><p>${esc(it.note)}</p></details></td><td><span class="tag ${it.status}">${it.status}</span></td><td class="num"><strong class="v">${it.votes}</strong> <button type="button" data-m-post^vt@.click+q+status+sort="/api/issues/${it.id}/vote">+1</button></td></tr>`
 
     const render = (q, status, sort) => {
       const needle = (q || '').trim().toLowerCase()
