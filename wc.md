@@ -129,7 +129,7 @@ Evaluated against Lit, Datastar Rocket, and Enhance and deliberately excluded fr
 
 ## Soft navigation recipe (Navigation API + `dmFetch`)
 
-For apps that want SPA-like partial page swaps without bringing a client router into `dmax` core, wire the browser's `Navigation` API directly to `dmFetch` (~10 lines; falls back to normal MPA navigation + `@view-transition { navigation: auto; }` where unsupported):
+Now that the `Navigation` API and `@view-transition { navigation: auto; }` are cross-browser Baseline (2026), apps that want SPA-like partial page swaps without a client router can wire `navigation` directly to `dmFetch` (~10 lines; degrades to plain MPA navigation on older browsers):
 
 ```js
 if ('navigation' in window) {
@@ -145,3 +145,5 @@ if ('navigation' in window) {
   })
 }
 ```
+
+> **Scoped Custom Element Registries** (Baseline Oct 2026: Safari 26+, Chrome 146+, Firefox 159+): when embedding versioned `dmax` widgets in multi-team or micro-frontend hosts, isolate tag names inside `host.attachShadow({ mode: 'open', customElementRegistry: new CustomElementRegistry() })` rather than polluting global `window.customElements`. Keep Light DOM + CSS `@scope` as the default for normal app components.

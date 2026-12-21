@@ -242,6 +242,35 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(sr2.getElementById('dmt-body').classList.contains('hid'), false, 'shadow #dmt-body remains visible after fallback')
   w2.dmTools.destroy()
 
+  // PerformanceObserver RUM telemetry: LoAF (blockingDuration), Container Timing, and ICP + clean disconnect
+  const obsLog = { types: [], disconnected: 0, emit: {} }
+  const domPerf = new JSDOM(`<!doctype html><body><main id="app" containertiming="app">ok</main><script>${dmTools}</script></body>`, {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc,
+    beforeParse(w) {
+      w.PerformanceObserver = class {
+        static supportedEntryTypes = ['long-animation-frame', 'container', 'interaction-contentful-paint']
+        constructor(cb) { this.cb = cb }
+        observe(opts) { obsLog.types.push(opts.type); obsLog.emit[opts.type] = (entries) => this.cb({ getEntries: () => entries }) }
+        disconnect() { obsLog.disconnected++ }
+      }
+    }
+  })
+  const w3 = domPerf.window, d3 = w3.document
+  w3.TextEncoder = TextEncoder; w3.TextDecoder = TextDecoder
+  await wait(30)
+  assert.deepStrictEqual(obsLog.types.sort(), ['container', 'interaction-contentful-paint', 'long-animation-frame'], 'registers supported RUM observers')
+  obsLog.emit['long-animation-frame']([{ duration: 84, blockingDuration: 34, scripts: [{ sourceURL: 'http://localhost/dmax.js?v=1', duration: 61 }] }])
+  obsLog.emit.container([{ identifier: 'app', startTime: 42.4 }])
+  obsLog.emit['interaction-contentful-paint']([{ renderTime: 118.2 }])
+  const st3 = w3.dmTools.getState()
+  assert.deepStrictEqual({ ...st3.lastLoaf }, { ms: 84, blockingMs: 34, src: 'dmax.js 61ms' }, 'captures LoAF duration, blockingDuration & top script')
+  assert.deepStrictEqual({ ...st3.lastContainerPaint }, { id: 'app', ms: 42 }, 'captures Container Timing paint')
+  assert.deepStrictEqual({ ...st3.lastIcp }, { ms: 118 }, 'captures InteractionContentfulPaint')
+  const tip3 = d3.documentElement.querySelector('dm-tools-host').shadowRoot.getElementById('dmt-fab').title
+  assert(tip3.includes('LoAF 84ms (blk 34ms)') && tip3.includes('Container(app) 42ms') && tip3.includes('ICP 118ms'), 'surfaces LoAF, Container Timing, and ICP in tooltip')
+  w3.dmTools.destroy()
+  assert.strictEqual(obsLog.disconnected, 3, 'destroy disconnects all RUM observers')
+
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))
   console.log('dmTools smoke test passed')
 })().catch((err) => {

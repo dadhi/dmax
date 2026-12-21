@@ -98,7 +98,7 @@ Expressions are compiled with `Function`, which a Content-Security-Policy withou
 
 dmax auto-scans `document.body` on page load. Call `dmScan(root)` for fresh markup (`root` may be an element or `ShadowRoot`).
 
-Imperative helpers for dynamic code paths: `dmSet(...)`, `dmSub(...)`, `dmScan(...)`, `dmEl(id)`, `dmSel(...)`, `dmSelAll(...)`, `dmWc(...)`, `dmJsos(val)`, `dmAct(...)`, `dmFetch(url, opts)` / `dmFetch.abort(key)`.
+Imperative helpers for dynamic code paths: `dmSet(...)`, `dmBatch(fn)`, `dmSub(...)`, `dmScan(...)`, `dmEl(id)`, `dmSel(...)`, `dmSelAll(...)`, `dmWc(...)`, `dmJsos(val)`, `dmAct(...)`, `dmFetch(url, opts)` / `dmFetch.abort(key)`. Multi-key `dmSet({...})`, `dm-signals` patches, and `^stat` lifecycle updates automatically run inside `dmBatch` so multi-signal bindings flush once with zero torn intermediate states.
 
 `dmFetch(url, opts)` runs a programmatic HTTP or SSE request using the same signal/DOM patching pipeline as `data-m-get`/`data-m-post` (ideal for delegated handlers, `keydown`, `popstate`, `resize`, or `.then()`/`.finally()` flows). Options: `method`, `send` (`'all'` non-`_` signals | `string[]` | `RegExp` | plain object), `headers`, `body`, `sse`, `openHidden` (default `false`: pauses SSE while `document.hidden`), `retry` (ms), `key` (cancels any prior in-flight request with the same key), `signal`, `timeout` (ms; resolves `{ ok: false, aborted: true, timedOut: true }`), `stat` (status signal root; a newer request with the same `stat` cancels the older one, as actions do), `mode`, `selector`, `vt`. Same-origin requests automatically add `dm-request: 1`.
 
@@ -474,9 +474,9 @@ npm run bench:morph-sse                          # jsdom micro-bench (no browser
 
 | Bundle | Chrome / Edge | Firefox | Safari | Progressive enhancements & graceful fallbacks |
 | --- | --- | --- | --- | --- |
-| `dmax.js` | 92+ | 90+ | 15.4+ | `document.startViewTransition` (`^vt`) and Declarative Shadow DOM hydrate when supported; plain DOM morph and `attachShadow()` otherwise |
+| `dmax.js` | 92+ | 90+ | 15.4+ | `Element.moveBefore()` (Chrome 133+ / Firefox 144+), scoped `el.startViewTransition()` (Chrome 147+, falling back to `document.startViewTransition`), `scheduler.yield()` on heavy SSE bursts (Chrome 129+ / Firefox 142+), and Declarative Shadow DOM hydrate when supported; plain DOM morph and `attachShadow()` otherwise |
 | `dm-style.js` | 92+ | 90+ | 15.4+ | Wide-gamut `oklch()` / `color-mix()` on Chrome 111+ / Firefox 113+ / Safari 16.2+, falling back automatically to gamut-mapped sRGB `#hex`/`rgba()` on older browsers; opt-in `exportCss(..., { dual: true })` emits `light-dark()` (Chrome 123+ / Firefox 120+ / Safari 17.5+) |
-| `dm-tools.js` | 111+ | 115+ | 16.2+ | Drawer body isolates into a zero-script `about:blank` `<iframe>` and falls back to Shadow DOM automatically under `sandbox="allow-scripts"` or strict `frame-src` CSP; `popover="auto"`, `@starting-style`, `content-visibility: auto`, `long-animation-frame` (Chrome/Edge 123+), and Document Picture-in-Picture `↗` pop-out (Chrome/Edge 116+, falling back to `window.open`) all degrade cleanly; 3D stage controls hide automatically when CSS 3D/`DOMMatrix` are unavailable or `data-3d="false"` is set |
+| `dm-tools.js` | 111+ | 115+ | 16.2+ | Drawer body isolates into a zero-script `about:blank` `<iframe>` and falls back to Shadow DOM automatically under `sandbox="allow-scripts"` or strict `frame-src` CSP; `popover="auto"`, `@starting-style`, `content-visibility: auto`, `long-animation-frame` (Chrome/Edge 123+), `container` timing (`containertiming` attr) & `interaction-contentful-paint` (when supported by `PerformanceObserver`), and Document Picture-in-Picture `↗` pop-out (Chrome/Edge 116+, falling back to `window.open`) all degrade cleanly; 3D stage controls hide automatically when CSS 3D/`DOMMatrix` are unavailable or `data-3d="false"` is set |
 
 ## Files
 

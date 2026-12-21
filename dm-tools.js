@@ -186,7 +186,7 @@
     events: [], routes: new Map(), heat: new Map(), morphTimes: [],
     morphCount: 0, wireBytes: 0, gzipBytes: 0, gzipRawBytes: 0, fullPageEstBytes: 0,
     lastNetCmp: null, srvPos: null, userInteracted3d: false, needFit: true,
-    fpsBase: 0, fps3d: 0, fpsLive: 0, activeSse: 0
+    fpsBase: 0, fps3d: 0, fpsLive: 0, activeSse: 0, lastLoaf: null, lastContainerPaint: null, lastIcp: null
   }
 
   let nextEvId = 1, nextRouteNum = 1, lastActionEl = null, lastActionAt = 0
@@ -195,7 +195,7 @@
   let tlWrap = null, tlDeck = null, tlTrack = null, tlTray = null, popoverEl = null
   let bodyFrame = null, frameDoc = null, frameBody = null, frameFailed = false, frameTimer = 0, popWin = null
   let uiDirty = false, uiTimer = 0, lastRenderAt = 0, was3d = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, hintDismissed = false, hintTimer = 0
-  let cachedDocBytes = 0, cachedRuntimeSizes = null, onSrvMove = null, onSrvUp = null, loafObs = null
+  let cachedDocBytes = 0, cachedRuntimeSizes = null, onSrvMove = null, onSrvUp = null, perfObs = []
   let lastPopAt = 0, lastPulseAt = 0, lastPktSpawnAt = 0, lastGhostSpawnAt = 0, lastSigCacheAt = 0, cachedBodyRect = null, cachedBodyRectAt = 0
   let topoKey = '', routesStructKey = '', tlRenderMetaKey = '', chipsKey = ''
   const sigTargetCache = new Map(), routeAnchorCache = new Map(), tlSlotMap = new Map(), evRowMap = new Map()
@@ -1347,7 +1347,11 @@
     const saved = state.fullPageEstBytes > 0 ? Math.max(0, (1 - state.wireBytes / state.fullPageEstBytes) * 100).toFixed(1) + '%' : '—'
     const gz = state.gzipRawBytes > 0 ? ` (${Math.max(0, (1 - state.gzipBytes / state.gzipRawBytes) * 100).toFixed(0)}% gz)` : ''
     const fpsDet = state.fpsBase && state.fps3d ? `${state.fps3d} 3D / ${state.fpsBase} base` : `${state.fpsLive || '—'}`
-    return `dmax DevTools (Alt+Shift+D${supports3d ? ' · 3D: Alt+Shift+3' : ''})\nFPS: ${fpsDet}\nBundle: ${runtimeSizes().detail}\nWire: ${fmtB(state.wireBytes)}${gz} · Saved: ${saved}\nEvents: ${state.events.length} · Morphs: ${state.morphCount}${state.morphTimes.length ? ' (' + medianMorph() + ')' : ''}${state.activeSse ? ' · Live SSE: ' + state.activeSse : ''}`
+    const perfParts = []
+    if (state.lastLoaf) perfParts.push(`LoAF ${state.lastLoaf.ms}ms${state.lastLoaf.blockingMs ? ' (blk ' + state.lastLoaf.blockingMs + 'ms)' : ''}${state.lastLoaf.src ? ' · ' + state.lastLoaf.src : ''}`)
+    if (state.lastContainerPaint) perfParts.push(`Container(${state.lastContainerPaint.id}) ${state.lastContainerPaint.ms}ms`)
+    if (state.lastIcp) perfParts.push(`ICP ${state.lastIcp.ms}ms`)
+    return `dmax DevTools (Alt+Shift+D${supports3d ? ' · 3D: Alt+Shift+3' : ''})\nFPS: ${fpsDet}\nBundle: ${runtimeSizes().detail}\nWire: ${fmtB(state.wireBytes)}${gz} · Saved: ${saved}\nEvents: ${state.events.length} · Morphs: ${state.morphCount}${state.morphTimes.length ? ' (' + medianMorph() + ')' : ''}${state.activeSse ? ' · Live SSE: ' + state.activeSse : ''}${perfParts.length ? '\n' + perfParts.join(' · ') : ''}`
   }
 
   const updateFpsBadge = () => {
@@ -1988,25 +1992,33 @@
     win.addEventListener('resize', onResize); doc.addEventListener('wheel', onVoidWheel, { passive: false })
     doc.addEventListener('dblclick', onVoidDblClick); doc.addEventListener('contextmenu', onVoidCtx); doc.addEventListener('keydown', onKey); doc.addEventListener('selectstart', onSelectStart)
     if (typeof PerformanceObserver === 'function') {
-      try {
-        loafObs = new PerformanceObserver((list) => {
-          let worst = 0, topScript = null
-          for (const e of list.getEntries()) {
-            if (e.duration > worst) {
-              worst = e.duration
-              topScript = (e.scripts || []).reduce((best, s) => (!best || s.duration > best.duration) ? s : best, null)
-            }
-          }
-          if (worst >= 50) {
-            const src = topScript?.sourceURL ? topScript.sourceURL.split('/').pop().split('?')[0] : ''
-            state.lastLoaf = { ms: Math.round(worst), src: src ? `${src} ${Math.round(topScript.duration)}ms` : '' }
-            state.fpsLive = Math.max(1, Math.round(1000 / worst))
-            if (state.mode3d) state.fps3d = state.fpsLive; else state.fpsBase = state.fpsLive
-            updateFpsBadge()
-          }
-        })
-        loafObs.observe({ type: 'long-animation-frame', buffered: true })
-      } catch (_) { loafObs = null }
+      const supported = PerformanceObserver.supportedEntryTypes || null
+      const addObs = (type, onEntries) => {
+        if (supported && !supported.includes(type)) return
+        try { const o = new PerformanceObserver((list) => onEntries(list.getEntries())); o.observe({ type, buffered: true }); perfObs.push(o) } catch (_) {}
+      }
+      addObs('long-animation-frame', (entries) => {
+        let worst = 0, worstBlk = 0, topScript = null
+        for (const e of entries) if (e.duration > worst) {
+          worst = e.duration; worstBlk = e.blockingDuration || 0
+          topScript = (e.scripts || []).reduce((best, s) => (!best || s.duration > best.duration) ? s : best, null)
+        }
+        if (worst >= 50) {
+          const src = topScript?.sourceURL ? topScript.sourceURL.split('/').pop().split('?')[0] : ''
+          state.lastLoaf = { ms: Math.round(worst), blockingMs: Math.round(worstBlk), src: src ? `${src} ${Math.round(topScript.duration)}ms` : '' }
+          state.fpsLive = Math.max(1, Math.round(1000 / worst))
+          if (state.mode3d) state.fps3d = state.fpsLive; else state.fpsBase = state.fpsLive
+          updateFpsBadge()
+        }
+      })
+      addObs('container', (entries) => {
+        const last = entries[entries.length - 1]
+        if (last) { state.lastContainerPaint = { id: last.identifier || 'region', ms: Math.round(last.startTime || last.renderTime || 0) }; updateFpsBadge() }
+      })
+      addObs('interaction-contentful-paint', (entries) => {
+        const last = entries[entries.length - 1]
+        if (last) { state.lastIcp = { ms: Math.round(last.renderTime || last.startTime || 0) }; updateFpsBadge() }
+      })
     }
     mount()
   }
@@ -2050,6 +2062,7 @@
       state.wireBytes = state.gzipBytes = state.gzipRawBytes = state.fullPageEstBytes = state.morphCount = 0
       state.morphTimes.length = 0; state.selectedId = state.scrubId = 0
       state.filterEndpoint = ''; state.filterKind = 'all'; state.lastNetCmp = null
+      state.lastLoaf = state.lastContainerPaint = state.lastIcp = null
       clearPops(); clearRings(); scheduleRender()
     },
     replay, highlight: pulseTarget,
@@ -2058,7 +2071,7 @@
       alive = false; clearTimeout(hintTimer); hintTimer = 0; clearTimeout(uiTimer); uiTimer = 0
       try { win.CSS?.highlights?.delete('dmt-search') } catch (_) {}
       dockPopout(false); teardownBodyFrame()
-      try { loafObs?.disconnect() } catch (_) {} loafObs = null
+      for (const o of perfObs) try { o.disconnect() } catch (_) {} perfObs.length = 0
       if (rafId && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(rafId); rafId = 0 }
       clearStageObjects(true); clearPops(); clearRings()
       state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); camDrag = gripDrag = null; applyCam(); stageEl?.remove(); stageEl = gripEl = null
