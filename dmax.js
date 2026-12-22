@@ -774,7 +774,7 @@
         const q = `(${toName(tr.path[0], 0)}${tr.path.length > 1 ? ':' + tr.path.slice(1).map((p) => toName(p, 0)).join(' ') : ''})`
         const mql = win.matchMedia(q), sub = mkSub(el, tr), modded = applyTrMs(fn, tr, mod, sub, el)
         sub.fn = (e) => invokeSub(modded, e, mql.matches, el, tr)
-        mql.addEventListener('change', sub.fn), sub.off = () => mql.removeEventListener('change', sub.fn), elSubs.push(sub)
+        mql.addEventListener?.('change', sub.fn), sub.off = () => mql.removeEventListener?.('change', sub.fn), elSubs.push(sub)
         if (tr.isImmediate != false) sub.fn({ matches: mql.matches, media: q, type: 'media' })
         return modded
       }

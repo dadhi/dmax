@@ -189,6 +189,7 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert(shadowCss.includes('::highlight(dmt-search)'), 'shadow CSS defines ::highlight(dmt-search) rule')
   assert(shadowCss.includes('@supports (position-area: top)'), 'shadow CSS includes implicit Anchor Positioning for popover')
   assert(shadowCss.includes('field-sizing:content'), 'shadow CSS uses field-sizing:content on horizon search')
+  assert(shadowCss.includes('@media (prefers-reduced-transparency:reduce)') && shadowCss.includes('@media (prefers-contrast:more)'), 'shadow CSS includes reduced-transparency and high-contrast fallbacks')
   assert(shadowCss.includes('.dmt-sig,.dmt-attr{') && shadowCss.includes('content-visibility:auto'), 'drawer lists use content-visibility:auto')
 
   // Verify CSS.highlights integration registers and clears ranges on search + destroy

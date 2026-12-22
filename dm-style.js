@@ -10,6 +10,7 @@
   const wrapHue = (h) => ((h % 360) + 360) % 360
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const sysDark = () => !!(globalThis.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+  const mqReal = (q) => { try { const m = globalThis.matchMedia && matchMedia(q); return !!(m && m.matches && (m.media === q || q.includes('color-scheme'))) } catch (_) { return false } }
   const isDarkMode = (m, bgL) => m === 'dark' || (m === 'auto' ? sysDark() : m !== 'light' && bgL < 0.48)
   const styleProbe = () => globalThis.dmStyleProbe || (globalThis.dmStyleProbe = document.body.appendChild(Object.assign(document.createElement('span'), { hidden: true })))
 
@@ -47,19 +48,42 @@
 
   const inSrgbGamut = (lin) => lin.every((v) => v >= -1e-4 && v <= 1.0001)
 
-  const oklchToRgb = (L, C, H) => {
+  const clampChroma = (L, C, H) => {
     L = clamp(L, 0, 1); C = Math.max(0, C)
+    if (C < 1e-4) return 0
     const rad = H * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad)
-    let lin = oklabToLinRgb(L, C * cos, C * sin)
-    if (!inSrgbGamut(lin)) {
-      let lo = 0, hi = C
-      for (let i = 0; i < 14; i++) {
-        const mid = (lo + hi) * 0.5, test = oklabToLinRgb(L, mid * cos, mid * sin)
-        if (inSrgbGamut(test)) { lo = mid; lin = test } else hi = mid
-      }
-      lin = oklabToLinRgb(L, lo * cos, lo * sin)
+    if (inSrgbGamut(oklabToLinRgb(L, C * cos, C * sin))) return C
+    let lo = 0, hi = C
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) * 0.5
+      if (inSrgbGamut(oklabToLinRgb(L, mid * cos, mid * sin))) lo = mid; else hi = mid
     }
+    return lo
+  }
+
+  const oklchToRgb = (L, C, H) => {
+    L = clamp(L, 0, 1); const cc = clampChroma(L, C, H), rad = H * Math.PI / 180
+    const lin = oklabToLinRgb(L, cc * Math.cos(rad), cc * Math.sin(rad))
     return lin.map((x) => Math.round(clamp(linToSrgb(clamp(x, 0, 1)), 0, 1) * 255))
+  }
+
+  // Machado (2009) s=1.0 linear-sRGB CVD simulation matrices + OKLab perceptual distance
+  const CVD_MAT = Object.freeze({
+    protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+    deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881],
+    tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900]
+  })
+  const simCvdRgb = (rgb, type = 'deutan') => {
+    const m = CVD_MAT[type] || CVD_MAT.deutan, rl = srgbToLin(rgb[0]), gl = srgbToLin(rgb[1]), bl = srgbToLin(rgb[2])
+    return [
+      Math.round(linToSrgb(clamp(m[0] * rl + m[1] * gl + m[2] * bl, 0, 1)) * 255),
+      Math.round(linToSrgb(clamp(m[3] * rl + m[4] * gl + m[5] * bl, 0, 1)) * 255),
+      Math.round(linToSrgb(clamp(m[6] * rl + m[7] * gl + m[8] * bl, 0, 1)) * 255)
+    ]
+  }
+  const cvdDeltaE = (c1, c2, type = 'deutan') => {
+    const a = rgbToOklab(...simCvdRgb(toRgb(c1), type)), b = rgbToOklab(...simCvdRgb(toRgb(c2), type))
+    return Math.hypot(a.L - b.L, a.a - b.a, a.b - b.b)
   }
 
   const rgbToHex = (rgb) => '#' + rgb.map((n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0')).join('')
@@ -88,6 +112,7 @@
     const hInt = Math.round(wrapHue(H))
     return alpha != null && alpha < 1 ? `oklch(${lPct}% ${cStr} ${hInt} / ${alpha.toFixed(2)})` : `oklch(${lPct}% ${cStr} ${hInt})`
   }
+  const formatGamutOklch = (L, C, H, alpha) => formatOklch(L, clampChroma(L, C, H), H, alpha)
 
   // Graceful sRGB fallback for browsers lacking CSS Color 4 oklch() (Chrome 92-110, Firefox 90-112, Safari 15.4-16.1)
   const supportsOklch = () => typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('color', 'oklch(50% 0.1 250)')
@@ -170,7 +195,7 @@
     const lightMax = Math.abs(apcaLc(oklchToRgb(0.985, 0.006, h), bgRgb))
     const useDark = darkMax >= lightMax, c = useDark ? 0.015 : 0.006
     if (useDark ? darkMax <= targetLc : lightMax <= targetLc) return formatOklch(useDark ? 0.14 : 0.985, c, h)
-    let lo = useDark ? 0.14 : Math.max(bg.L, 0.35), hi = useDark ? Math.min(bg.L, 0.72) : 0.985
+    let lo = useDark ? 0.14 : Math.max(bg.L, 0.35), hi = useDark ? Math.min(bg.L, targetLc < 45 ? 0.96 : 0.72) : 0.985
     for (let i = 0; i < 12; i++) {
       const mid = (lo + hi) * 0.5, ok = Math.abs(apcaLc(oklchToRgb(mid, c, h), bgRgb)) >= targetLc
       if (useDark ? ok : !ok) lo = mid; else hi = mid
@@ -191,8 +216,44 @@
   })
 
   const DENSITY_FACTORS = Object.freeze({ compact: 0.85, comfortable: 1, spacious: 1.18 })
+  const DENSITY_ERGO = Object.freeze({
+    compact:     { hitMin: 28, lead: 1.42, leadTight: 1.16, measure: 72, cell: 3.75, wrap: 80 },
+    comfortable: { hitMin: 34, lead: 1.55, leadTight: 1.22, measure: 64, cell: 4.5,  wrap: 72 },
+    spacious:    { hitMin: 44, lead: 1.65, leadTight: 1.28, measure: 60, cell: 5.25, wrap: 64 }
+  })
   const RADIUS_FACTORS = Object.freeze({ sharp: 0, refined: 0.72, soft: 1, pill: 1.45 })
   const HARMONIES = Object.freeze(['auto', 'analogous', 'complementary', 'split', 'triadic', 'mono'])
+  const NEUTRALS = Object.freeze(['auto', 'warm', 'cool', 'pure', 'brand'])
+  const RADIX_NEUTRAL_HUES = Object.freeze([80, 115, 155, 255, 295]) // Sand, Olive, Sage, Slate, Mauve
+  const snapNeutralHue = (h) => {
+    let best = 255, bestD = 999
+    for (const a of RADIX_NEUTRAL_HUES) { const d = Math.min(Math.abs(h - a), 360 - Math.abs(h - a)); if (d < bestD) { bestD = d; best = a } }
+    return best
+  }
+  const CONTRASTS = Object.freeze({
+    soft:     { bodyL: 82,  bodyD: 80, dim: 64, lineL: 12, lineD: 15, strongL: 20, strongD: 24, lightBg: 0.962, darkBg: 0.215 },
+    balanced: { bodyL: 98,  bodyD: 86, dim: 72, lineL: 14, lineD: 18, strongL: 24, strongD: 28, lightBg: 0.976, darkBg: 0.155 },
+    high:     { bodyL: 105, bodyD: 98, dim: 84, lineL: 26, lineD: 30, strongL: 42, strongD: 44, lightBg: 0.995, darkBg: 0.125 }
+  })
+  const SURFACES = Object.freeze({
+    flat:     { shadowScale: 0, alpha: 1,    blur: 0  },
+    layered:  { shadowScale: 0.45, alpha: 1, blur: 0  },
+    elevated: { shadowScale: 1, alpha: 1,    blur: 0  },
+    frosted:  { shadowScale: 1, alpha: 0.84, blur: 14 }
+  })
+  const MOTIONS = Object.freeze({
+    snappy:   { scale: 0.65, ease: 'cubic-bezier(0.2, 0, 0, 1)',    emph: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    balanced: { scale: 1,    ease: 'cubic-bezier(0.2, 0, 0, 1)',    emph: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    serene:   { scale: 1.5,  ease: 'cubic-bezier(0.22, 1, 0.36, 1)', emph: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    still:    { scale: 0,    ease: 'linear',                         emph: 'linear' }
+  })
+  const PROFILES = Object.freeze({
+    balanced:  Object.freeze({ label: 'Balanced',     desc: 'Everyday calibrated workspace',             density: 'comfortable', radiusPreset: 'soft',    fontPair: 'studio',    surface: 'elevated', motion: 'balanced', neutral: 'auto', contrast: 'balanced', textScale: 1,    vividness: 1,    tint: 0.008 }),
+    focused:   Object.freeze({ label: 'Focus',        desc: 'Compact density, crisp slate & fast motion', density: 'compact',     radiusPreset: 'refined', fontPair: 'technical', surface: 'flat',     motion: 'snappy',   neutral: 'cool', contrast: 'balanced', textScale: 0.94, vividness: 0.92, tint: 0.006 }),
+    calm:      Object.freeze({ label: 'Calm',         desc: 'Low-glare velvet, muted chroma & roomy air', density: 'spacious',    radiusPreset: 'pill',    fontPair: 'humanist',  surface: 'layered',  motion: 'serene',   neutral: 'warm', contrast: 'soft',     textScale: 1.04, vividness: 0.68, tint: 0.013 }),
+    editorial: Object.freeze({ label: 'Editorial',    desc: 'Warm paper, serif rhythm & 62ch measure',   density: 'comfortable', radiusPreset: 'refined', fontPair: 'editorial', surface: 'layered',  motion: 'balanced', neutral: 'warm', contrast: 'balanced', textScale: 1.06, vividness: 0.80, tint: 0.013 }),
+    clarity:   Object.freeze({ label: 'High-Clarity', desc: 'Max safe contrast, crisp borders & no blur', density: 'spacious',    radiusPreset: 'refined', fontPair: 'studio',    surface: 'flat',     motion: 'still',    neutral: 'pure', contrast: 'high',     textScale: 1.12, vividness: 1.05, tint: 0 })
+  })
   const sampleImages = []
 
   // ---- Core token definitions (backwards-compatible with dmStyle.defs) ----
@@ -220,7 +281,8 @@
   ]
 
   const metaDefaults = Object.freeze({
-    mode: 'light', harmony: 'auto', vividness: 1, tint: 0.009,
+    mode: 'light', profile: 'balanced', harmony: 'auto', vividness: 1, tint: 0.009,
+    neutral: 'auto', contrast: 'balanced', surface: 'elevated', motion: 'balanced', textScale: 1,
     density: 'comfortable', radiusPreset: 'soft', fontPair: 'studio',
     secondaryHue: null, tertiaryHue: null
   })
@@ -255,35 +317,114 @@
   const LIGHT_BRAND_L   = [0.978, 0.946, 0.902, 0.842, 0.768, 0.684, 0.602, 0.532, 0.464, 0.396, 0.326, 0.248]
   const DARK_BRAND_L    = [0.185, 0.228, 0.278, 0.338, 0.408, 0.486, 0.568, 0.648, 0.728, 0.806, 0.878, 0.938]
 
+  const resolveNeutralHue = (neutral, seedH, isMono, dark) => {
+    if (neutral === 'pure' || isMono) return 0
+    if (neutral === 'warm') return dark ? 75 : 85
+    if (neutral === 'cool') return 258
+    if (neutral === 'brand') return wrapHue(seedH)
+    return snapNeutralHue(seedH)
+  }
+
+  // Solve accent lightness in-gamut: keeps yellow golden (dark ink) and dark blues/reds rich (white ink) while clearing APCA >= 75
+  const solveAccent = (seed, dark, vivid, isMono) => {
+    if (isMono) return formatOklch(dark ? 0.86 : 0.22, 0, 0)
+    const H = wrapHue(seed.H), targetC = clamp(Math.max(0.055, seed.C) * vivid, 0.04, dark ? 0.185 : 0.22)
+    const isHighLum = H >= 55 && H <= 125
+    const evalCand = (L) => {
+      const C = clampChroma(L, targetC, H), col = formatOklch(L, C, H)
+      return { L, C, col, lc: contrastInfo(bestOn(col, 84, H), col).absLc }
+    }
+    const tryRange = (start, step, n) => {
+      let best = null
+      for (let i = 0; i < n; i++) {
+        const c = evalCand(clamp(start + i * step, 0.30, 0.88))
+        if (!best || (c.lc >= 75 && (best.lc < 75 || c.C > best.C)) || (best.lc < 75 && c.lc > best.lc)) best = c
+        if (c.lc >= 75 && c.C >= targetC * 0.92) break
+      }
+      return best
+    }
+    if (isHighLum) {
+      const bright = tryRange(dark ? 0.80 : 0.82, 0.015, 5)
+      if (bright && bright.lc >= 68) return bright.col
+    }
+    if (dark) {
+      const rich = tryRange(0.54, -0.025, 6), pastel = tryRange(0.76, 0.02, 5)
+      if (rich && rich.lc >= 75 && (!pastel || rich.C >= pastel.C * 0.9)) return rich.col
+      if (pastel && pastel.lc >= 75) return pastel.col
+      return (rich && (!pastel || rich.lc >= pastel.lc) ? rich : pastel).col
+    }
+    return tryRange(0.54, -0.025, 8).col
+  }
+
+  // Solve status token on s1 for APCA >= minLc, keeping gamut lock
+  const solveOnSurface = (s1, baseL, baseC, H, dark, minLc = 62) => {
+    let L = baseL
+    for (let i = 0; i < 12; i++) {
+      const col = formatGamutOklch(L, baseC, H)
+      if (contrastInfo(col, s1).absLc >= minLc) return col
+      L = clamp(L + (dark ? 0.025 : -0.025), 0.28, 0.91)
+    }
+    return formatGamutOklch(L, baseC, H)
+  }
+
+  // Solve CVD-resilient good (blue-teal 172°) + bad (crimson 22°) with guaranteed deuteranopia separation >= 0.085
+  const solveStatusPair = (s1, dark, vivid) => {
+    const cScale = dark ? 0.85 : 1
+    let good = solveOnSurface(s1, dark ? 0.81 : 0.54, clamp(0.145 * vivid * cScale, 0.075, 0.17), 172, dark, dark ? 64 : 60)
+    let bad = solveOnSurface(s1, dark ? 0.69 : 0.50, clamp(0.175 * vivid * cScale, 0.09, 0.20), 22, dark, dark ? 60 : 66)
+    if (cvdDeltaE(good, bad, 'deutan') < 0.085) {
+      const gp = parseOklch(good), bp = parseOklch(bad)
+      if (dark) {
+        good = formatGamutOklch(clamp(Math.max(gp.L, bp.L + 0.11), 0.72, 0.90), gp.C, 178)
+        bad = solveOnSurface(s1, clamp(bp.L - 0.03, 0.58, 0.74), bp.C, 20, true, 58)
+      } else {
+        good = solveOnSurface(s1, clamp(gp.L + 0.05, 0.48, 0.64), gp.C, 178, false, 56)
+        bad = solveOnSurface(s1, clamp(bp.L - 0.06, 0.38, 0.50), bp.C, 20, false, 70)
+      }
+    }
+    return [good, bad]
+  }
+
   const deriveTheme = (opts = {}) => {
     const base = initVals(defs)
+    const profile = PROFILES[opts.profile] ? opts.profile : 'balanced'
+    const P = PROFILES[profile]
     const seed = parseOklch(opts.seed || opts.toneAccent || base.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
+    const isMono = seed.C < 0.015
     const mode = opts.mode === 'dark' ? 'dark' : opts.mode === 'auto' ? 'auto' : 'light', dark = isDarkMode(mode, 1)
     const harmony = HARMONIES.includes(opts.harmony) ? opts.harmony : 'auto'
-    const vivid = clamp(opts.vividness != null ? +opts.vividness : 1, 0.35, 1.45)
-    const tint = clamp(opts.tint != null ? +opts.tint : 0.009, 0, 0.025)
-    const density = DENSITY_FACTORS[opts.density] ? opts.density : 'comfortable'
-    const radiusPreset = RADIUS_FACTORS[opts.radiusPreset] != null ? opts.radiusPreset : 'soft'
-    const fontPair = FONT_PAIRS[opts.fontPair] ? opts.fontPair : 'studio'
+    const neutral = NEUTRALS.includes(opts.neutral) ? opts.neutral : P.neutral
+    const contrast = CONTRASTS[opts.contrast] ? opts.contrast : P.contrast
+    const surface = SURFACES[opts.surface] ? opts.surface : P.surface
+    const motion = MOTIONS[opts.motion] ? opts.motion : P.motion
+    const textScale = clamp(opts.textScale != null ? +opts.textScale : P.textScale, 0.85, 1.3)
+    const vivid = clamp(opts.vividness != null ? +opts.vividness : P.vividness, 0.35, 1.45)
+    const rawTint = opts.tint != null ? +opts.tint : P.tint
+    const tint = (neutral === 'pure' || isMono) ? 0 : clamp(rawTint, 0, 0.025)
+    const density = DENSITY_FACTORS[opts.density] ? opts.density : P.density
+    const radiusPreset = RADIUS_FACTORS[opts.radiusPreset] != null ? opts.radiusPreset : P.radiusPreset
+    const fontPair = FONT_PAIRS[opts.fontPair] ? opts.fontPair : P.fontPair
     const df = DENSITY_FACTORS[density], rf = RADIUS_FACTORS[radiusPreset], step16 = (n) => Math.round(n * 16) / 16
-
-    const accentC = clamp(Math.max(0.055, seed.C) * vivid, 0.04, dark ? 0.19 : 0.22)
-    let accentL = dark ? clamp(0.73 - accentC * 0.12, 0.66, 0.78) : clamp(0.54 + (seed.H > 55 && seed.H < 120 ? -0.04 : 0), 0.46, 0.62)
-    for (let step = 0; step < 6; step++) {
-      const cand = { L: accentL, C: accentC, H: seed.H }
-      if (contrastInfo(bestOn(cand, 84, seed.H), cand).absLc >= 75) break
-      accentL = clamp(accentL + (dark ? 0.03 : -0.03), 0.36, 0.84)
-    }
+    const ergo = DENSITY_ERGO[density], C = CONTRASTS[contrast]
+    const nH = resolveNeutralHue(neutral, seed.H, isMono, dark)
+    const bgL = dark ? C.darkBg : C.lightBg
+    const bodyLc = (dark ? C.bodyD : C.bodyL) + (dark && density === 'compact' && contrast === 'balanced' ? 4 : 0)
+    const toneBg = formatGamutOklch(bgL, tint, nH)
+    const toneInk = bestOn(toneBg, bodyLc, nH)
+    const s1L = dark ? clamp(bgL + 0.036, 0.14, 0.30) : clamp(bgL + (profile === 'editorial' || profile === 'calm' ? -0.022 : 0.016), 0.92, 0.996)
+    const s1 = formatGamutOklch(s1L, tint * 0.8, nH)
+    const toneAccent = solveAccent(seed, dark, vivid, isMono)
+    const [toneGood, toneBad] = solveStatusPair(s1, dark, vivid)
 
     const out = {
-      ...base, mode, harmony, vividness: +vivid.toFixed(2), tint: +tint.toFixed(4), density, radiusPreset, fontPair,
+      ...base, mode, profile, harmony, neutral, contrast, surface, motion,
+      textScale: +textScale.toFixed(2), vividness: +vivid.toFixed(2), tint: +tint.toFixed(4),
+      density, radiusPreset, fontPair,
       secondaryHue: opts.secondaryHue != null ? wrapHue(opts.secondaryHue) : null,
       tertiaryHue: opts.tertiaryHue != null ? wrapHue(opts.tertiaryHue) : null,
-      toneBg: formatOklch(dark ? 0.145 : 0.976, tint, seed.H),
-      toneInk: formatOklch(dark ? 0.945 : 0.205, Math.min(0.028, tint * 2.2), seed.H),
-      toneAccent: formatOklch(accentL, accentC, seed.H),
-      toneGood: formatOklch(dark ? 0.70 : 0.55, clamp(0.145 * vivid, 0.08, 0.18), 152),
-      toneBad: formatOklch(dark ? 0.66 : 0.56, clamp(0.175 * vivid, 0.10, 0.21), 25),
+      toneBg, toneInk, toneAccent, toneGood, toneBad,
+      sizeCell: ergo.cell, sizeWrap: ergo.wrap,
+      line1: contrast === 'high' ? 2 : 1,
       ...(opts.overrides || {})
     }
     ;[0.25, 0.5, 0.75, 1, 1.5, 2].forEach((n, i) => { out[`space${i + 1}`] = step16(n * df) })
@@ -291,23 +432,30 @@
     return out
   }
 
-  // Cache color/APCA derivations separately from spacing/radius/font/app sliders (skips 9 APCA binary searches on layout drags)
+  // Cache color/APCA derivations separately from spacing/radius/font/motion/app sliders (skips APCA binary searches on layout drags)
   let lastColorKey = '', lastColorVars = null
   const deriveSemanticVars = (vals) => {
     const v = vals || {}
     const bgParsed = parseOklch(v.toneBg) || { L: 0.976, C: 0.008, H: 250 }
     const dark = isDarkMode(v.mode, bgParsed.L)
-    const tint = clamp(v.tint != null ? +v.tint : bgParsed.C, 0, 0.028)
+    const pins = Array.isArray(v.pinned) ? v.pinned : []
+    const profile = PROFILES[v.profile] ? v.profile : 'balanced'
+    const neutral = NEUTRALS.includes(v.neutral) ? v.neutral : 'auto'
+    const contrast = !pins.includes('contrast') && mqReal('(prefers-contrast: more)') ? 'high' : (CONTRASTS[v.contrast] ? v.contrast : 'balanced')
+    const surface = !pins.includes('surface') && mqReal('(prefers-reduced-transparency: reduce)') && v.surface === 'frosted' ? 'elevated' : (SURFACES[v.surface] ? v.surface : 'elevated')
+    const tint = neutral === 'pure' ? 0 : clamp(v.tint != null ? +v.tint : bgParsed.C, 0, 0.028)
     const vivid = clamp(v.vividness != null ? +v.vividness : 1, 0.35, 1.45)
     const harmony = HARMONIES.includes(v.harmony) ? v.harmony : 'auto'
-    const cKey = `${dark ? 1 : 0}|${v.toneBg}|${v.toneInk}|${v.toneAccent}|${v.toneGood}|${v.toneBad}|${tint}|${vivid}|${harmony}|${v.secondaryHue}|${v.tertiaryHue}`
+    const cKey = `${dark ? 1 : 0}|${v.toneBg}|${v.toneInk}|${v.toneAccent}|${v.toneGood}|${v.toneBad}|${tint}|${vivid}|${harmony}|${neutral}|${contrast}|${surface}|${profile}|${v.secondaryHue}|${v.tertiaryHue}`
     let colorVars = lastColorVars
     if (cKey !== lastColorKey) {
       const inkParsed = parseOklch(v.toneInk) || { L: 0.205, C: 0.025, H: 255 }
       const accParsed = parseOklch(v.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
-      const goodParsed = parseOklch(v.toneGood) || { L: 0.58, C: 0.15, H: 152 }
-      const badParsed = parseOklch(v.toneBad) || { L: 0.58, C: 0.18, H: 25 }
-      const h = accParsed.H, neutralH = bgParsed.C > 0.001 ? bgParsed.H : h, nh = Math.round(neutralH)
+      const goodParsed = parseOklch(v.toneGood) || { L: 0.54, C: 0.145, H: 172 }
+      const badParsed = parseOklch(v.toneBad) || { L: 0.50, C: 0.175, H: 22 }
+      const isMono = accParsed.C < 0.015, h = accParsed.H
+      const neutralH = neutral === 'pure' ? 0 : (bgParsed.C > 0.001 ? bgParsed.H : resolveNeutralHue(neutral, h, isMono, dark))
+      const nh = Math.round(neutralH), C = CONTRASTS[contrast], S = SURFACES[surface]
       const [secH, terH] = harmonyHues(h, harmony, v.secondaryHue, v.tertiaryHue)
       colorVars = { 'color-scheme': dark ? 'dark' : 'light' }
 
@@ -316,67 +464,94 @@
       for (let i = 0; i < 12; i++) {
         const nl = clamp(nCurve[i] + (i < 5 ? nBias * (1 - i * 0.16) : 0), 0.08, 0.996)
         const nc = i === 0 || i === 11 ? tint * 0.55 : tint * (0.85 + Math.sin((i / 11) * Math.PI) * 0.55)
-        colorVars[`--neutral-${i + 1}`] = formatOklch(nl, nc, neutralH)
-        colorVars[`--primary-${i + 1}`] = formatOklch(pCurve[i], clamp(accParsed.C * (0.22 + 0.88 * Math.sin(((i + 0.6) / 12.6) * Math.PI)), 0.014, 0.24), h)
+        colorVars[`--neutral-${i + 1}`] = formatGamutOklch(nl, nc, neutralH)
+        colorVars[`--primary-${i + 1}`] = formatGamutOklch(pCurve[i], isMono ? 0 : clamp(accParsed.C * (0.22 + 0.88 * Math.sin(((i + 0.6) / 12.6) * Math.PI)), 0.014, 0.24), h)
       }
 
       const bg = dark ? colorVars['--neutral-1'] : colorVars['--neutral-2']
       const s1 = dark ? colorVars['--neutral-2'] : colorVars['--neutral-1'], s2 = colorVars['--neutral-3'], s3 = colorVars['--neutral-4']
       const emitRole = (name, o, withSoftOn) => {
-        const col = formatOklch(o.L, o.C, o.H)
-        const soft = formatOklch(dark ? 0.24 : 0.945, clamp(o.C * (dark ? 0.42 : 0.28), 0.018, 0.075), o.H)
+        const col = formatGamutOklch(o.L, o.C, o.H)
+        const soft = formatGamutOklch(dark ? 0.24 : 0.945, isMono && name === 'accent' ? 0 : clamp(o.C * (dark ? 0.42 : 0.28), 0.014, 0.075), o.H)
         colorVars[`--${name}`] = col; colorVars[`--${name}-soft`] = soft; colorVars[`--${name}-on`] = bestOn(col, 84, o.H)
         if (withSoftOn) colorVars[`--${name}-soft-on`] = bestOn(soft, 72, o.H)
         return col
       }
 
       const accent = emitRole('accent', accParsed, true)
-      const secondary = emitRole('secondary', { L: dark ? 0.78 : 0.52, C: clamp(accParsed.C * (harmony === 'mono' ? 0.52 : 0.82), 0.04, 0.19), H: secH }, false)
-      const tertiary = emitRole('tertiary', { L: dark ? 0.78 : 0.54, C: clamp(accParsed.C * (harmony === 'mono' ? 0.34 : 0.72), 0.035, 0.17), H: terH }, false)
+      const accentInk = isMono ? bestOn(s1, 86, neutralH) : solveOnSurface(s1, dark ? Math.max(0.72, accParsed.L) : Math.min(0.52, accParsed.L), accParsed.C, h, dark, 65)
+      const secL = dark ? 0.72 : 0.52, terL = dark ? 0.76 : 0.54
+      const secondary = emitRole('secondary', { L: secL, C: isMono ? 0 : clamp(accParsed.C * (harmony === 'mono' ? 0.52 : 0.82), 0.04, 0.18), H: secH }, false)
+      const tertiary = emitRole('tertiary', { L: terL, C: isMono ? 0 : clamp(accParsed.C * (harmony === 'mono' ? 0.34 : 0.72), 0.035, 0.16), H: terH }, false)
       emitRole('good', goodParsed, true)
-      emitRole('warn', { L: dark ? 0.76 : 0.64, C: clamp(0.155 * vivid, 0.09, 0.19), H: 76 }, true)
+      const warnCol = solveOnSurface(s1, dark ? 0.85 : 0.64, clamp(0.15 * vivid * (dark ? 0.85 : 1), 0.08, 0.18), 85, dark, 56)
+      emitRole('warn', parseOklch(warnCol), true)
       emitRole('bad', badParsed, true)
 
-      const inkDim = bestOn(s1, 72, neutralH)
-      const shCol = (l, c, a) => `oklch(${l}% ${c} ${nh} / ${a})`
-      ;[90, 210, 295].forEach((off, idx) => {
-        colorVars[`--chart-${idx + 4}`] = formatOklch(dark ? 0.72 : 0.56, clamp(0.135 * vivid, 0.08, 0.17), wrapHue(h + off))
-      })
+      const inkDim = bestOn(s1, C.dim, neutralH)
+      const lineP = parseOklch(bestOn(s1, dark ? C.lineD : C.lineL, neutralH))
+      const lineStrP = parseOklch(bestOn(s1, dark ? C.strongD : C.strongL, neutralH))
+      const lineCol = formatGamutOklch(lineP.L, tint * 1.15, neutralH)
+      const lineStrCol = formatGamutOklch(lineStrP.L, tint * 1.35, neutralH)
+
+      // CVD-resilient lightness-staggered categorical chart scale
+      const chartHues = [isMono ? 245 : h, secH, 172, 85, 24, 320]
+      const chartLs = dark ? [0.70, 0.82, 0.62, 0.88, 0.56, 0.76] : [0.50, 0.68, 0.43, 0.75, 0.56, 0.37]
+      const chartC = clamp(0.135 * vivid * (dark ? 0.85 : 1), 0.075, 0.165)
+      for (let i = 0; i < 6; i++) colorVars[`--chart-${i + 1}`] = formatGamutOklch(chartLs[i], chartC, chartHues[i])
+
+      const sc = S.shadowScale, shCol = (l, c, a) => `oklch(${l}% ${c} ${nh} / ${+(a * sc).toFixed(3)})`
+      const rim = sc > 0 ? `, inset 0 1px 0 oklch(100% 0 0 / ${+(0.06 * sc).toFixed(3)})` : ''
       Object.assign(colorVars, {
         '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
-        '--ink': formatOklch(inkParsed.L, inkParsed.C, inkParsed.H),
-        '--ink-dim': inkDim, '--ink-muted': bestOn(s1, 58, neutralH), '--muted': inkDim,
-        '--line': dark ? colorVars['--neutral-4'] : colorVars['--neutral-5'],
-        '--line-strong': dark ? colorVars['--neutral-5'] : colorVars['--neutral-6'],
-        '--accent-hover': formatOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
-        '--accent-line': formatOklch(dark ? 0.36 : 0.83, clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h),
-        '--chart-1': accent, '--chart-2': secondary, '--chart-3': tertiary,
-        '--shadow-in': dark
-          ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / 0.04)`
+        '--ink': formatGamutOklch(inkParsed.L, inkParsed.C, inkParsed.H),
+        '--ink-dim': inkDim, '--ink-muted': bestOn(s1, Math.max(48, C.dim - 14), neutralH), '--muted': inkDim,
+        '--line': lineCol, '--line-strong': lineStrCol,
+        '--accent-ink': accentInk,
+        '--accent-hover': formatGamutOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
+        '--accent-line': formatGamutOklch(dark ? 0.42 : 0.82, isMono ? 0 : clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h),
+        '--surface-alpha': String(S.alpha), '--surface-blur': S.blur + 'px',
+        '--shadow-in': sc === 0 ? 'none' : dark
+          ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / ${+(0.04 * sc).toFixed(3)})`
           : `inset 0 1px 2px ${shCol(20, 0.02, 0.10)}, inset 0 0 0 1px ${shCol(20, 0.02, 0.05)}`,
-        '--shadow-1': dark
-          ? `0 1px 2px ${shCol(4, 0.01, 0.50)}, inset 0 1px 0 oklch(100% 0 0 / 0.05)`
+        '--shadow-1': sc === 0 ? 'none' : dark
+          ? `0 1px 2px ${shCol(4, 0.01, 0.50)}${rim}`
           : `0 1px 2px ${shCol(20, 0.02, 0.06)}, 0 1px 1px ${shCol(20, 0.02, 0.04)}`,
-        '--shadow-2': dark
-          ? `0 8px 24px -4px ${shCol(3, 0.01, 0.62)}, 0 2px 6px ${shCol(3, 0.01, 0.4)}, inset 0 1px 0 oklch(100% 0 0 / 0.06)`
+        '--shadow-2': sc === 0 ? 'none' : dark
+          ? `0 8px 24px -4px ${shCol(3, 0.01, 0.62)}, 0 2px 6px ${shCol(3, 0.01, 0.4)}${rim}`
           : `0 8px 24px -6px ${shCol(20, 0.02, 0.11)}, 0 2px 6px -2px ${shCol(20, 0.02, 0.06)}`,
-        '--shadow-3': dark
-          ? `0 20px 48px -10px ${shCol(2, 0.01, 0.75)}, 0 4px 12px ${shCol(2, 0.01, 0.5)}, inset 0 1px 0 oklch(100% 0 0 / 0.07)`
+        '--shadow-3': sc === 0 ? 'none' : dark
+          ? `0 20px 48px -10px ${shCol(2, 0.01, 0.75)}, 0 4px 12px ${shCol(2, 0.01, 0.5)}${rim}`
           : `0 20px 48px -12px ${shCol(20, 0.02, 0.16)}, 0 4px 12px -4px ${shCol(20, 0.02, 0.08)}`
       })
       lastColorKey = cKey; lastColorVars = colorVars
     }
 
-    const font = FONT_PAIRS[v.fontPair] || FONT_PAIRS.studio, vars = { ...colorVars }
+    const font = FONT_PAIRS[v.fontPair] || FONT_PAIRS.studio
+    const density = DENSITY_ERGO[v.density] ? v.density : 'comfortable', ergo = DENSITY_ERGO[density]
+    const effMot = !pins.includes('motion') && mqReal('(prefers-reduced-motion: reduce)') ? 'still' : v.motion
+    const mot = MOTIONS[effMot] || MOTIONS.balanced
+    const ts = clamp(v.textScale != null ? +v.textScale : 1, 0.85, 1.3)
+    const scTxt = (r) => ts === 1 ? `${r}rem` : `calc(${r}rem * var(--text-scale, 1))`
+    const vars = { ...colorVars }
     for (let i = 1; i <= 6; i++) vars[`--sp-${i}`] = (v[`space${i}`] != null ? v[`space${i}`] : defs[i - 1].val) + 'rem'
     return Object.assign(vars, {
       '--r': (v.radius2 != null ? v.radius2 : 0.875) + 'rem',
       '--font-display': font.display, '--font-sans': font.sans, '--font-serif': font.serif, '--font-mono': font.mono,
-      '--tracking-display': font.track,
-      '--text-xs': '0.75rem', '--text-sm': '0.875rem', '--text-base': '0.96875rem', '--text-lg': '1.125rem',
-      '--text-xl': '1.375rem', '--text-2xl': '1.875rem', '--text-3xl': 'clamp(2rem, 1.4rem + 2vw, 2.75rem)',
-      '--dur-fast': '120ms', '--dur-base': '180ms', '--dur-slow': '280ms',
-      '--ease-standard': 'cubic-bezier(0.2, 0, 0, 1)', '--ease-emphasized': 'cubic-bezier(0.16, 1, 0.3, 1)'
+      '--tracking-display': font.track, '--tracking-body': dark ? '0.008em' : '0em',
+      '--text-scale': String(+ts.toFixed(2)),
+      '--leading-body': String(+(ergo.lead + (dark ? 0.04 : 0)).toFixed(2)),
+      '--leading-tight': String(ergo.leadTight),
+      '--measure': (dark ? ergo.measure - 2 : ergo.measure) + 'ch',
+      '--hit-min': ergo.hitMin + 'px',
+      '--text-xs': scTxt(0.75), '--text-sm': scTxt(0.875), '--text-base': scTxt(0.96875),
+      '--text-lg': scTxt(1.125), '--text-xl': scTxt(1.375), '--text-2xl': scTxt(1.875),
+      '--text-3xl': 'clamp(2rem, 1.4rem + 2vw, 2.75rem)',
+      '--motion-scale': String(mot.scale),
+      '--dur-fast': mot.scale === 1 ? '120ms' : Math.round(120 * mot.scale) + 'ms',
+      '--dur-base': mot.scale === 1 ? '180ms' : Math.round(180 * mot.scale) + 'ms',
+      '--dur-slow': mot.scale === 1 ? '280ms' : Math.round(280 * mot.scale) + 'ms',
+      '--ease-standard': mot.ease, '--ease-emphasized': mot.emph
     })
   }
 
@@ -479,7 +654,9 @@
     const distinct = list.filter((s, i) => i !== idx && s.C > 0.025 && hueDist(s.H, primary.H) >= 26)
     return preserveExtra(ov, deriveTheme({
       seed: primary.oklch, mode: ov.mode || (palette && palette.suggestedMode) || 'light',
-      harmony: ov.harmony || 'auto', secondaryHue: distinct[0] ? distinct[0].H : null, tertiaryHue: distinct[1] ? distinct[1].H : null,
+      profile: ov.profile || 'balanced', harmony: ov.harmony || 'auto',
+      neutral: ov.neutral, contrast: ov.contrast, surface: ov.surface, motion: ov.motion, textScale: ov.textScale,
+      secondaryHue: distinct[0] ? distinct[0].H : null, tertiaryHue: distinct[1] ? distinct[1].H : null,
       vividness: ov.vividness != null ? ov.vividness : 1, tint: ov.tint != null ? ov.tint : 0.009,
       density: ov.density || 'comfortable', radiusPreset: ov.radiusPreset || 'soft', fontPair: ov.fontPair || 'studio'
     }))
@@ -533,6 +710,13 @@
     }
     return { rootVars, darkOnly }
   }
+  const empathyMediaCss = (sel) => [
+    `\n@media (prefers-reduced-motion: reduce) {\n  ${sel} { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }\n}`,
+    `\n@media (prefers-reduced-transparency: reduce) {\n  ${sel} { --surface-alpha: 1; --surface-blur: 0px; }\n}`,
+    `\n@media (prefers-contrast: more) {\n  ${sel} { --ink: light-dark(oklch(12% 0.01 257), oklch(98% 0.005 257)); --ink-dim: light-dark(oklch(32% 0.015 257), oklch(90% 0.008 257)); --line: light-dark(oklch(55% 0.015 257), oklch(55% 0.015 257)); --line-strong: light-dark(oklch(38% 0.015 257), oklch(70% 0.015 257)); --line-1: 2px; }\n}`,
+    `\n@media (pointer: coarse) {\n  ${sel} { --hit-min: max(var(--hit-min, 34px), 44px); }\n}`
+  ].join('')
+
   const exportCss = (vals, list = dmStyle.defs, opts) => {
     const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
     const wrapScope = (css) => scopeSel ? `@scope (${scopeSel}) {\n${css.split('\n').map((l) => '  ' + l).join('\n')}\n}` : css
@@ -540,7 +724,9 @@
       const { rootVars, darkOnly } = buildDualVars(vals, list)
       const rootLines = Object.keys(rootVars).map((k) => `  ${k}: ${rootVars[k]};`)
       const darkLines = Object.keys(darkOnly).map((k) => `    ${k}: ${darkOnly[k]};`)
-      const body = `${sel} {\n${rootLines.join('\n')}\n}` + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
+      const body = `${sel} {\n${rootLines.join('\n')}\n}`
+        + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
+        + (opts.empathy !== false ? empathyMediaCss(sel) : '')
       return wrapScope(body)
     }
     const vars = valsToVars(vals, list)
@@ -564,6 +750,7 @@
       if (obj && typeof obj === 'object') {
         for (const d of list) if (obj[d.key] != null) applyImported(next, d, obj[d.key])
         for (const mk of Object.keys(metaDefaults)) if (obj[mk] != null) next[mk] = obj[mk]
+        if (Array.isArray(obj.pinned)) next.pinned = obj.pinned.filter((k) => typeof k === 'string')
         return next
       }
     } catch (_) {}
@@ -586,32 +773,120 @@
     return txt ? importVals(prev, txt, list) : prev
   }
 
-  // ---- Interactive state mutations called from panel controls ----
-  const patchMeta = (vals, patch) => {
-    const cur = { ...initVals(defs), ...(vals || {}), ...patch }
-    return preserveExtra(cur, deriveTheme({
-      seed: cur.toneAccent, mode: cur.mode, harmony: cur.harmony,
-      vividness: cur.vividness, tint: cur.tint, density: cur.density,
-      radiusPreset: cur.radiusPreset, fontPair: cur.fontPair,
+  // ---- Interactive state mutations: dirty-axis scoping + Guided Freedom overrides ----
+  const COLOR_META = new Set(['mode', 'profile', 'harmony', 'vividness', 'tint', 'neutral', 'contrast', 'toneAccent', 'secondaryHue', 'tertiaryHue'])
+  const SPACE_KEYS = ['space1', 'space2', 'space3', 'space4', 'space5', 'space6', 'sizeCell', 'sizeWrap']
+  const RADIUS_KEYS = ['radius1', 'radius2', 'radius3']
+  const COLOR_KEYS = ['toneBg', 'toneInk', 'toneAccent', 'toneGood', 'toneBad', 'line1']
+
+  const patchMeta = (vals, patch = {}) => {
+    const prev = { ...initVals(defs), ...(vals || {}) }, pKeys = Object.keys(patch)
+    const cur = { ...prev, ...patch }
+    const pins = Array.isArray(cur.pinned) ? cur.pinned : []
+    const dirtyColor = pKeys.some((k) => COLOR_META.has(k))
+    const dirtySpace = 'density' in patch || 'profile' in patch
+    const dirtyRadius = 'radiusPreset' in patch || 'profile' in patch
+    if (!dirtyColor && !dirtySpace && !dirtyRadius) return cur
+
+    const derived = deriveTheme({
+      seed: cur.toneAccent, mode: cur.mode, profile: cur.profile, harmony: cur.harmony,
+      neutral: cur.neutral, contrast: cur.contrast, surface: cur.surface, motion: cur.motion,
+      textScale: cur.textScale, vividness: cur.vividness, tint: cur.tint,
+      density: cur.density, radiusPreset: cur.radiusPreset, fontPair: cur.fontPair,
       secondaryHue: cur.secondaryHue, tertiaryHue: cur.tertiaryHue
-    }))
+    })
+    const out = preserveExtra(cur, { ...cur })
+    const copyKeys = (keys, forcePolarity) => {
+      for (const k of keys) {
+        if (pins.includes(k) && !(forcePolarity && (k === 'toneBg' || k === 'toneInk'))) continue
+        out[k] = derived[k]
+      }
+    }
+    if (dirtyColor) copyKeys(COLOR_KEYS, 'mode' in patch && patch.mode !== prev.mode)
+    if (dirtySpace) copyKeys(SPACE_KEYS, false)
+    if (dirtyRadius) copyKeys(RADIUS_KEYS, false)
+    if (pins.length) out.pinned = [...pins]
+    return out
   }
 
-  // The pills, levels and tooltip each ask on every signal change: keyed by the tone strings, since the signal object mutates in place.
+  const setToken = (vals, key, val) => {
+    const cur = { ...initVals(defs), ...(vals || {}), [key]: val }
+    const pins = Array.isArray(cur.pinned) ? cur.pinned.filter((k) => k !== key) : []
+    pins.push(key)
+    cur.pinned = pins
+    return cur
+  }
+
+  const applyProfile = (vals, profileId, opts = {}) => {
+    const P = PROFILES[profileId]
+    if (!P) return vals || initVals(defs)
+    const cur = { ...initVals(defs), ...(vals || {}) }
+    const pins = opts.keepPins && Array.isArray(cur.pinned) ? cur.pinned : []
+    const patch = { profile: profileId }
+    for (const k of ['density', 'radiusPreset', 'fontPair', 'surface', 'motion', 'neutral', 'contrast', 'textScale', 'vividness', 'tint']) {
+      if (!pins.includes(k)) patch[k] = P[k]
+    }
+    const next = patchMeta({ ...cur, pinned: pins }, patch)
+    if (!pins.length) delete next.pinned
+    return next
+  }
+
+  // Live perceptual diagnostics (APCA floor, dark halation ceiling, accent Lc, Machado CVD status distance, ergonomics)
   let lastKey, lastMetrics
   const contrastMetrics = (vals) => {
     const v = vals || initVals(defs)
     const ink = v.toneInk || 'oklch(24% .025 255)', bg = v.toneBg || 'oklch(98% .008 250)', accStr = v.toneAccent || 'oklch(56% .175 257)'
-    const key = ink + '|' + bg + '|' + accStr
+    const good = v.toneGood || 'oklch(54% .145 172)', bad = v.toneBad || 'oklch(50% .175 22)'
+    const key = `${ink}|${bg}|${accStr}|${good}|${bad}|${v.mode || ''}|${v.contrast || ''}|${v.profile || ''}|${v.density || ''}|${v.textScale || 1}`
     if (key === lastKey) return lastMetrics
+    const bgP = parseOklch(bg) || { L: 0.976, C: 0.008, H: 250 }, dark = isDarkMode(v.mode, bgP.L)
     const body = contrastInfo(ink, bg), acc = parseOklch(accStr)
     const btn = contrastInfo(bestOn(accStr, 84, acc ? acc.H : 257), accStr)
+    const cvdDeutan = +cvdDeltaE(good, bad, 'deutan').toFixed(3)
+    const glare = dark && v.contrast !== 'high' && v.profile !== 'clarity' && body.absLc > 94
     lastKey = key
     return lastMetrics = {
-      body, btn,
-      textLevel: body.absLc >= 75 ? 'good' : body.absLc >= 60 ? 'warn' : 'bad',
+      body, btn, dark, glare, cvdDeutan,
+      textLevel: body.absLc >= 75 ? (glare ? 'warn' : 'good') : body.absLc >= 60 ? 'warn' : 'bad',
       accentLevel: btn.absLc >= 60 ? 'good' : btn.absLc >= 45 ? 'warn' : 'bad'
     }
+  }
+
+  const diagnose = (vals) => {
+    const v = { ...initVals(defs), ...(vals || {}) }, m = contrastMetrics(v), issues = []
+    const bgP = parseOklch(v.toneBg) || { L: 0.976, C: 0.008, H: 250 }, nH = bgP.C > 0.001 ? bgP.H : 257
+    const C = CONTRASTS[v.contrast] || CONTRASTS.balanced
+    if (m.body.absLc < 75) {
+      issues.push({ id: 'body-low', level: m.body.absLc < 60 ? 'bad' : 'warn', label: `Low text contrast (Lc ${m.body.absLc})`, detail: 'Adjust Primary text lightness for comfortable reading (target Lc >= 75).', fix: { toneInk: bestOn(v.toneBg, m.dark ? C.bodyD : C.bodyL, nH) } })
+    } else if (m.glare) {
+      const safeBg = formatGamutOklch(Math.max(bgP.L, 0.155), bgP.C, nH)
+      issues.push({ id: 'dark-halation', level: 'warn', label: `Dark glare risk (Lc ${m.body.absLc})`, detail: 'Very high light-on-dark contrast (> 94 Lc) can cause halation for astigmatic eyes.', fix: { toneBg: safeBg, toneInk: bestOn(safeBg, 86, nH) } })
+    }
+    if (m.btn.absLc < 60) {
+      const acc = parseOklch(v.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
+      issues.push({ id: 'accent-low', level: m.btn.absLc < 45 ? 'bad' : 'warn', label: `Low accent contrast (Lc ${m.btn.absLc})`, detail: 'Nudge Accent lightness so button labels clear APCA Lc >= 60.', fix: { toneAccent: solveAccent(acc, m.dark, v.vividness || 1, acc.C < 0.015) } })
+    }
+    if (m.cvdDeutan < 0.08) {
+      const s1 = formatGamutOklch(m.dark ? clamp(bgP.L + 0.036, 0.15, 0.30) : clamp(bgP.L + 0.016, 0.92, 0.996), bgP.C, nH)
+      const [g, b] = solveStatusPair(s1, m.dark, v.vividness || 1)
+      issues.push({ id: 'cvd-status', level: 'warn', label: `Red-green status close (ΔE ${m.cvdDeutan})`, detail: 'Success and Error may look similar in deuteranopia; stagger hue & lightness.', fix: { toneGood: g, toneBad: b } })
+    }
+    if (v.density === 'compact' && (v.textScale || 1) > 1.12) {
+      issues.push({ id: 'ergo-fit', level: 'warn', label: 'Cramped text scale', detail: 'Large text inside Compact spacing crowds controls.', fix: { density: 'comfortable' } })
+    }
+    return { ok: issues.length === 0, issues, ...m }
+  }
+
+  const harmonize = (vals, ids) => {
+    const cur = { ...initVals(defs), ...(vals || {}) }, diag = diagnose(cur)
+    const wanted = Array.isArray(ids) ? new Set(ids) : null
+    const patch = {}
+    for (const iss of diag.issues) if (!wanted || wanted.has(iss.id)) Object.assign(patch, iss.fix)
+    if (!Object.keys(patch).length) return cur
+    const next = { ...cur, ...patch }
+    if (Array.isArray(next.pinned)) next.pinned = next.pinned.filter((k) => !(k in patch))
+    if ('density' in patch) return patchMeta(next, { density: patch.density })
+    return next
   }
 
   const contrastPart = (vals, which) => {
@@ -627,17 +902,19 @@
   const contrastBadge = (vals) => `${contrastPart(vals, 'text')} · ${contrastPart(vals, 'accent')}`
 
   const contrastHelp = (vals) => {
-    const { body, btn, textLevel, accentLevel } = contrastMetrics(vals)
-    const bodyNote = textLevel === 'good' ? 'Body text is crisp (green, target Lc >= 75).'
+    const { body, btn, textLevel, accentLevel, glare, cvdDeutan } = contrastMetrics(vals)
+    const bodyNote = glare ? `Dark-mode glare risk (Lc ${body.absLc} > 94): softening ink or lifting dark canvas reduces halation.`
+      : textLevel === 'good' ? 'Body text is crisp (green, target Lc >= 75).'
       : textLevel === 'warn' ? 'Body text is borderline (amber, 60–74): fine for large/bold text, slightly low for small copy (target Lc >= 75).'
       : 'Body text contrast is low (red, < 60): adjust Page background or Primary text in Fine-Grain Tokens, or toggle Light/Dark.'
     const btnNote = accentLevel === 'good' ? 'Accent label contrast is readable (green, target Lc >= 60).'
       : accentLevel === 'warn' ? 'Accent label contrast is borderline (amber, 45–59): consider nudging Accent lightness in Fine-Grain Tokens.'
       : 'Accent label contrast is low (red, < 45): adjust Accent lightness in Fine-Grain Tokens.'
+    const cvdNote = cvdDeutan < 0.08 ? `\n• CVD alert: Success/Error deuteranopia ΔE ${cvdDeutan} (< 0.08) — consider harmonizing status tones.` : `\n• CVD check: Success/Error deuteranopia ΔE ${cvdDeutan} (distinct).`
     return 'Live readability check (green = healthy, amber = borderline, red = fix contrast):\n'
       + `• Text Lc ${body.absLc} (${body.ratio}:1 ${body.grade}): APCA lightness contrast (0–108, >= 75 for body text) and WCAG 2.1 ratio (AA >= 4.5:1, AAA >= 7:1) of Primary text on Page background.\n`
       + `• Accent Lc ${btn.absLc}: APCA contrast (>= 60 target) of text/icons drawn on the Accent color.\n`
-      + `${bodyNote} ${btnNote}`
+      + `${bodyNote} ${btnNote}${cvdNote}`
   }
 
   const loadImageSrc = (src, cb) => {
@@ -769,6 +1046,7 @@
     details.sec[open]::details-content{block-size:auto}
     @supports (anchor-name: --a){:host([anchor='inline']) .fab{anchor-name:--dm-style-fab}:host([anchor='inline']) .panel{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
     @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}details.sec::details-content{transition:block-size 160ms ease,content-visibility 160ms;transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel{transition:opacity 140ms ease,transform 140ms ease}@starting-style{details.drawer[open] .panel{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow 120ms ease}}
+    @media (prefers-reduced-transparency:reduce){.fab,.panel{background:var(--_bg);backdrop-filter:none}}
     @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw{forced-color-adjust:none}.pre-btn.active{outline:2px solid Highlight;outline-offset:1px}}
     @media(max-width:40rem){:host(:not([anchor='inline'])){top:10px;right:10px}.panel{position:fixed;top:58px;right:10px;left:10px;inline-size:auto;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
   `
@@ -1044,14 +1322,22 @@
       }
     }
     const offSub = typeof globalThis.dmSub === 'function' ? globalThis.dmSub(root, signal, onVal) : null
-    let offMq = null
+    const mqOffs = []
     if (hasStd(activeDefs) && globalThis.matchMedia) {
       const mql = matchMedia('(prefers-color-scheme: dark)')
       const onMq = () => { const cur = readSig(signal); if (cur && cur.mode === 'auto' && typeof globalThis.dmSet === 'function') globalThis.dmSet(pathCamel(signal), patchMeta(cur, { mode: 'auto' })) }
       mql.addEventListener?.('change', onMq)
-      offMq = () => mql.removeEventListener?.('change', onMq)
+      mqOffs.push(() => mql.removeEventListener?.('change', onMq))
+      for (const q of ['(prefers-contrast: more)', '(prefers-reduced-motion: reduce)', '(prefers-reduced-transparency: reduce)']) {
+        const m = matchMedia(q)
+        if (m && m.media === q) {
+          const fn = () => { const cur = readSig(signal); if (cur && typeof cur === 'object') onVal(cur) }
+          m.addEventListener?.('change', fn)
+          mqOffs.push(() => m.removeEventListener?.('change', fn))
+        }
+      }
     }
-    root._dmStyleOff = () => { offSub?.(); offMq?.() }
+    root._dmStyleOff = () => { offSub?.(); mqOffs.forEach((f) => f()) }
     root._dmStyleSig = signal
 
     const hydrate = () => {
@@ -1072,11 +1358,11 @@
   }
 
   const dmStyle = globalThis.dmStyle = {
-    defs, panels: {}, FONT_PAIRS, HARMONIES, sampleImages,
+    defs, panels: {}, FONT_PAIRS, HARMONIES, PROFILES, NEUTRALS, CONTRASTS, SURFACES, MOTIONS, sampleImages,
     initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
-    oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, parseOklch, formatOklch,
-    apcaLc, wcagRatio, contrastInfo, bestOn, contrastBadge, contrastPart, contrastLevel, contrastHelp,
-    deriveTheme, deriveSemanticVars, patchMeta,
+    oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, clampChroma, parseOklch, formatOklch,
+    apcaLc, wcagRatio, contrastInfo, bestOn, cvdDeltaE, contrastBadge, contrastPart, contrastLevel, contrastHelp,
+    deriveTheme, deriveSemanticVars, patchMeta, setToken, applyProfile, diagnose, harmonize,
     extractPaletteFromPixels, extractPaletteFromImage, themeFromPalette, loadImageSrc, loadImageFile,
     panel, pin
   }
