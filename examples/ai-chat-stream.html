@@ -8,34 +8,34 @@
   <style>
     :root { --ex-max: 52rem; interpolate-size: allow-keywords }
     main { display: grid; gap: .9rem }
-    .meta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font: 500 var(--text-xs)/1.3 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums }
+    .meta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .8rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font: 500 var(--text-xs)/1.3 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums }
     .dot { display: inline-block; inline-size: 7px; block-size: 7px; border-radius: 999px; background: var(--ink-muted); vertical-align: middle; margin-inline-end: .35rem }
     .dot.live { background: var(--good) }
     @media (prefers-reduced-motion: no-preference) {
-      .dot.live { animation: pulse 1s ease-in-out infinite }
+      .dot.live { animation: pulse calc(var(--dur-slow, 280ms) * 3.5) ease-in-out infinite }
       @keyframes pulse { 50% { opacity: .35 } }
     }
 
-    .chat-shell { position: relative; display: grid; grid-template-rows: minmax(20rem, 52dvh) auto; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); overflow: hidden }
+    .chat-shell { position: relative; display: grid; grid-template-rows: minmax(20rem, 52dvh) auto; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); overflow: hidden }
     .transcript { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 1rem; display: grid; gap: .85rem; align-content: start }
     .msg { display: grid; gap: .4rem; max-inline-size: 92% }
     .msg.user { justify-self: end; text-align: left }
     .msg.asst { justify-self: start; inline-size: 100% }
     .msg-role { font: 650 11px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-muted) }
     .msg.user .msg-role { text-align: right }
-    .bubble { padding: .65rem .85rem; border-radius: var(--radius-2); border: 1px solid var(--line); background: var(--surface-2); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere }
+    .bubble { padding: .65rem .85rem; border-radius: var(--radius-2); border: var(--line-1, 1px) solid var(--line); background: var(--surface-2); font-size: var(--text-sm); line-height: var(--leading-body, 1.55); white-space: pre-wrap; overflow-wrap: anywhere }
     .msg.user .bubble { background: var(--accent); color: var(--accent-on); border-color: transparent }
     .msg.asst .bubble { background: var(--surface-1) }
 
-    .tool-card { border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); padding: .4rem .65rem; font: 500 var(--text-xs)/1.4 var(--font-mono); color: var(--ink-dim) }
+    .tool-card { border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); padding: .4rem .65rem; font: 500 var(--text-xs)/1.4 var(--font-mono); color: var(--ink-dim) }
     .tool-card summary { cursor: pointer; display: flex; align-items: center; gap: .4rem; list-style: none }
     .tool-card summary::-webkit-details-marker { display: none }
-    .tool-card pre { margin-top: .4rem; font-size: 11.5px; background: var(--surface-1) }
+    .tool-card pre { margin-top: .4rem; font-size: var(--text-xs); background: var(--surface-1) }
     .tool-card::details-content { block-size: 0; overflow: clip; transition: block-size var(--dur-base) var(--ease-standard), content-visibility var(--dur-base); transition-behavior: allow-discrete }
     .tool-card[open]::details-content { block-size: auto }
 
-    .code-card { border: 1px solid var(--line); border-radius: var(--radius-1); overflow: hidden; background: var(--surface-2) }
-    .code-hd { display: flex; align-items: center; justify-content: space-between; padding: .3rem .65rem; border-bottom: 1px solid var(--line); font: 600 11px/1 var(--font-mono); color: var(--ink-dim) }
+    .code-card { border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); overflow: hidden; background: var(--surface-2) }
+    .code-hd { display: flex; align-items: center; justify-content: space-between; padding: .3rem .65rem; border-bottom: var(--line-1, 1px) solid var(--line); font: 600 11px/1 var(--font-mono); color: var(--ink-dim) }
     .code-card pre { margin: 0; border: 0; border-radius: 0; background: transparent }
     .copy-btn { padding: .18rem .5rem; font-size: 11px; min-block-size: 24px }
     .turn-foot { font: 500 11px/1.2 var(--font-mono); color: var(--ink-muted); font-variant-numeric: tabular-nums }
@@ -43,7 +43,7 @@
     .jump-btn { position: absolute; right: 1rem; bottom: 5.5rem; z-index: 5; font-size: var(--text-xs); box-shadow: var(--shadow-2); background: var(--surface-1) }
     .jump-btn[hidden] { display: none }
 
-    .composer { display: grid; gap: .5rem; padding: .75rem .9rem; border-top: 1px solid var(--line); background: var(--surface-2) }
+    .composer { display: grid; gap: .5rem; padding: .75rem .9rem; border-top: var(--line-1, 1px) solid var(--line); background: var(--surface-2) }
     .prompts { display: flex; flex-wrap: wrap; gap: .35rem }
     .prompt-chip { font-size: var(--text-xs); padding: .22rem .55rem; border-radius: 999px; background: var(--surface-1) }
     .input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end }

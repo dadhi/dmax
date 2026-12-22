@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    dialog { border: 1px solid var(--line); border-radius: var(--radius-2); padding: 1rem 1.25rem; background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-2); opacity: 0; transition: opacity var(--dur-base), transform var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
+    dialog { border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); padding: 1rem 1.25rem; background: var(--surface-1); color: var(--ink); box-shadow: var(--shadow-2); opacity: 0; transition: opacity var(--dur-base), transform var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
     dialog:modal { max-height: 90dvh; overflow: auto; overscroll-behavior: contain }
     dialog::backdrop { background: oklch(15% .02 257 / 0); overscroll-behavior: contain; transition: background var(--dur-base), overlay var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete }
     dialog[open] { opacity: 1; transform: none }

@@ -168,14 +168,14 @@
       }
       & button:focus-visible { outline: var(--line-2) solid var(--accent); outline-offset: -2px; }
       & strong {
-        font: 600 1rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font: 600 var(--text-base)/var(--leading-tight, 1.2) var(--font-mono);
         font-variant-numeric: tabular-nums;
       }
-      & small { color: var(--muted); font-size: .85rem; }
+      & small { color: var(--muted); font-size: var(--text-xs); }
       & td.is-up small { color: var(--good); }
       & td.is-down small { color: var(--bad); }
       & td.is-up,
-      & td.is-down { animation: cell-flash .8s ease-out; }
+      & td.is-down { animation: cell-flash calc(var(--dur-slow, 280ms) * 2.5) ease-out; }
       & td.is-selected { background: var(--accent-soft); }
       & td.is-selected button { box-shadow: inset 0 0 0 var(--line-2) var(--accent); }
     }
@@ -228,7 +228,7 @@
     }
 
     @media (max-width: 70rem) {
-      #mx-meta { grid-template-columns: 1fr; }
+      #mx-meta { grid-template-columns: minmax(0, 1fr); }
     }
 
     @media (max-width: 60rem) {
@@ -261,12 +261,12 @@
           <input type="range" min="250" max="1600" step="50" data-m-ex@.input^num^rw@mx.speed-ms>
         </label>
         <label class="field">Cell size (rem)
-          <input type="range" min="3" max="7" step=".125" data-m-ex@.input^num^rw@mx.style.size-cell>
+          <input type="range" min="3" max="7" step=".125" data-m-ex:.value@mx.style.size-cell="String(val)" data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'sizeCell', +val)">
         </label>
         <div class="field field-accent"><span id="mx-accent-lbl">Accent</span>
           <div role="group" aria-labelledby="mx-accent-lbl">
-            <input type="color" aria-label="Accent color" data-m-ex:.value@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:mx.style.tone-accent@.input="dmStyle.hexToOklch(val)" data-m-ex:.style.background-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:.style.border-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#94a3b8'">
-            <input type="text" aria-label="Accent OKLCH" data-m-ex@.input^rw@mx.style.tone-accent>
+            <input type="color" aria-label="Accent color" data-m-ex:.value@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'toneAccent', dmStyle.hexToOklch(val))" data-m-ex:.style.background-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:.style.border-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#94a3b8'">
+            <input type="text" aria-label="Accent OKLCH" data-m-ex:.value@mx.style.tone-accent="val || ''" data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'toneAccent', val)">
           </div>
         </div>
       </div>
@@ -357,7 +357,10 @@
     const mxSavedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
     const mxInitMode = mxSavedTheme === 'dark' || mxSavedTheme === 'light' ? mxSavedTheme : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     dmSet('mx.style', mxInitMode === 'dark' ? dmStyle.deriveTheme({ mode: 'dark' }) : dmStyle.initVals())
-    dmStyle.pin(document.getElementById('m-ex-cel'), { target: document.documentElement, signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel' })
+    dmStyle.pin(document.getElementById('m-ex-cel'), {
+      target: document.documentElement, signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel',
+      onChange: (vals) => { if (vals && (vals.mode === 'light' || vals.mode === 'dark')) { try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {} } }
+    })
   </script>
   <script>
     (() => {

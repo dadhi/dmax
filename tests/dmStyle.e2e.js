@@ -213,10 +213,12 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.strictEqual(/justify-items:\s*end/.test(cssText) && /right:\s*0/.test(cssText), true, 'panel CSS right-aligns trigger button with right-anchored drawer')
   assert.strictEqual(/:host\(\[anchor='inline'\]\)/.test(cssText) && /display:\s*inline-flex/.test(cssText), true, 'panel CSS supports inline toolbar anchor')
 
-  // Progressive disclosure on standalone studio panel: Tier 2 open, Tier 3 closed by default
+  // Progressive disclosure on standalone studio panel: Level 1 Mood Cards open at top, Tier 2 & Tier 3 collapsed by default
+  const stdLevel1 = panelHost.shadowRoot.querySelector('section[data-level="1"]')
   const stdTier2 = panelHost.shadowRoot.querySelector('details[data-tier="2"]')
   const stdTier3 = panelHost.shadowRoot.querySelector('details[data-tier="3"]')
-  assert.strictEqual(stdTier2 && stdTier2.open, true, 'standalone panel opens Tier 2 studio by default')
+  assert(stdLevel1, 'standalone panel shows Level 1 Mood Cards & Brand Accent row by default')
+  assert.strictEqual(stdTier2 && stdTier2.open, false, 'standalone panel keeps Tier 2 collapsed by default for cognitive focus')
   assert.strictEqual(stdTier3 && stdTier3.open, false, 'standalone panel keeps Tier 3 fine-grain tokens collapsed by default')
 
   // Complete semantic CSS variable contract
@@ -494,7 +496,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
 
   // Modern Web Guidance: reduced-motion, forced-colors swatches, visible copy feedback, and non-nested custom preset delete button
   assert(cssText.includes('@media (prefers-reduced-motion:no-preference)'), 'transitions gated by prefers-reduced-motion')
-  assert(cssText.includes('.sw-pick,.sw-btn,.pre-sw{forced-color-adjust:none}'), 'color swatches preserved under forced-colors')
+  assert(cssText.includes('.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}'), 'color swatches preserved under forced-colors')
   const addPreBtn = proShadow.querySelector('.pre-add')
   const prevPrompt = window.prompt
   window.prompt = () => 'My Custom'
@@ -574,6 +576,34 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
 
   // CSS-first OS empathy blocks in dual export
   assert(dualCss.includes('@media (prefers-reduced-motion: reduce)') && dualCss.includes('@media (prefers-reduced-transparency: reduce)') && dualCss.includes('@media (prefers-contrast: more)') && dualCss.includes('@media (pointer: coarse)'), 'dual export emits OS empathy media queries')
+
+  // Stage 2: 4-level Guided Freedom drawer (Mood cards, Brand accent quick-row, Tier-3 readouts + per-row unpin + 1-step Undo)
+  const moodBtns = findAllInPanel('.mood-btn')
+  assert.strictEqual(moodBtns.length, 5, 'Level 1 renders 5 empathetic mood profile cards')
+  const calmBtn = findInPanel('[data-mood="calm"]')
+  calmBtn.click()
+  await waitFor(() => window.dm.style.profile === 'calm' && window.dm.style.density === 'spacious' && window.dm.style.motion === 'serene')
+  assert.strictEqual(calmBtn.getAttribute('aria-pressed'), 'true', 'active mood card marks aria-pressed="true"')
+  const undoBtn = findInPanel('[data-undo]')
+  assert.strictEqual(undoBtn.hidden, false, 'clicking mood card enables 1-step Undo')
+  undoBtn.click()
+  await waitFor(() => window.dm.style.profile !== 'calm')
+  assert.strictEqual(undoBtn.hidden, true, 'Undo reverts previous style and hides itself')
+  calmBtn.click()
+  await waitFor(() => window.dm.style.profile === 'calm')
+  const r3 = [...findAllInPanel('input[type=range]')].find((i) => i.getAttribute('aria-label') === 'Radius 3')
+  const r3Row = r3.closest('.range-row')
+  assert(r3Row && r3Row.querySelector('.range-val'), 'Tier-3 standard layout sliders include live numeric readout')
+  r3.value = '0.25'
+  r3.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await waitFor(() => window.dm.style.radius3 === 0.25 && Array.isArray(window.dm.style.pinned) && window.dm.style.pinned.includes('radius3'))
+  const unpinR3 = r3Row.querySelector('.unpin')
+  assert(unpinR3 && unpinR3.hidden === false, 'pinned Tier-3 slider reveals per-row ↺ micro-reset')
+  const driftBar = findInPanel('[data-drift-bar]')
+  assert(driftBar && driftBar.hidden === false && driftBar.textContent.includes('1 custom'), 'Guided Freedom drift bar shows custom count')
+  unpinR3.click()
+  await waitFor(() => window.dm.style.radius3 !== 0.25 && (!window.dm.style.pinned || !window.dm.style.pinned.includes('radius3')))
+  assert(findInPanel('[data-copy-dual]'), 'Tier-3 tools bar includes dual CSS copy action')
 
   console.log('dmStyle smoke test passed')
 })().catch((err) => {

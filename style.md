@@ -19,14 +19,18 @@ It follows the core dmax rule:
 
 ---
 
-## 3-Tier Hierarchical Inspector Pattern
+## 4-Level "Guided Freedom" Inspector Hierarchy
 
-Real applications need domain controls (for example, heatmap color endpoints or treemap label sizes) without burying them under 16 raw token sliders. The Shadow DOM drawer organizes controls into three tiers:
+Real applications need domain controls (for example, heatmap color endpoints or treemap label sizes) without overwhelming everyday users with 18 raw CSS variables. The Shadow DOM drawer organizes customization into four progressive levels (at most 1 click deep inside the open drawer, zero duplicated controls):
 
-- **Header (always visible)**: title, 1-click `Light → Dark → Auto` polarity cycle (`Auto` follows `prefers-color-scheme`), and live APCA contrast badge.
-- **Tier 1 (`appDefs`, open at top when provided)**: high-frequency app controls (`kind: 'color' | 'tone' | 'range' | 'select'`). Their values are preserved intact whenever `patchMeta()`, `themeFromPalette()`, or palette swatch clicks update theme tokens.
-- **Tier 2 (`Theme & Image Studio`)**: harmony, typography pairing, density, radius preset, and Image-to-Theme upload/sample chips/swatches. Open by default on standalone studio pages; collapsed by default when `appDefs` puts Tier 1 first.
-- **Tier 3 (`Fine-Grain Tokens & Export`)**: raw OKLCH `Tones`, numeric `Layout` ranges (`^raf`-coalesced on drag), and `copy styles` / `import` / `reset`. Collapsed by default to keep the drawer calm and uncluttered.
+- **Level 0 — Ambient OS Empathy (closed drawer, zero clicks)**: Automatically honors `prefers-color-scheme`, `prefers-contrast: more`, `prefers-reduced-motion: reduce`, `prefers-reduced-transparency: reduce`, `forced-colors`, and `pointer: coarse`.
+- **Level 1 — Intent & Ergonomics (always visible when open)**:
+  - Compact header with 1-click `Light → Dark → Auto` polarity cycle and live APCA/CVD contrast badges.
+  - Optional **App Tier (`appDefs` / `appPresets` / `promote`)** pinned first when provided; its values survive every profile switch and harmonization intact.
+  - **5 Empathetic Mood Cards** (`Balanced`, `Focus`, `Calm`, `Editorial`, `Clarity`) + **Brand Accent Quick-Row** (6 curated swatches + custom picker).
+  - **Guided Freedom Drift Bar** (quietly hidden when pure/healthy): surfaces custom pin count or perceptual advisories (dark halation, low contrast, CVD status collision) with equal-status **Fix / Harmonize** and 1-step **Undo** buttons — never locking sliders.
+- **Level 2 — Tune Feel (1 hop, sibling `<details>` with scent `Contrast · Neutral · Motion · Image`)**: Plain-language orthogonal axes (`Contrast`, `Neutral`, `Surface`, `Motion`, `Font`, `Density`, `Radius`, `Harmony`, `Energy`, `Text size`) plus Image-to-Theme extraction.
+- **Level 3 — Tokens & CSS (1 hop, sibling `<details>` with scent `OKLCH · Scales · CVD · Export`)**: Live CVD/diagnostic line, `copy styles` / `dual css` / `import` / `reset`, raw OKLCH `Tones`, and `Layout` ranges with live numeric readouts and per-row `↺` micro-reset for pinned tokens.
 
 ---
 
@@ -142,7 +146,7 @@ When standard `dmStyle.defs` are present (alone or combined with `appDefs`), `va
 ## Programmatic API Summary
 
 - **Color, Contrast & CVD**: `oklchToRgb`, `rgbToOklch`, `clampChroma`, `oklchToHex`, `hexToOklch`, `parseOklch`, `formatOklch`, `apcaLc`, `wcagRatio`, `contrastInfo`, `bestOn`, `cvdDeltaE`, `contrastBadge`, `contrastPart`, `contrastLevel`, `contrastHelp`
-- **Empathetic Profiles & Guided Freedom**: `PROFILES` (`balanced`, `focused`, `calm`, `editorial`, `clarity`), `NEUTRALS`, `CONTRASTS`, `SURFACES`, `MOTIONS`, `deriveTheme(opts)`, `deriveSemanticVars(vals)`, `patchMeta(vals, patch)` (dirty-axis scoped; preserves `appDefs` and `pinned` overrides), `setToken(vals, key, val)`, `applyProfile(vals, id, { keepPins }?)`, `diagnose(vals)`, `harmonize(vals, ids?)`
+- **Empathetic Profiles & Guided Freedom**: `PROFILES` (`balanced`, `focused`, `calm`, `editorial`, `clarity`), `NEUTRALS`, `CONTRASTS`, `SURFACES`, `MOTIONS`, `deriveTheme(opts)`, `deriveSemanticVars(vals)`, `patchMeta(vals, patch)` (dirty-axis scoped; preserves `appDefs` and `pinned` overrides), `setToken(vals, key, val)`, `unpinToken(vals, key)`, `applyProfile(vals, id, { keepPins }?)`, `diagnose(vals)`, `harmonize(vals, ids?)`
 - **Image-to-Theme**: `extractPaletteFromPixels(rgba, w, h, k?)`, `extractPaletteFromImage(img, k?)`, `themeFromPalette(palette, idx?, overrides?)` (preserves extra/app keys), `loadImageSrc(src, cb)`, `loadImageFile(file, cb)`, `sampleImages`
 - **Tokens & I/O**: `defs`, `panels`, `FONT_PAIRS`, `HARMONIES`, `initVals(list?)`, `valsToVars(vals, list?)`, `reconcileVars(root, vals, list?)`, `applyVars(root, vars)`, `exportCss(vals, list?, { dual }?)` (`dual: true` emits `color-scheme: light dark` with `light-dark(...)` color tokens and `@media (prefers-color-scheme: dark)` shadow overrides), `importVals(prev, txt, list?)`, `copy(vals, list?, opts?)`, `promptImport(prev, list?, promptFn?)`
 - **Panel & Wiring**: `panel(name, list?, opts?)`, `pin(root, opts?)`

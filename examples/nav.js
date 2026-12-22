@@ -33,7 +33,7 @@
       desc: 'Full interactive studios combining dmax signals, SSE, and dm-style tokens.',
       items: [
         { file: 'm-ex-cel.html', title: 'm-ex-cel Spreadsheet', blurb: 'Live SSE grid, reactive formulas, and dm-style token customization.' },
-        { file: 'style-starter.html', title: 'Style Studio (OKLCH · APCA)', blurb: 'Image-to-Theme OKLab extraction, APCA contrast checks, 3-tier appDefs.' },
+        { file: 'style-starter.html', title: 'Style Studio (OKLCH · APCA)', blurb: '5 empathetic Mood profiles, OKLCH/APCA/CVD engine, Image-to-Theme & 4-level Guided Freedom.' },
         { file: 'devtools-xray.html', title: '3D X-Ray DevTools', blurb: 'Tilt the live viewport in 3D to watch slow-mo requests, SSE streams & morph outlines.' }
       ]
     }
@@ -54,26 +54,27 @@
     st.id = 'dm-ex-nav-css'
     st.textContent = `${'onpagereveal' in window ? '@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}\n' : ''}
       .dm-ex-nav,.dm-ex-nav *{box-sizing:border-box}
-      .dm-ex-nav{position:sticky;top:0;z-index:80;view-transition-name:dm-ex-nav;container-type:scroll-state;border-block-end:1px solid var(--line,#e2e8f0);background:color-mix(in oklab,var(--surface-1,var(--panel,var(--bg,#f8fafc))) 88%,transparent);backdrop-filter:blur(12px);font:13.5px/1.35 var(--font-sans,system-ui,sans-serif);color:var(--ink,#1e293b)}
+      .dm-ex-nav{position:sticky;top:0;z-index:80;view-transition-name:dm-ex-nav;container-type:scroll-state;border-block-end:var(--line-1,1px) solid var(--line,#e2e8f0);background:color-mix(in oklab,var(--surface-1,var(--panel,var(--bg,#f8fafc))) 88%,transparent);backdrop-filter:blur(12px);font:13.5px/1.35 var(--font-sans,system-ui,sans-serif);color:var(--ink,#1e293b)}
+      @media (prefers-reduced-transparency:reduce){.dm-ex-nav{background:var(--surface-1,var(--panel,var(--bg,#f8fafc)));backdrop-filter:none}}
       .dm-ex-nav::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:var(--shadow-2,0 8px 24px -6px rgba(15,23,42,.12));opacity:0;transition:opacity var(--dur-base,180ms)}
       @container scroll-state(stuck: top){.dm-ex-nav::after{opacity:1}}
       .dm-ex-nav-in{max-inline-size:var(--size-wrap,72rem);margin-inline:auto;padding:.5rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
       .dm-ex-nav.has-fab .dm-ex-nav-in{padding-inline-end:4rem}
       .dm-ex-crumb{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;flex:1 1 auto;min-inline-size:0}
       .dm-ex-nav a{color:var(--ink,#1e293b);text-decoration:none}
-      .dm-ex-nav a:hover{color:var(--accent,#2563eb)}
+      .dm-ex-nav a:hover{color:var(--accent-ink,var(--accent,#2563eb))}
       .dm-ex-brand{font-weight:700;letter-spacing:-.01em}
       .dm-ex-sep,.dm-ex-grp{color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-cur{font-weight:600}
       .dm-ex-actions{display:flex;align-items:center;gap:.45rem;margin-inline-start:auto;flex-shrink:0}
-      .dm-ex-btn{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-inline-size:28px;min-block-size:28px;padding:.25rem .55rem;border:1px solid var(--line,#cbd5e1);border-radius:6px;background:var(--surface-2,var(--panel,#fff));color:var(--ink,#1e293b);font-size:12.5px;white-space:nowrap;cursor:pointer}
+      .dm-ex-btn{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-inline-size:28px;min-block-size:max(28px,calc(var(--hit-min,34px) - 6px));padding:.25rem .55rem;border:var(--line-1,1px) solid var(--line,#cbd5e1);border-radius:var(--radius-1,6px);background:var(--surface-2,var(--panel,#fff));color:var(--ink,#1e293b);font-size:12.5px;white-space:nowrap;cursor:pointer}
       .dm-ex-btn:hover{border-color:var(--accent,#2563eb)}
-      .dm-ex-btn[aria-pressed='true']{border-color:var(--accent,#2563eb);background:var(--accent-soft,rgba(37,99,235,.12))}
+      .dm-ex-btn[aria-pressed='true']{border-color:var(--accent,#2563eb);background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--ink,#1e293b))}
       .dm-ex-btn[aria-disabled='true']{opacity:.4;pointer-events:none}
       .dm-ex-menu{position:relative}
       .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
       .dm-ex-menu>summary::-webkit-details-marker{display:none}
-      .dm-ex-drop{position:absolute;right:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:var(--surface-1,var(--panel,#fff));box-shadow:var(--shadow-2,0 12px 32px rgba(15,23,42,.16));display:grid;gap:.65rem;z-index:120}
+      .dm-ex-drop{position:absolute;right:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:var(--line-1,1px) solid var(--line,#cbd5e1);border-radius:var(--radius-2,10px);background:var(--surface-1,var(--panel,#fff));box-shadow:var(--shadow-2,0 12px 32px rgba(15,23,42,.16));display:grid;gap:.65rem;z-index:120}
       .dm-ex-drop[popover]{position:fixed;inset:3.1rem 1rem auto auto;margin:0;color:var(--ink,#1e293b);opacity:0;transition:opacity var(--dur-fast,120ms),transform var(--dur-fast,120ms),overlay var(--dur-fast,120ms),display var(--dur-fast,120ms);transition-behavior:allow-discrete}
       .dm-ex-drop[popover]:not(:popover-open){display:none}
       .dm-ex-drop[popover]:popover-open{opacity:1;transform:none}
@@ -84,11 +85,11 @@
       .dm-ex-nav.has-fab .dm-ex-drop{inline-size:min(20rem,calc(100vw - 5.75rem))}
       .dm-ex-drop h4{margin:0 0 .25rem;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-drop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-      .dm-ex-drop li a{display:flex;align-items:center;min-block-size:28px;padding:.28rem .45rem;border-radius:6px;font-size:12.5px}
+      .dm-ex-drop li a{display:flex;align-items:center;min-block-size:max(28px,calc(var(--hit-min,34px) - 6px));padding:.28rem .45rem;border-radius:var(--radius-1,6px);font-size:12.5px}
       .dm-ex-drop li a:hover{background:var(--surface-2,rgba(37,99,235,.08))}
-      .dm-ex-drop li a[aria-current='page']{background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--accent,#2563eb));font-weight:600}
-      .dm-ex-pager{inline-size:100%;max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 3.75rem;padding:.85rem 0 0;border-block-start:1px solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
-      .dm-ex-pager a{color:var(--accent,#2563eb);text-decoration:none}
+      .dm-ex-drop li a[aria-current='page']{background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--accent-ink,var(--accent,#2563eb)));font-weight:600}
+      .dm-ex-pager{inline-size:100%;max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 3.75rem;padding:.85rem 0 0;border-block-start:var(--line-1,1px) solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
+      .dm-ex-pager a{color:var(--accent-ink,var(--accent,#2563eb));text-decoration:none}
       .dm-ex-pager a:hover{text-decoration:underline}
       dm-style-panel,mx-style-panel{--dm-style-top:3.5rem}
       html.dm-tools-3d dm-style-panel,html.dm-tools-3d mx-style-panel{display:none!important}
@@ -114,7 +115,7 @@
     </div>
     <div class="dm-ex-actions">
       ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Toggle dmax DevTools and 3D X-Ray" aria-pressed="false" title="Launch dmax DevTools &amp; 3D X-Ray (Shift+click to unload)"><span aria-hidden="true">⚡</span></button>`}
-      ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
+      ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-style" aria-label="Launch dm-style live studio" aria-pressed="false" title="Try empathetic Mood profiles &amp; live dm-style studio (Shift+click to reset)"><span aria-hidden="true">◐</span></button><button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
       ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` aria-label="Previous example: ${esc(prev.title)}" title="Previous: ${esc(prev.title)}"` : ' aria-label="No previous example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">←</span></a>
       <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` aria-label="Next example: ${esc(next.title)}" title="Next: ${esc(next.title)}"` : ' aria-label="No next example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">→</span></a>` : ''}
       ${hasPop
@@ -124,12 +125,18 @@
   </div>`
   document.body.prepend(nav)
 
+  const syncSchemeMeta = (m) => {
+    let meta = document.querySelector('meta[name="color-scheme"]')
+    if (!meta) { meta = Object.assign(document.createElement('meta'), { name: 'color-scheme' }); document.head.appendChild(meta) }
+    meta.content = m === 'dark' || m === 'light' ? m : 'light dark'
+  }
   const themeBtn = nav.querySelector('.dm-ex-theme')
   if (themeBtn) {
     const KEY = 'dmax.ex.theme', root = document.documentElement
     const sysDark = () => !!(globalThis.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
     const apply = (m) => {
       if (m === 'dark' || m === 'light') root.setAttribute('data-theme', m); else root.removeAttribute('data-theme')
+      syncSchemeMeta(m)
       const dark = m === 'dark' || (m !== 'light' && sysDark())
       themeBtn.textContent = dark ? '☀' : '☾'
       themeBtn.setAttribute('aria-pressed', String(dark))
@@ -141,7 +148,83 @@
       const next = (root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && sysDark())) ? 'light' : 'dark'
       try { localStorage.setItem(KEY, next) } catch (_) {}
       apply(next)
+      if (globalThis.dmStyle && globalThis.dm && globalThis.dm.ex && globalThis.dm.ex.style) {
+        globalThis.dmSet('ex.style', globalThis.dmStyle.patchMeta(globalThis.dm.ex.style, { mode: next }))
+      }
     })
+  }
+
+  const styleBtn = nav.querySelector('.dm-ex-style')
+  const STYLE_ON = 'dm-style.on', STYLE_STATE = 'dm-style.state'
+  const syncStylePressed = (on) => styleBtn && styleBtn.setAttribute('aria-pressed', String(!!on))
+  const loadScript = (id, src, readyFn, cb) => {
+    if (readyFn()) { cb(); return }
+    const existing = document.getElementById(id) || document.querySelector(`script[src*="${src.replace('../', '')}"]`)
+    if (existing) { existing.addEventListener('load', cb, { once: true }); return }
+    const s = Object.assign(document.createElement('script'), { id, src })
+    s.onload = cb
+    document.head.appendChild(s)
+  }
+  const mountExStyle = (openNow) => {
+    const ds = globalThis.dmStyle
+    if (!ds || !globalThis.dmSet) return
+    let host = document.getElementById('dm-ex-style-host')
+    if (!host) {
+      host = document.createElement('div')
+      host.id = 'dm-ex-style-host'
+      document.body.appendChild(host)
+      const root = document.documentElement
+      let saved = null
+      try { saved = JSON.parse(sessionStorage.getItem(STYLE_STATE) || 'null') } catch (_) {}
+      const savedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
+      const initMode = saved && saved.mode ? saved.mode : (savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+      const initVals = saved && typeof saved === 'object' ? ds.deriveTheme({ ...saved, mode: initMode }) : (initMode === 'dark' ? ds.deriveTheme({ mode: 'dark' }) : ds.initVals())
+      globalThis.dmSet('ex.style', initVals)
+      ds.pin(host, {
+        target: root, signal: 'ex.style', open: 'ex.style-panel.open', help: 'ex.oklch-help',
+        onChange: (vals) => {
+          if (!vals) return
+          const snap = { profile: vals.profile, seed: vals.seed, mode: vals.mode, contrast: vals.contrast, neutral: vals.neutral, surface: vals.surface, motion: vals.motion, density: vals.density, radiusPreset: vals.radiusPreset, fontPair: vals.fontPair, vividness: vals.vividness, textScale: vals.textScale, harmony: vals.harmony }
+          try { sessionStorage.setItem(STYLE_STATE, JSON.stringify(snap)) } catch (_) {}
+          if (vals.mode === 'dark' || vals.mode === 'light') {
+            try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {}
+            root.setAttribute('data-theme', vals.mode)
+            syncSchemeMeta(vals.mode)
+            if (themeBtn) { themeBtn.textContent = vals.mode === 'dark' ? '☀' : '☾'; themeBtn.setAttribute('aria-pressed', String(vals.mode === 'dark')) }
+          } else syncSchemeMeta('auto')
+        }
+      })
+      nav.classList.add('has-fab')
+    }
+    syncStylePressed(true)
+    if (openNow) {
+      const p = host.querySelector('dm-style-panel'), dr = p && p.shadowRoot && p.shadowRoot.querySelector('details.drawer')
+      if (dr) dr.open = !dr.open
+    }
+  }
+  const loadStyle = (openNow) => {
+    const boot = () => loadScript('dm-style-js', '../dm-style.js', () => !!globalThis.dmStyle, () => mountExStyle(openNow))
+    if (globalThis.dmSet) boot()
+    else loadScript('dmax-js', '../dmax.js', () => !!globalThis.dmSet, boot)
+  }
+  if (styleBtn) {
+    styleBtn.addEventListener('click', (e) => {
+      if (e.shiftKey && document.getElementById('dm-ex-style-host')) {
+        document.getElementById('dm-ex-style-host').remove()
+        nav.classList.remove('has-fab')
+        const root = document.documentElement
+        for (const p of Array.from(root.style)) if (p.startsWith('--')) root.style.removeProperty(p)
+        try { sessionStorage.removeItem(STYLE_ON); sessionStorage.removeItem(STYLE_STATE) } catch (_) {}
+        syncStylePressed(false); return
+      }
+      try { sessionStorage.setItem(STYLE_ON, '1') } catch (_) {}
+      loadStyle(true)
+    })
+    if (location.search.includes('style') || (() => { try { return sessionStorage.getItem(STYLE_ON) === '1' } catch (_) { return false } })()) {
+      const autoBoot = () => loadStyle(false)
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoBoot, { once: true })
+      else autoBoot()
+    }
   }
 
   const toolsBtn = nav.querySelector('.dm-ex-tools')

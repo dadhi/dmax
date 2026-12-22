@@ -9,8 +9,8 @@
     :root { --ex-max: 68rem; }
     main { display: grid; gap: 1.25rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .85rem; }
-    .counter-box { display: grid; gap: .5rem; padding: .85rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); }
-    .counter-val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .counter-box { display: grid; gap: .5rem; padding: .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); }
+    .counter-val { font-size: var(--text-xl, 1.45rem); font-weight: 700; font-variant-numeric: tabular-nums; }
     .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
     .good-note { border-left: 3px solid var(--good); padding-left: .85rem; }
     .reveal { transition: opacity var(--dur-base), transform var(--dur-base), display var(--dur-base); transition-behavior: allow-discrete; }
@@ -20,7 +20,7 @@
     /* CSS @scope donut-scoping: style Light-DOM WC chrome without touching projected .slot-body children */
     @scope (dm-counter) to (.slot-body) {
       .counter-box { border-color: var(--accent-line); }
-      strong { color: var(--accent); }
+      strong { color: var(--accent-ink, var(--accent)); }
     }
     table { font-size: var(--text-sm); }
   </style>
@@ -69,14 +69,15 @@
         :host([hidden]) { display: none; }
         [hidden] { display: none; }
         button {
-          font: 600 13.5px/1.2 system-ui, sans-serif;
+          font: 600 var(--text-sm, 13.5px)/1.2 var(--font-sans, system-ui, sans-serif);
+          min-block-size: var(--hit-min, 34px);
           padding: .45rem .85rem;
-          border-radius: .55rem;
-          border: 1px solid var(--btn-border, var(--line-strong, oklch(80% .03 255)));
+          border-radius: var(--radius-1, .55rem);
+          border: var(--line-1, 1px) solid var(--btn-border, var(--line-strong, oklch(80% .03 255)));
           background: var(--btn-bg, var(--surface-2, oklch(97% .01 255)));
           color: var(--btn-fg, var(--ink, oklch(25% .03 255)));
           cursor: pointer;
-          transition: background .15s, color .15s;
+          transition: background var(--dur-fast, 120ms), color var(--dur-fast, 120ms);
         }
         button.copied {
           background: var(--accent, oklch(55% .16 150));
@@ -104,7 +105,7 @@
 
     <!-- 3. Declarative Shadow DOM (DSD) SSR Hydration -->
     <template data-m-wc^dom.open="dm-dsd-card" data-m-wc-props="votes:num">
-      <style>:host{display:block}:host([hidden]){display:none}.box{padding:.8rem;border:1px dashed var(--line-strong,oklch(70% .02 255));border-radius:.65rem}</style>
+      <style>:host{display:block}:host([hidden]){display:none}.box{padding:.8rem;border:var(--line-1,1px) dashed var(--line-strong,oklch(70% .02 255));border-radius:var(--radius-1,.65rem)}</style>
       <div class="box">Client fallback template (not cloned when DSD already exists)</div>
     </template>
 
@@ -116,8 +117,8 @@
           <style>
             :host { display: block; }
             :host([hidden]) { display: none; }
-            .dsd { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: .7rem; border: 1px solid var(--good, oklch(82% .06 150)); background: var(--good-soft, oklch(97% .02 150)); color: var(--good-soft-on, inherit); }
-            button { font: inherit; padding: .3rem .7rem; border-radius: .45rem; border: 1px solid var(--line-strong, oklch(70% .09 150)); background: var(--surface-1, #fff); color: var(--ink, inherit); cursor: pointer; }
+            .dsd { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1rem; border-radius: var(--radius-2, .7rem); border: var(--line-1, 1px) solid var(--good, oklch(82% .06 150)); background: var(--good-soft, oklch(97% .02 150)); color: var(--good-soft-on, inherit); }
+            button { font: inherit; min-block-size: var(--hit-min, 34px); padding: .3rem .7rem; border-radius: var(--radius-1, .45rem); border: var(--line-1, 1px) solid var(--line-strong, oklch(70% .09 150)); background: var(--surface-1, #fff); color: var(--ink, inherit); cursor: pointer; }
           </style>
           <div class="dsd">
             <span>Server-rendered DSD shadow tree · votes: <strong data-m-ex:.="wc.votes">7</strong></span>
@@ -202,9 +203,9 @@
       <style>
         :host { display: inline-flex; }
         :host([hidden]) { display: none; }
-        .wrap { display: inline-flex; align-items: center; gap: .3rem; padding: .32rem .5rem; border: 1px solid var(--line-strong, oklch(80% .02 255)); border-radius: .45rem; background: var(--surface-1, #fff); color: var(--ink, inherit); }
-        .wrap:focus-within { outline: 2px solid var(--accent, oklch(58% .19 257)); outline-offset: 1px; }
-        .hash { color: var(--ink-dim, oklch(65% .04 255)); font-weight: 700; transition: color .15s; }
+        .wrap { display: inline-flex; align-items: center; gap: .3rem; min-block-size: var(--hit-min, 34px); padding: .32rem .5rem; border: var(--line-1, 1px) solid var(--line-strong, oklch(80% .02 255)); border-radius: var(--radius-1, .45rem); background: var(--surface-1, #fff); color: var(--ink, inherit); }
+        .wrap:focus-within { outline: var(--line-2, 2px) solid var(--accent, oklch(58% .19 257)); outline-offset: 1px; }
+        .hash { color: var(--ink-dim, oklch(65% .04 255)); font-weight: 700; transition: color var(--dur-fast, 120ms); }
         :host(:state(filled)) .hash { color: var(--good, oklch(55% .16 150)); }
         input { border: 0; outline: 0; font: inherit; width: 10rem; min-width: 5rem; max-width: 16rem; background: transparent; color: inherit; }
         @supports (field-sizing: content) { input { field-sizing: content; width: auto; } }

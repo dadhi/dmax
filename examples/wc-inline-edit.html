@@ -8,7 +8,7 @@
   <style>
     :root { --ex-max: 36rem }
     #items { list-style: none; margin: 0; padding: .25rem 1rem }
-    #items li { padding: .45rem 0; border-bottom: 1px solid var(--line) }
+    #items li { padding: .45rem 0; border-bottom: var(--line-1, 1px) solid var(--line) }
     #items li:last-child { border-bottom: 0 }
     #items li form { display: flex; justify-content: space-between; align-items: center; gap: 1rem; transition: opacity var(--dur-base) }
     #items li form[aria-busy=true] { opacity: .5 }

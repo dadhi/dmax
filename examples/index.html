@@ -8,15 +8,15 @@
   <style>
     :root { --ex-max: 64rem; }
     main { display: grid; gap: 2rem; }
-    h1 { font-size: 1.75rem; letter-spacing: -.02em; }
-    .lead { margin: 0; max-inline-size: 62ch; }
+    h1 { font-size: var(--text-2xl, 1.75rem); letter-spacing: var(--tracking-display, -.02em); }
+    .lead { margin: 0; max-inline-size: var(--measure, 64ch); }
     .ex-group { display: grid; gap: .85rem; }
-    .ex-group-head h2 { margin: 0; font-size: 1.15rem; }
+    .ex-group-head h2 { margin: 0; font-size: var(--text-lg, 1.15rem); }
     .ex-group-head p { margin: .15rem 0 0; font-size: var(--text-sm); }
     .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: .85rem; }
     .ex-card {
       display: grid; gap: .35rem; align-content: start; padding: 1rem 1.1rem;
-      border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1);
+      border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); background: var(--surface-1);
       color: inherit; text-decoration: none; box-shadow: var(--shadow-1);
       transition: border-color var(--dur-fast), transform var(--dur-fast);
     }
@@ -24,8 +24,8 @@
     @media (prefers-reduced-motion: no-preference) { .ex-card:hover { transform: translateY(-1px); } }
     .ex-card h3 { margin: 0; }
     .ex-card p { margin: 0; font-size: var(--text-sm); }
-    .ex-card code { margin-top: .25rem; font-size: var(--text-xs); color: var(--accent); background: none; padding: 0; }
-    .ref-row { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: var(--text-sm); }
+    .ex-card code { margin-top: .25rem; font-size: var(--text-xs); color: var(--accent-ink, var(--accent)); background: none; padding: 0; }
+    .ref-row { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: .75rem; border-top: var(--line-1, 1px) solid var(--line); font-size: var(--text-sm); }
     .ref-row a { text-decoration: none; }
     .ref-row a:hover { text-decoration: underline; }
   </style>
