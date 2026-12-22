@@ -38,7 +38,7 @@
     table.mkt td { padding: .35rem .6rem; font-size: var(--text-sm); vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
     table.mkt td.num, table.mkt th.num { text-align: right; font-family: var(--font-mono) }
 
-    .star-btn { min-inline-size: 26px; min-block-size: 26px; padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-size: 14px; line-height: 1; cursor: pointer }
+    .star-btn { min-inline-size: max(26px, calc(var(--hit-min, 34px) - 8px)); min-block-size: max(26px, calc(var(--hit-min, 34px) - 8px)); padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-size: var(--text-sm); line-height: 1; cursor: pointer }
     .star-btn[aria-pressed="true"] { color: var(--warn) }
     .sym { font: 700 var(--text-sm)/1.2 var(--font-mono); color: var(--ink) }
     .sec-tag { display: inline-block; padding: .08rem .42rem; border-radius: 999px; font: 600 10.5px/1.2 var(--font-mono); background: var(--surface-2); color: var(--ink-dim) }
