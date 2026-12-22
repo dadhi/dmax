@@ -99,7 +99,7 @@
         </div>
         <div id="health-box" class="pill" role="status">Ready for route pings</div>
         <template data-m-wc="dm-sla-meter" data-m-wc-props="label target:num healthy:bool">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:13.5px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.5rem .7rem;border-radius:var(--radius-1);background:var(--surface-2);border:var(--line-1,1px) solid var(--line);font-size:var(--text-sm)">
             <span><strong data-m-ex:.="wc.label || 'SLA'"></strong> · target <code data-m-ex:.="wc.target + '%'"></code></span>
             <span class="pill" data-m-ex:.="wc.healthy ? '✓ Healthy' : '▲ Degraded'"></span>
           </div>

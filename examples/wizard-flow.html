@@ -13,7 +13,7 @@
     .step-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font-size: var(--text-xs); color: var(--ink-dim) }
     .step-item[aria-current="step"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-on); font-weight: 650 }
     .step-item.done { border-color: var(--good); color: var(--ink) }
-    .step-num { display: inline-grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 999px; background: var(--surface-2); font: 700 11px/1 var(--font-mono); flex: none }
+    .step-num { display: inline-grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 999px; background: var(--surface-2); font: 700 var(--text-xs)/1 var(--font-mono); flex: none }
     .step-item[aria-current="step"] .step-num { background: var(--accent); color: var(--accent-on) }
     .step-item.done .step-num { background: var(--good); color: var(--good-on) }
 
@@ -30,7 +30,7 @@
     .radio-card strong { font-size: var(--text-sm) }
     .radio-card span { font-size: var(--text-xs); color: var(--ink-dim) }
 
-    .summary-dl { margin: 0; display: grid; grid-template-columns: minmax(8rem, auto) 1fr; gap: .4rem 1rem; font-size: var(--text-sm) }
+    .summary-dl { margin: 0; display: grid; grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); gap: .4rem 1rem; font-size: var(--text-sm) }
     .summary-dl dt { color: var(--ink-dim) }
     .summary-dl dd { margin: 0; font-weight: 600; font-family: var(--font-mono) }
     .cost-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; background: var(--good-soft); color: var(--good-soft-on); font: 650 var(--text-sm)/1.2 var(--font-mono); font-variant-numeric: tabular-nums }
