@@ -11,30 +11,30 @@
     .head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem }
     .add-form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem }
     .add-form input { min-inline-size: 13rem }
-    .banner { min-block-size: 1.75rem; display: flex; align-items: center; gap: .5rem; padding: .35rem .7rem; border-radius: var(--radius-1); font-size: var(--text-sm); border: 1px solid transparent; transition: background var(--dur-fast), border-color var(--dur-fast) }
+    .banner { min-block-size: 1.75rem; display: flex; align-items: center; gap: .5rem; padding: .35rem .7rem; border-radius: var(--radius-1); font-size: var(--text-sm); border: var(--line-1, 1px) solid transparent; transition: background var(--dur-fast), border-color var(--dur-fast) }
     .banner:empty { padding-block: 0; border-color: transparent }
     .banner.warn { background: var(--warn-soft); color: var(--warn-soft-on); border-color: var(--warn) }
     .banner.ok { background: var(--good-soft); color: var(--good-soft-on); border-color: var(--good) }
 
     .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; align-items: start }
-    @media (max-width: 52rem) { .board { grid-template-columns: 1fr } }
+    @media (max-width: 52rem) { .board { grid-template-columns: minmax(0, 1fr) } }
 
-    .col { display: grid; gap: .6rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-2); min-block-size: 18rem; transition: border-color var(--dur-fast), background var(--dur-fast) }
+    .col { display: grid; gap: .6rem; padding: .75rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); background: var(--surface-2); min-block-size: 18rem; transition: border-color var(--dur-fast), background var(--dur-fast) }
     .col.drop-over { border-color: var(--accent); background: color-mix(in oklab, var(--accent-soft) 45%, var(--surface-2)) }
     .col.wip-full .col-count { background: var(--warn-soft); color: var(--warn-soft-on) }
     .col-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-inline: .15rem }
-    .col-head h2 { margin: 0; font-size: .95rem; font-weight: 650; display: flex; align-items: center; gap: .4rem }
+    .col-head h2 { margin: 0; font-size: var(--text-base); font-weight: 650; display: flex; align-items: center; gap: .4rem }
     .col-dot { inline-size: 8px; block-size: 8px; border-radius: 999px; background: var(--col-c, var(--accent)) }
-    .col-count { font: 600 var(--text-xs)/1.2 var(--font-mono); padding: .15rem .48rem; border-radius: 999px; background: var(--surface-1); color: var(--ink-dim); border: 1px solid var(--line); font-variant-numeric: tabular-nums }
+    .col-count { font: 600 var(--text-xs)/1.2 var(--font-mono); padding: .15rem .48rem; border-radius: 999px; background: var(--surface-1); color: var(--ink-dim); border: var(--line-1, 1px) solid var(--line); font-variant-numeric: tabular-nums }
 
     /* Drop list: relative for layout midpoint math, NO transform/filter/contain so fixed drop marker stays accurate */
     .cards { position: relative; display: grid; gap: .55rem; align-content: start; min-block-size: 13rem; padding: .15rem }
     .cards[data-drop]::before, .cards[data-drop]::after { content: ''; position: fixed; pointer-events: none; z-index: 60 }
     .cards[data-drop]::after { left: var(--drop-x, 0px); top: var(--drop-y, 0px); width: var(--drop-w, 0px); height: 2.5px; border-radius: 99px; background: var(--drop-marker-color); transform: translateY(-50%) }
     .cards[data-drop]::before { left: calc(var(--drop-x, 0px) - 4px); top: var(--drop-y, 0px); width: 8px; height: 8px; border-radius: 999px; border: 2px solid var(--drop-marker-color); background: var(--surface-1); transform: translateY(-50%) }
-    .empty-slot { margin: 0; padding: 1.5rem .5rem; text-align: center; font-size: var(--text-xs); color: var(--ink-muted); border: 1px dashed var(--line-strong); border-radius: var(--radius-1) }
+    .empty-slot { margin: 0; padding: 1.5rem .5rem; text-align: center; font-size: var(--text-xs); color: var(--ink-muted); border: var(--line-1, 1px) dashed var(--line-strong); border-radius: var(--radius-1) }
 
-    .kcard { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .5rem; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); box-shadow: var(--shadow-1); scroll-margin: 1rem; view-transition-class: kanban-card }
+    .kcard { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .5rem; padding: .65rem .75rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); box-shadow: var(--shadow-1); scroll-margin: 1rem; view-transition-class: kanban-card }
     .kcard:has(.drag-handle:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px }
     .kcard.is-grabbed { z-index: 50; box-shadow: var(--shadow-3); border-color: var(--accent); scale: 1.02 }
     .kcard.is-pointer-drag { pointer-events: none }
@@ -50,11 +50,11 @@
     .kcard summary { cursor: pointer; font-weight: 550; color: var(--ink-dim) }
     .kcard details ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .15rem }
 
-    .drag-handle { display: inline-grid; place-items: center; align-self: start; inline-size: 28px; block-size: 28px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ink-muted); font-size: 15px; line-height: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: .72 }
+    .drag-handle { display: inline-grid; place-items: center; align-self: start; inline-size: 28px; block-size: 28px; padding: 0; border-radius: calc(var(--radius-1) * .75); border: var(--line-1, 1px) solid transparent; background: transparent; color: var(--ink-muted); font-size: 15px; line-height: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: .72 }
     .drag-handle:is(:hover, :focus-visible) { background: var(--surface-2); color: var(--ink); opacity: 1; outline: none }
     .drag-handle[aria-pressed='true'], .drag-handle[aria-pressed='true']:hover { background: var(--accent); color: var(--accent-on); opacity: 1 }
 
-    .kbd-hint { grid-column: 1 / -1; font: 500 11px/1.2 var(--font-mono); color: var(--accent); display: none }
+    .kbd-hint { grid-column: 1 / -1; font: 500 11px/1.2 var(--font-mono); color: var(--accent-ink, var(--accent)); display: none }
     .kcard:has(.drag-handle:focus-visible) .kbd-hint, .kcard.is-grabbed .kbd-hint { display: block }
 
     html.is-dragging, html.is-dragging * { cursor: grabbing !important }

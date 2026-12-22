@@ -10,7 +10,7 @@
     main { display: grid; gap: 1rem }
 
     .stepper { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem }
-    .step-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font-size: var(--text-xs); color: var(--ink-dim) }
+    .step-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font-size: var(--text-xs); color: var(--ink-dim) }
     .step-item[aria-current="step"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-on); font-weight: 650 }
     .step-item.done { border-color: var(--good); color: var(--ink) }
     .step-num { display: inline-grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 999px; background: var(--surface-2); font: 700 11px/1 var(--font-mono); flex: none }
@@ -19,12 +19,12 @@
 
     .wizard-stage { overflow: hidden; border-radius: var(--radius-2) }
     .wizard-card { view-transition-name: wizard-card; display: grid; gap: .9rem }
-    .wizard-card fieldset { border: 1px solid var(--line); border-radius: var(--radius-1); padding: .75rem .9rem; margin: 0; display: grid; gap: .55rem }
+    .wizard-card fieldset { border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); padding: .75rem .9rem; margin: 0; display: grid; gap: .55rem }
     .wizard-card legend { padding-inline: .35rem; font-size: var(--text-xs); font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-dim) }
     .field { display: grid; gap: .25rem; font-size: var(--text-sm); font-weight: 550 }
     .field small { font-weight: 400; color: var(--ink-muted); font-size: var(--text-xs) }
     .radio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .55rem }
-    .radio-card { display: grid; gap: .2rem; padding: .65rem .75rem; border: 1px solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-2); cursor: pointer; font-weight: 400 }
+    .radio-card { display: grid; gap: .2rem; padding: .65rem .75rem; border: var(--line-1, 1px) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-2); cursor: pointer; font-weight: 400 }
     .radio-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--ink) }
     .radio-card input { margin: 0; accent-color: var(--accent) }
     .radio-card strong { font-size: var(--text-sm) }
@@ -35,7 +35,7 @@
     .summary-dl dd { margin: 0; font-weight: 600; font-family: var(--font-mono) }
     .cost-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .7rem; border-radius: 999px; background: var(--good-soft); color: var(--good-soft-on); font: 650 var(--text-sm)/1.2 var(--font-mono); font-variant-numeric: tabular-nums }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-    .wiz-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--line) }
+    .wiz-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-top: .5rem; border-top: var(--line-1, 1px) solid var(--line) }
     .wiz-actions[inert] { opacity: .55 }
 
     /* Typed View Transitions: directional slide animations (MWG v1) */

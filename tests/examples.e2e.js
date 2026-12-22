@@ -436,6 +436,7 @@ const pages = {
     const { $, $$, window, document } = p
     assert($('nav.dm-ex-nav'), 'gallery injects shared nav bar')
     assert.strictEqual($('.dm-ex-tools'), null, 'gallery index omits DevTools button')
+    assert($('.dm-ex-style'), 'gallery index renders lazy dm-style studio toggle')
     const cards = $$('#ex-gallery .ex-card')
     const onDisk = fs.readdirSync(path.join(__dirname, '..', 'examples')).filter((f) => f.endsWith('.html') && f !== 'index.html').sort()
     const inManifest = Array.from(window.dmExamples.items, (it) => it.file).sort()
@@ -456,6 +457,7 @@ const pages = {
     const p = await load('style-starter')
     const { $, $$, document, window } = p
     assert($('nav.dm-ex-nav.has-fab'), 'style-starter nav reserves space for floating inspector FAB')
+    assert.strictEqual($('.dm-ex-style'), null, 'style-starter omits duplicate lazy style button when panel is present')
     assert($('nav.dm-ex-pager'), 'style-starter renders bottom prev/next pager')
     assert.strictEqual($$('#sample-gallery .sample-btn').length, 4, 'studio renders 4 inline SVG sample scenes')
     assert.strictEqual(document.documentElement.style.getPropertyValue('color-scheme'), 'light', 'theme tokens apply to documentElement')

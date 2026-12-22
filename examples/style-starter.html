@@ -6,9 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    :root { --size-wrap: 72rem; --ex-max: 72rem; --r: .875rem; --line-1: 1px; --line-2: 2px; --text-2xl: 1.875rem; --text-3xl: clamp(2rem, 1.4rem + 2vw, 2.75rem); }
-
-    body { font: 400 var(--text-base)/1.55 var(--font-sans); }
+    :root { --ex-max: 72rem; }
 
     #style-starter {
       min-block-size: 100dvb; color: var(--ink);
@@ -33,8 +31,8 @@
     h1 { font: 680 var(--text-3xl)/1.08 var(--font-display); letter-spacing: var(--tracking-display); }
     h2 { font: 640 var(--text-xl)/1.2 var(--font-display); letter-spacing: -.02em; }
     h3 { font: 620 var(--text-base)/1.3 var(--font-display); letter-spacing: -.01em; }
-    .eyebrow { font: 600 var(--text-xs)/1 var(--font-mono); text-transform: uppercase; letter-spacing: .09em; color: var(--accent); }
-    .lead { color: var(--ink-dim); max-inline-size: 60ch; font-size: var(--text-lg); }
+    .eyebrow { font: 600 var(--text-xs)/1 var(--font-mono); text-transform: uppercase; letter-spacing: .09em; color: var(--accent-ink, var(--accent)); }
+    .lead { color: var(--ink-dim); max-inline-size: var(--measure, 64ch); font-size: var(--text-lg); }
     .dim { color: var(--ink-dim); font-size: var(--text-sm); }
     code { font: 500 .86em/1.3 var(--font-mono); }
 
@@ -675,7 +673,13 @@
       const savedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
       const initMode = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       dmSet('style', initMode === 'dark' ? dmStyle.deriveTheme({ mode: 'dark' }) : dmStyle.initVals())
-      dmStyle.pin(root, { target: document.documentElement, samples: STUDIO_SAMPLES, onChange: (_, vars) => updateDynamicMetrics(vars) })
+      dmStyle.pin(root, {
+        target: document.documentElement, samples: STUDIO_SAMPLES,
+        onChange: (vals, vars) => {
+          updateDynamicMetrics(vars)
+          if (vals && (vals.mode === 'light' || vals.mode === 'dark')) { try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {} }
+        }
+      })
 
       // Live Recipe B inline toolbar demo (scoped to #inline-demo-root; defs:[] inherits page light/dark surface)
       dmStyle.pin($('inline-demo-root'), {

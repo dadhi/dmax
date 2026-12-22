@@ -8,41 +8,41 @@
   <style>
     :root { --ex-max: 78rem }
     main { display: grid; gap: .85rem }
-    .hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font: 550 var(--text-xs)/1.3 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums }
+    .hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-1); font: 550 var(--text-xs)/1.3 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums }
     .hud strong { color: var(--ink) }
     .hud-grp { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem }
-    .hud-pill { padding: .15rem .5rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line) }
+    .hud-pill { padding: .15rem .5rem; border-radius: 999px; background: var(--surface-2); border: var(--line-1, 1px) solid var(--line) }
     .hud-pill.live { background: var(--good-soft); color: var(--good-soft-on); border-color: transparent }
 
-    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1) }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1) }
     .controls input[type=search] { flex: 1 1 11rem }
-    .scrub-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .45rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); font: 500 var(--text-xs)/1.2 var(--font-mono); font-variant-numeric: tabular-nums }
+    .scrub-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; padding: .45rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); font: 500 var(--text-xs)/1.2 var(--font-mono); font-variant-numeric: tabular-nums }
     .scrub-bar input[type=range] { flex: 1 1 12rem; accent-color: var(--accent); margin: 0 }
 
-    .grid-wrap { border: 1px solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); overflow: auto; max-block-size: min(62dvh, 36rem); overscroll-behavior: contain; scrollbar-gutter: stable }
+    .grid-wrap { border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); overflow: auto; max-block-size: min(62dvh, 36rem); overscroll-behavior: contain; scrollbar-gutter: stable }
     table.mkt { width: 100%; min-inline-size: 54rem; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums }
     table.mkt caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-    table.mkt thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); border-bottom: 1px solid var(--line-strong); font: 650 11.5px/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-dim); white-space: nowrap }
+    table.mkt thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); border-bottom: var(--line-1, 1px) solid var(--line-strong); font: 650 var(--text-xs)/1.2 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-dim); white-space: nowrap }
     table.mkt thead th:has(> button) { padding: 0 }
-    table.mkt thead th > button { display: flex; align-items: center; justify-content: space-between; gap: .3rem; width: 100%; min-block-size: 32px; padding: .45rem .6rem; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; cursor: pointer }
+    table.mkt thead th > button { display: flex; align-items: center; justify-content: space-between; gap: .3rem; width: 100%; min-block-size: var(--hit-min, 34px); padding: .45rem .6rem; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; cursor: pointer }
     table.mkt thead th.num > button { justify-content: flex-end }
     table.mkt thead th > button:hover { background: var(--surface-3); color: var(--ink) }
     table.mkt thead th > button::after { content: '⇅'; opacity: .35; font-size: 11px }
-    table.mkt thead th[aria-sort="ascending"] > button { color: var(--accent) }
+    table.mkt thead th[aria-sort="ascending"] > button { color: var(--accent-ink, var(--accent)) }
     table.mkt thead th[aria-sort="ascending"] > button::after { content: '▲'; opacity: 1 }
-    table.mkt thead th[aria-sort="descending"] > button { color: var(--accent) }
+    table.mkt thead th[aria-sort="descending"] > button { color: var(--accent-ink, var(--accent)) }
     table.mkt thead th[aria-sort="descending"] > button::after { content: '▼'; opacity: 1 }
 
-    table.mkt tbody tr { content-visibility: auto; contain-intrinsic-block-size: auto 36px; border-bottom: 1px solid var(--line) }
+    table.mkt tbody tr { content-visibility: auto; contain-intrinsic-block-size: auto 36px; border-bottom: var(--line-1, 1px) solid var(--line) }
     table.mkt tbody tr:hover { background: var(--surface-2) }
-    table.mkt td { padding: .35rem .6rem; font-size: 13px; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    table.mkt td { padding: .35rem .6rem; font-size: var(--text-sm); vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
     table.mkt td.num, table.mkt th.num { text-align: right; font-family: var(--font-mono) }
 
     .star-btn { min-inline-size: 26px; min-block-size: 26px; padding: 0; border: 0; background: transparent; color: var(--ink-muted); font-size: 14px; line-height: 1; cursor: pointer }
     .star-btn[aria-pressed="true"] { color: var(--warn) }
-    .sym { font: 700 13px/1.2 var(--font-mono); color: var(--ink) }
+    .sym { font: 700 var(--text-sm)/1.2 var(--font-mono); color: var(--ink) }
     .sec-tag { display: inline-block; padding: .08rem .42rem; border-radius: 999px; font: 600 10.5px/1.2 var(--font-mono); background: var(--surface-2); color: var(--ink-dim) }
-    .chg { font-weight: 650; padding: .1rem .38rem; border-radius: 5px }
+    .chg { font-weight: 650; padding: .1rem .38rem; border-radius: calc(var(--radius-1) * .6) }
     .chg.up { background: var(--good-soft); color: var(--good-soft-on) }
     .chg.dn { background: var(--bad-soft); color: var(--bad-soft-on) }
     .vol-cell { background: linear-gradient(90deg, color-mix(in oklab, var(--accent) 16%, transparent) var(--vp, 0%), transparent var(--vp, 0%)) }
@@ -59,10 +59,10 @@
       @keyframes tick-up1 { from { background: color-mix(in oklab, var(--good) 24%, transparent) } }
       @keyframes tick-dn0 { from { background: color-mix(in oklab, var(--bad) 24%, transparent) } }
       @keyframes tick-dn1 { from { background: color-mix(in oklab, var(--bad) 24%, transparent) } }
-      tr[data-tick="up0"] td.px { animation: tick-up0 420ms ease-out }
-      tr[data-tick="up1"] td.px { animation: tick-up1 420ms ease-out }
-      tr[data-tick="dn0"] td.px { animation: tick-dn0 420ms ease-out }
-      tr[data-tick="dn1"] td.px { animation: tick-dn1 420ms ease-out }
+      tr[data-tick="up0"] td.px { animation: tick-up0 calc(var(--dur-slow, 280ms) * 1.5) ease-out }
+      tr[data-tick="up1"] td.px { animation: tick-up1 calc(var(--dur-slow, 280ms) * 1.5) ease-out }
+      tr[data-tick="dn0"] td.px { animation: tick-dn0 calc(var(--dur-slow, 280ms) * 1.5) ease-out }
+      tr[data-tick="dn1"] td.px { animation: tick-dn1 calc(var(--dur-slow, 280ms) * 1.5) ease-out }
     }
     @media (forced-colors: active) {
       .star-btn[aria-pressed="true"] { color: Highlight }
