@@ -530,6 +530,51 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert(pinHost.style.getPropertyValue('--bg').startsWith('light-dark('), 'auto mode applies live light-dark() CSS vars when supported')
   window.CSS = origCss
 
+  // Stage 1: Empathetic color engine, 5 multi-axis PROFILES, CVD guard, dirty-axis pinned overrides, diagnose/harmonize & CSS-first OS empathy
+  assert(cssText.includes('@media (prefers-reduced-transparency:reduce)'), 'panel CSS includes prefers-reduced-transparency fallback')
+  for (const prof of ['balanced', 'focused', 'calm', 'editorial', 'clarity']) {
+    for (const mode of ['light', 'dark']) {
+      const th = window.dmStyle.deriveTheme({ seed: '#2563eb', mode, profile: prof })
+      const tv = window.dmStyle.valsToVars(th)
+      const diag = window.dmStyle.diagnose(th)
+      assert.strictEqual(diag.ok, true, `${prof}/${mode} passes all perceptual diagnostics: ${diag.issues.map((i) => i.id).join(',')}`)
+      const lineLc = window.dmStyle.contrastInfo(tv['--line'], tv['--surface-1']).absLc
+      assert(lineLc >= 12, `${prof}/${mode} hairline --line clears APCA >= 12 (got ${lineLc})`)
+      const gbDeut = window.dmStyle.cvdDeltaE(tv['--good'], tv['--bad'], 'deutan')
+      assert(gbDeut >= 0.08, `${prof}/${mode} good/bad deuteranopia ΔE >= 0.08 (got ${gbDeut})`)
+      assert(tv['--accent-ink'] && tv['--leading-body'] && tv['--measure'] && tv['--hit-min'] && tv['--motion-scale'], `${prof}/${mode} emits coupled ergonomic tokens`)
+    }
+  }
+  const yellowTheme = window.dmStyle.deriveTheme({ seed: 'oklch(82% 0.17 95)', mode: 'light' })
+  assert(window.dmStyle.parseOklch(yellowTheme.toneAccent).L >= 0.75, 'yellow brand seed stays golden instead of muddy olive')
+  const monoTheme = window.dmStyle.deriveTheme({ seed: 'oklch(50% 0 0)', mode: 'light' })
+  assert.strictEqual(window.dmStyle.parseOklch(monoTheme.toneAccent).C, 0, 'monochrome seed stays pure achromatic')
+
+  // Dirty-axis patchMeta + setToken pinned overrides + applyProfile
+  let custom = window.dmStyle.setToken(window.dmStyle.initVals(), 'toneBg', 'oklch(96% 0.01 85)')
+  custom = window.dmStyle.setToken(custom, 'radius2', 1.25)
+  custom.appKeep = '#ff00aa'
+  const afterFont = window.dmStyle.patchMeta(custom, { fontPair: 'editorial', motion: 'serene' })
+  assert.strictEqual(afterFont.toneBg, 'oklch(96% 0.01 85)', 'non-color patchMeta preserves pinned toneBg')
+  assert.strictEqual(afterFont.radius2, 1.25, 'non-radius patchMeta preserves pinned radius2')
+  const afterProf = window.dmStyle.applyProfile(afterFont, 'focused', { keepPins: true })
+  assert.strictEqual(afterProf.profile, 'focused')
+  assert.strictEqual(afterProf.toneBg, 'oklch(96% 0.01 85)', 'applyProfile(keepPins:true) preserves pinned toneBg')
+  assert.strictEqual(afterProf.radius2, 1.25, 'applyProfile(keepPins:true) preserves pinned radius2')
+  assert.strictEqual(afterProf.appKeep, '#ff00aa', 'applyProfile preserves appDefs keys')
+
+  // diagnose() + harmonize() heal glare, low contrast, CVD collision, and cramped text scale
+  const broken = { ...window.dmStyle.initVals(), mode: 'dark', toneBg: 'oklch(0% 0 0)', toneInk: 'oklch(100% 0 0)', toneGood: 'oklch(55% 0.14 152)', toneBad: 'oklch(56% 0.17 25)', density: 'compact', textScale: 1.25, appKeep: 'ok' }
+  const bDiag = window.dmStyle.diagnose(broken)
+  assert.strictEqual(bDiag.ok, false)
+  assert(bDiag.issues.some((i) => i.id === 'dark-halation') && bDiag.issues.some((i) => i.id === 'cvd-status') && bDiag.issues.some((i) => i.id === 'ergo-fit'), 'diagnose flags halation, CVD collision, and cramped text scale')
+  const healed = window.dmStyle.harmonize(broken)
+  assert.strictEqual(window.dmStyle.diagnose(healed).ok, true, 'harmonize heals all flagged issues cleanly')
+  assert.strictEqual(healed.appKeep, 'ok', 'harmonize preserves appDefs keys')
+
+  // CSS-first OS empathy blocks in dual export
+  assert(dualCss.includes('@media (prefers-reduced-motion: reduce)') && dualCss.includes('@media (prefers-reduced-transparency: reduce)') && dualCss.includes('@media (prefers-contrast: more)') && dualCss.includes('@media (pointer: coarse)'), 'dual export emits OS empathy media queries')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)
