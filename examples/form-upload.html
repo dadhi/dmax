@@ -43,7 +43,7 @@
       <div class="row" data-m-ex:.inert@_pub.busy>
         <button type="submit" name="intent" value="draft">Save Draft</button>
         <button type="submit" name="intent" value="publish" class="primary">Publish Now</button>
-        <span role="status" style="color:var(--muted);font-size:13px" data-m-ex:.@_pub.busy="val ? 'Uploading…' : ''"></span>
+        <span role="status" style="color:var(--muted);font-size:var(--text-xs)" data-m-ex:.@_pub.busy="val ? 'Uploading…' : ''"></span>
       </div>
     </form>
 
@@ -86,7 +86,7 @@
     let nextId = 1
 
     const renderPosts = () => `<ul id="posts">${posts.map((p) =>
-      `<li id="post-${p.id}"><div class="row" style="justify-content:space-between"><strong>${esc(p.title)}</strong><span class="badge ${p.intent === 'publish' ? 'published' : ''}">${p.intent === 'publish' ? 'Published' : 'Draft'} · #${esc(p.tag || 'untagged')}</span></div><span style="font-size:13.5px;color:var(--muted)">${esc(p.notes)}</span><span style="font-size:12px;color:var(--muted)">Files: ${p.files.length ? p.files.map((f) => `${esc(f.name)} (${f.size} B)`).join(', ') : 'none'}</span></li>`
+      `<li id="post-${p.id}"><div class="row" style="justify-content:space-between"><strong>${esc(p.title)}</strong><span class="badge ${p.intent === 'publish' ? 'published' : ''}">${p.intent === 'publish' ? 'Published' : 'Draft'} · #${esc(p.tag || 'untagged')}</span></div><span style="font-size:var(--text-sm);color:var(--muted)">${esc(p.notes)}</span><span style="font-size:var(--text-xs);color:var(--muted)">Files: ${p.files.length ? p.files.map((f) => `${esc(f.name)} (${f.size} B)`).join(', ') : 'none'}</span></li>`
     ).join('')}</ul>`
 
     const LAG = +new URLSearchParams(location.search).get('ms') || 80

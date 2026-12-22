@@ -37,7 +37,7 @@
     .code-card { border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); overflow: hidden; background: var(--surface-2) }
     .code-hd { display: flex; align-items: center; justify-content: space-between; padding: .3rem .65rem; border-bottom: var(--line-1, 1px) solid var(--line); font: 600 11px/1 var(--font-mono); color: var(--ink-dim) }
     .code-card pre { margin: 0; border: 0; border-radius: 0; background: transparent }
-    .copy-btn { padding: .18rem .5rem; font-size: 11px; min-block-size: 24px }
+    .copy-btn { padding: .18rem .5rem; font-size: var(--text-xs); min-block-size: max(24px, calc(var(--hit-min, 34px) - 8px)) }
     .turn-foot { font: 500 11px/1.2 var(--font-mono); color: var(--ink-muted); font-variant-numeric: tabular-nums }
 
     .jump-btn { position: absolute; right: 1rem; bottom: 5.5rem; z-index: 5; font-size: var(--text-xs); box-shadow: var(--shadow-2); background: var(--surface-1) }

@@ -44,7 +44,7 @@
     .cmdk-opt-d { font-size: var(--text-xs); color: var(--ink-dim) }
     .cmdk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .85rem; border-top: var(--line-1, 1px) solid var(--line); background: var(--surface-2); font: 500 11px/1.2 var(--font-mono); color: var(--ink-dim) }
 
-    .cmdk-esc { padding: .2rem .5rem; font: 600 11.5px/1.2 var(--font-mono); border-radius: var(--radius-1); min-block-size: 28px }
+    .cmdk-esc { padding: .2rem .5rem; font: 600 var(--text-xs)/1.2 var(--font-mono); border-radius: var(--radius-1); min-block-size: max(28px, calc(var(--hit-min, 34px) - 6px)) }
     [data-density="compact"] .ws-card { padding: .65rem .8rem }
     [data-density="compact"] .hero-bar { padding: .5rem .7rem }
     [data-density="compact"] .cmd-log li { padding: .22rem .45rem }

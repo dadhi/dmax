@@ -14,12 +14,12 @@
     li:last-child { border-bottom: 0 }
     li span { flex: 1 }
     li[data-done] span { color: var(--ink-dim); text-decoration: line-through }
-    li button { min-inline-size: 28px; min-block-size: 28px; padding: .2rem .5rem; display: inline-grid; place-items: center }
+    li button { min-inline-size: max(28px, calc(var(--hit-min, 34px) - 6px)); min-block-size: max(28px, calc(var(--hit-min, 34px) - 6px)); padding: .2rem .5rem; display: inline-grid; place-items: center }
     li button[aria-pressed]::before { content: '○' }
     li button[aria-pressed=true]::before { content: '✓' }
     #todos p { font-variant-numeric: tabular-nums; margin: .75rem 0 .5rem; font-size: var(--text-sm) }
     .filters { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .75rem }
-    .filters a { display: inline-flex; align-items: center; min-block-size: 28px; padding: .2rem .65rem; border-radius: var(--radius-1); text-decoration: none; font-size: var(--text-sm); color: var(--ink-dim) }
+    .filters a { display: inline-flex; align-items: center; min-block-size: max(28px, calc(var(--hit-min, 34px) - 6px)); padding: .2rem .65rem; border-radius: var(--radius-1); text-decoration: none; font-size: var(--text-sm); color: var(--ink-dim) }
     .filters a:hover { background: var(--surface-2); color: var(--ink) }
     /* the filter: one signal sets main[data-filter], two rules hide rows */
     main[data-filter=active] li[data-done], main[data-filter=done] li:not([data-done]) { display: none }

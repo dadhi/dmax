@@ -47,8 +47,8 @@
         <dm-graph-island id="code-map" active-node="auth" tick="0"
           data-m-ex:selected-node@.node-select="detail"></dm-graph-island>
         <div class="card" style="padding:.85rem">
-          <strong style="font-size:14px">Server-Morphed Inspector</strong>
-          <p style="font-size:13px;margin:.2rem 0 .4rem">Re-rendered by the server on every tick while the SVG island beside it stays untouched.</p>
+          <strong style="font-size:var(--text-sm)">Server-Morphed Inspector</strong>
+          <p style="font-size:var(--text-xs);margin:.2rem 0 .4rem">Re-rendered by the server on every tick while the SVG island beside it stays untouched.</p>
           <div class="kpi">
             <div><small>Server tick</small><strong id="kpi-tick">0</strong></div>
             <div><small>Server focus</small><strong id="kpi-focus">auth</strong></div>
@@ -77,7 +77,7 @@
         <button type="button" data-m-ex@.click="window.injectServerFragment()">Simulate Server HTML Patch into Host</button>
       </div>
       <dm-inspector id="insp" filter="api">
-        <div id="insp-body" style="font-size:13.5px;color:var(--muted)">Initial slot content · live <code>wc.filter</code>: <strong data-m-ex:.="wc.filter"></strong></div>
+        <div id="insp-body" style="font-size:var(--text-sm);color:var(--muted)">Initial slot content · live <code>wc.filter</code>: <strong data-m-ex:.="wc.filter"></strong></div>
       </dm-inspector>
     </section>
 
@@ -254,8 +254,8 @@
           <dm-graph-island id="code-map" active-node="${active}" tick="${tickCount}"
             data-m-ex:selected-node@.node-select="detail"></dm-graph-island>
           <div class="card" style="padding:.85rem">
-            <strong style="font-size:14px">Server-Morphed Inspector</strong>
-            <p style="font-size:13px;margin:.2rem 0 .4rem">Re-rendered by the server on every tick while the SVG island beside it stays untouched.</p>
+            <strong style="font-size:var(--text-sm)">Server-Morphed Inspector</strong>
+            <p style="font-size:var(--text-xs);margin:.2rem 0 .4rem">Re-rendered by the server on every tick while the SVG island beside it stays untouched.</p>
             <div class="kpi">
               <div><small>Server tick</small><strong id="kpi-tick">${tickCount}</strong></div>
               <div><small>Server focus</small><strong id="kpi-focus">${active}</strong></div>
@@ -276,7 +276,7 @@
     let patchNo = 0
     window.injectServerFragment = () => {
       patchNo++
-      applyDmaxPatchElements({ elements: `<div id="insp-body" style="font-size:13.5px">Server patch #${patchNo} · live <code>wc.filter</code> = <strong data-m-ex:.="(wc.filter || '(empty)').toUpperCase()"></strong></div>` })
+      applyDmaxPatchElements({ elements: `<div id="insp-body" style="font-size:var(--text-sm)">Server patch #${patchNo} · live <code>wc.filter</code> = <strong data-m-ex:.="(wc.filter || '(empty)').toUpperCase()"></strong></div>` })
     }
 
     // 4. Draggable floating note using setup(host, ctx)

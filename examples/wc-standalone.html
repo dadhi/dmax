@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="./theme.css">
   <style>
     :root { --ex-max: 68rem; }
-    main { display: grid; gap: 1.25rem; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .85rem; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: .85rem; }
     .counter-box { display: grid; gap: .5rem; padding: .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); }
     .counter-val { font-size: var(--text-xl, 1.45rem); font-weight: 700; font-variant-numeric: tabular-nums; }
     .anti { border-left: 3px solid var(--warn); padding-left: .85rem; }
@@ -45,7 +45,7 @@
           <button type="button" data-m-ex:.aria-label="'Increase ' + (wc.label || 'counter')" data-m-ex:_wc.count@.click="wc.count + wc.step">+</button>
           <span style="color:var(--muted)" data-m-ex:.="'(×10 = ' + (wc.count * 10) + ')'"></span>
         </div>
-        <div class="slot-body" style="font-size:13px;color:var(--muted)"><slot>Default slot fallback</slot></div>
+        <div class="slot-body" style="font-size:var(--text-xs);color:var(--muted)"><slot>Default slot fallback</slot></div>
       </div>
     </template>
 
@@ -134,11 +134,11 @@
       <p>Light-DOM components work in native <code>&lt;form&gt;</code> for free. When a component genuinely needs Shadow DOM encapsulation <em>and</em> form submission, opt in with <code>{ mode: 'open', delegatesFocus: true, formAssociated: true }</code>.</p>
       <form id="demo-form" class="row" style="align-items:flex-end"
         data-m-ex:form-out@.submit^prevent="JSON.stringify(Object.fromEntries(new FormData(el).entries()))">
-        <label style="display:grid;gap:.2rem;font-size:13px">
+        <label style="display:grid;gap:.2rem;font-size:var(--text-xs)">
           Native Light-DOM input
           <input name="owner" value="alice">
         </label>
-        <label style="display:grid;gap:.2rem;font-size:13px">
+        <label style="display:grid;gap:.2rem;font-size:var(--text-xs)">
           Form-associated Shadow WC
           <dm-tag-input name="tag" value="hypermedia"></dm-tag-input>
         </label>
@@ -152,6 +152,7 @@
     <section class="card">
       <h2>5. Why We Intentionally Skip Tier 3 (Design Boundaries)</h2>
       <p>Every feature below was evaluated against Lit, Datastar Rocket, and Enhance and deliberately kept out of <code>dmax</code> core. Keeping them out keeps <code>dmax</code> small (~21 KB brotli), zero-build, and hypermedia-first:</p>
+      <div class="table-wrap">
       <table>
         <thead>
           <tr><th scope="col">Skipped Tier 3 idea</th><th scope="col">Why we do not build it</th><th scope="col">Optimal dmax pattern instead</th></tr>
@@ -179,6 +180,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
       <div class="good-note" style="margin-top:.85rem">
         <strong>Zero-WC scoped row demo (plain HTML + <code>data-m-si:_wc</code> + <code>data-m-sh^hidden</code>):</strong>
         <div class="row" style="margin-top:.45rem">

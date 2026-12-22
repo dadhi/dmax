@@ -7,13 +7,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <link rel="stylesheet" href="./theme.css" />
   <style>
-    :root {
-      --line-1: 1px;
-      --line-2: 2px;
-      --size-cell: 4.5rem;
-      --size-wrap: 72rem;
-      --ex-max: 72rem;
-    }
+    :root { --ex-max: 72rem; }
 
     #m-ex-cel {
       min-block-size: 100dvb;
@@ -43,6 +37,7 @@
       }
       & > main {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-4);
         padding-block: var(--space-3) var(--space-4);
       }
@@ -59,13 +54,14 @@
       border-radius: var(--radius-3);
       padding: var(--space-4);
       box-shadow: var(--shadow-1);
+      min-inline-size: 0;
     }
 
     #mx-controls {
       & > p { margin-top: var(--space-2); }
       & .note {
         color: var(--muted);
-        font-size: .95rem;
+        font-size: var(--text-sm);
         padding: var(--space-3) var(--space-4);
         background: color-mix(in oklab, var(--panel-2) 65%, var(--panel));
         border-inline-start: .25rem solid var(--line-strong);
@@ -78,14 +74,16 @@
         align-items: end;
         margin-top: var(--space-4);
       }
-      & label { display: grid; gap: var(--space-1); }
-      & input { inline-size: 11rem; }
+      & label { display: grid; gap: var(--space-1); max-inline-size: 100%; }
+      & input { inline-size: min(11rem, 100%); }
+      & .field-accent { max-inline-size: 100%; }
       & .field-accent > span { display: block; }
       & .field-accent > div {
         display: grid;
         grid-template-columns: 2.75rem minmax(0, 1fr);
         gap: var(--space-2);
         align-items: center;
+        max-inline-size: 100%;
       }
       & .field-accent small { color: var(--muted); }
       & .field-accent input[type='color'] {
@@ -201,6 +199,7 @@
         border-radius: var(--radius-2);
         padding: var(--space-4);
         background: var(--surface-2);
+        min-inline-size: 0;
       }
       & h3,
       & h4,
