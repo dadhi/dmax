@@ -19,8 +19,8 @@
     }
 
     .wrap { inline-size: min(calc(100% - var(--space-5) * 2), var(--size-wrap)); margin-inline: auto; }
-    .stack-2 { display: grid; gap: var(--space-2); }
-    .stack-3 { display: grid; gap: var(--space-3); }
+    .stack-2 { display: grid; gap: var(--space-2); min-inline-size: 0; }
+    .stack-3 { display: grid; gap: var(--space-3); min-inline-size: 0; }
     .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     .spread { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
     .xs { font-size: var(--text-xs); }
@@ -87,6 +87,14 @@
     .sample-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
     .sample-btn img { display: block; inline-size: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: calc(var(--radius-1) * .55); }
     .sample-btn span { font-size: 11.5px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .profile-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+    .profile-card { display: grid; gap: .2rem; padding: .5rem .6rem; border-radius: var(--radius-1); border: var(--line-1) solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; text-align: left; transition: border-color var(--dur-fast), transform var(--dur-fast); }
+    .profile-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .profile-card[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-on); box-shadow: 0 0 0 1px var(--accent); }
+    .profile-card strong { font-size: 12px; }
+    .profile-card small { font-size: 10.5px; color: var(--ink-dim); line-height: 1.25; }
+    .profile-card[aria-pressed='true'] small { color: inherit; opacity: .85; }
+    @media (max-width: 44rem) { .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
     .seg-group { display: inline-grid; grid-auto-flow: column; gap: 3px; padding: 3px; border-radius: var(--radius-1); background: var(--surface-2); border: var(--line-1) solid var(--line); }
     .seg-btn { padding: .35rem .7rem; border: 0; border-radius: calc(var(--radius-1) * .72); background: transparent; color: var(--ink-dim); font: 500 var(--text-xs)/1.2 var(--font-sans); cursor: pointer; }
@@ -126,10 +134,10 @@
     .sem-card span { font: 600 var(--text-sm)/1.2 var(--font-sans); }
     .sem-card code { font-size: 11px; opacity: .88; }
 
-    .type-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-block-end: var(--space-2); border-block-end: var(--line-1) solid var(--line); }
+    .type-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-block-end: var(--space-2); border-block-end: var(--line-1) solid var(--line); }
     .type-row:last-child { border-block-end: 0; padding-block-end: 0; }
-    .space-row { display: grid; grid-template-columns: 5.5rem 1fr auto; align-items: center; gap: var(--space-3); font-size: var(--text-xs); }
-    .space-bar { block-size: .7rem; border-radius: 999px; background: var(--accent); opacity: .85; }
+    .space-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); font-size: var(--text-xs); }
+    .space-bar { block-size: .7rem; max-inline-size: 100%; border-radius: 999px; background: var(--accent); opacity: .85; }
     .elev-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
     .elev-card { padding: var(--space-4); border-radius: var(--radius-2); background: var(--surface-1); border: var(--line-1) solid var(--line); display: grid; gap: .25rem; }
 
@@ -157,13 +165,13 @@
     }
     @media (forced-colors: active) {
       .swatch-dot, .ramp-cell, .contrast-sample, .bar-fill, .brand-dot { forced-color-adjust: none; }
-      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
+      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'], .profile-card[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
     }
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
 
-    @media (max-width: 56rem) { .workbench, .specimen-grid, .ref-grid, .guide-grid, .tier-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 56rem) { .workbench, .specimen-grid, .ref-grid, .guide-grid, .tier-grid { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 44rem) { .ramp-row { grid-template-columns: repeat(6, minmax(0, 1fr)); } .elev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 34rem) { .preview-stage, .kpi-row, .control-grid, .contrast-grid { grid-template-columns: 1fr; } .sample-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 34rem) { .preview-stage, .kpi-row, .control-grid, .contrast-grid { grid-template-columns: minmax(0, 1fr); } .sample-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   </style>
 </head>
 <body>
@@ -187,8 +195,8 @@
       <p class="lead">Drop a product photo or choose a studio scene below. <code>dm-style.js</code> clusters dominant colors in OKLab, derives harmonized 12-step ramps and subtly brand-tinted neutrals, calibrates APCA foreground ink automatically, and exports clean <code>:root</code> CSS custom properties.</p>
       <div class="row-wrap">
         <span class="pill accent" data-m-ex:.@style="dmStyle.contrastBadge(val)"></span>
-        <span class="pill" data-m-ex:.@style="'Polarity: ' + ((val && val.mode) || 'light') + ' · Harmony: ' + ((val && val.harmony) || 'auto')"></span>
-        <span class="pill" data-m-ex:.@style="'Type: ' + ((dmStyle.FONT_PAIRS[(val && val.fontPair) || 'studio'] || dmStyle.FONT_PAIRS.studio).label)"></span>
+        <span class="pill" data-m-ex:.@style="'Mood: ' + ((dmStyle.PROFILES[(val && val.profile) || 'balanced'] || dmStyle.PROFILES.balanced).label) + ' · ' + ((val && val.mode) || 'light')"></span>
+        <span class="pill" data-m-ex:.@style="'Type: ' + ((dmStyle.FONT_PAIRS[(val && val.fontPair) || 'studio'] || dmStyle.FONT_PAIRS.studio).label) + ' · Motion: ' + ((val && val.motion) || 'balanced')"></span>
       </div>
     </header>
 
@@ -230,6 +238,20 @@
           </div>
 
           <div class="controls-stack">
+            <div class="stack-2">
+              <div class="spread">
+                <span class="dim xs">Empathetic Mood Profiles — couples color, contrast, spacing, hit targets, surface depth &amp; motion:</span>
+                <button type="button" class="btn sm soft" id="harmonize-btn" hidden data-m-sh^hidden@style="!dmStyle.diagnose(val).ok" data-m-ex:style@.click="dmStyle.harmonize(dm.style)">Harmonize hints</button>
+              </div>
+              <div class="profile-grid" role="group" aria-label="Empathetic mood profiles">
+                <button type="button" class="profile-card" id="prof-balanced" data-m-ex:.aria-pressed@style="((val && val.profile) || 'balanced') === 'balanced' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'balanced')"><strong>Balanced</strong><small>Everyday studio</small></button>
+                <button type="button" class="profile-card" id="prof-focused" data-m-ex:.aria-pressed@style="(val && val.profile) === 'focused' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'focused')"><strong>Focus</strong><small>Compact · crisp</small></button>
+                <button type="button" class="profile-card" id="prof-calm" data-m-ex:.aria-pressed@style="(val && val.profile) === 'calm' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'calm')"><strong>Calm</strong><small>Low-glare · spa</small></button>
+                <button type="button" class="profile-card" id="prof-editorial" data-m-ex:.aria-pressed@style="(val && val.profile) === 'editorial' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'editorial')"><strong>Editorial</strong><small>Warm paper · 62ch</small></button>
+                <button type="button" class="profile-card" id="prof-clarity" data-m-ex:.aria-pressed@style="(val && val.profile) === 'clarity' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'clarity')"><strong>Clarity</strong><small>High-contrast · still</small></button>
+              </div>
+            </div>
+
             <div class="spread">
               <div class="stack-2">
                 <span class="dim xs">Polarity</span>
@@ -250,6 +272,42 @@
             </div>
 
             <div class="control-grid">
+              <label class="field"><span>Contrast Comfort</span>
+                <select id="contrast-select" data-m-ex:.value@style="(val && val.contrast) || 'balanced'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { contrast: val })">
+                  <option value="soft">Soft (Glare-free)</option>
+                  <option value="balanced">Balanced (Standard)</option>
+                  <option value="high">High Clarity</option>
+                </select>
+              </label>
+
+              <label class="field"><span>Neutral Atmosphere</span>
+                <select id="neutral-select" data-m-ex:.value@style="(val && val.neutral) || 'auto'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { neutral: val })">
+                  <option value="auto">Auto (Safe Radix Anchor)</option>
+                  <option value="warm">Warm Paper</option>
+                  <option value="cool">Cool Slate</option>
+                  <option value="pure">Pure Achromatic</option>
+                  <option value="brand">Raw Brand Hue</option>
+                </select>
+              </label>
+
+              <label class="field"><span>Surface Materiality</span>
+                <select id="surface-select" data-m-ex:.value@style="(val && val.surface) || 'elevated'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { surface: val })">
+                  <option value="flat">Flat (Crisp Hairlines)</option>
+                  <option value="layered">Layered (Soft Tonal)</option>
+                  <option value="elevated">Elevated (Shadows)</option>
+                  <option value="frosted">Frosted (Glass)</option>
+                </select>
+              </label>
+
+              <label class="field"><span>Motion Temperament</span>
+                <select id="motion-select" data-m-ex:.value@style="(val && val.motion) || 'balanced'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { motion: val })">
+                  <option value="snappy">Snappy (0.65×)</option>
+                  <option value="balanced">Balanced (1.0×)</option>
+                  <option value="serene">Serene (1.5×)</option>
+                  <option value="still">Still (0ms)</option>
+                </select>
+              </label>
+
               <label class="field"><span>Color Harmony</span>
                 <select id="harmony-select" data-m-ex:.value@style="(val && val.harmony) || 'auto'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { harmony: val })">
                   <option value="auto">Auto (Image-guided)</option>
@@ -271,13 +329,13 @@
               </label>
 
               <label class="field">
-                <span class="field-val"><span>Vividness (Chroma)</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
+                <span class="field-val"><span>Color Energy</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
                 <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style="String((val && val.vividness) || 1)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
               </label>
 
               <label class="field">
-                <span class="field-val"><span>Neutral Hue Tint</span><code data-m-ex:.@style="Number((val && val.tint != null) ? val.tint : 0.009).toFixed(3)"></code></span>
-                <input id="tint-range" type="range" min="0" max="0.022" step="0.001" data-m-ex:.value@style="String((val && val.tint != null) ? val.tint : 0.009)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { tint: +val })">
+                <span class="field-val"><span>Text Size</span><code data-m-ex:.@style="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span>
+                <input id="scale-range" type="range" min="0.88" max="1.22" step="0.02" data-m-ex:.value@style="String((val && val.textScale) || 1)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { textScale: +val })">
               </label>
 
               <label class="field"><span>Corner Geometry</span>
@@ -300,7 +358,7 @@
             </div>
 
             <div class="stack-2">
-              <span class="dim xs">Live APCA Lc &amp; WCAG 2.1 Contrast Verification</span>
+              <span class="dim xs">Live APCA Lc, Anti-Halation &amp; Machado CVD Verification</span>
               <div class="contrast-grid" id="contrast-scorecard"></div>
             </div>
           </div>
@@ -593,17 +651,18 @@
       buildRamp(neutralRamp, 'neutral'); buildRamp(primaryRamp, 'primary')
 
       const scorecardEl = $('contrast-scorecard'), rolesEl = $('semantic-roles')
-      const PAIRS = [['Body / Canvas', '--ink', '--bg'], ['Muted / Surface', '--ink-dim', '--surface-1'], ['Accent Button', '--accent-on', '--accent'], ['Secondary Pill', '--secondary-on', '--secondary']]
+      const PAIRS = [['Body / Canvas', '--ink', '--bg'], ['Accent Button', '--accent-on', '--accent'], ['Accent Link', '--accent-ink', '--surface-1']]
       const ROLES = [['Primary Accent', '--accent', '--accent-on'], ['Secondary', '--secondary', '--secondary-on'], ['Tertiary', '--tertiary', '--tertiary-on'], ['Success', '--good', '--good-on'], ['Warning', '--warn', '--warn-on'], ['Danger', '--bad', '--bad-on']]
 
       const hasNativeContrast = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('color', 'contrast-color(red)')
       const updateDynamicMetrics = (vars) => {
         if (!vars) return
         if (!hasNativeContrast) for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
+        const cvdDeut = +dmStyle.cvdDeltaE(vars['--good'], vars['--bad'], 'deutan').toFixed(3)
         scorecardEl.innerHTML = PAIRS.map(([name, fg, bg]) => {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
           return `<div class="contrast-card"><span class="contrast-sample" style="background:${vars[bg]};color:${vars[fg]}">Aa</span><div class="contrast-meta"><strong>${name}</strong><span>Lc ${c.absLc} · ${c.ratio}:1</span></div><span class="pill ${c.ratio >= 4.5 ? 'good' : 'warn'}">${c.grade}</span></div>`
-        }).join('')
+        }).join('') + `<div class="contrast-card"><span class="contrast-sample" style="background:linear-gradient(135deg,${vars['--good']} 50%,${vars['--bad']} 50%);color:#fff">±</span><div class="contrast-meta"><strong>CVD Good ↔ Bad</strong><span>Deutan ΔE ${cvdDeut}</span></div><span class="pill ${cvdDeut >= 0.08 ? 'good' : 'warn'}">${cvdDeut >= 0.08 ? 'Clear' : 'Close'}</span></div>`
         rolesEl.replaceChildren()
         for (const [name, bg, fg] of ROLES) {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])

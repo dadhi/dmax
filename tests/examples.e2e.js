@@ -466,6 +466,10 @@ const pages = {
     assert($('#inline-demo-mount demo-viz-panel'), 'Recipe B mounts live inline toolbar demo')
     $('#export-dual-btn').click()
     await until(() => $('#export-preview').textContent.includes('light-dark('))
+    $('#prof-calm').click()
+    await until(() => window.dm.style.profile === 'calm' && document.documentElement.style.getPropertyValue('--hit-min') === '44px')
+    $('#prof-focused').click()
+    await until(() => window.dm.style.profile === 'focused' && document.documentElement.style.getPropertyValue('--motion-scale') === '0.65')
     p.finish()
   },
 

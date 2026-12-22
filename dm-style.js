@@ -817,6 +817,22 @@
     return cur
   }
 
+  const unpinToken = (vals, key) => {
+    const cur = { ...initVals(defs), ...(vals || {}) }
+    const pins = Array.isArray(cur.pinned) ? cur.pinned.filter((k) => k !== key) : []
+    const next = { ...cur, pinned: pins }
+    const derived = deriveTheme({
+      seed: cur.toneAccent, mode: cur.mode, profile: cur.profile, harmony: cur.harmony,
+      neutral: cur.neutral, contrast: cur.contrast, surface: cur.surface, motion: cur.motion,
+      textScale: cur.textScale, vividness: cur.vividness, tint: cur.tint,
+      density: cur.density, radiusPreset: cur.radiusPreset, fontPair: cur.fontPair,
+      secondaryHue: cur.secondaryHue, tertiaryHue: cur.tertiaryHue
+    })
+    if (key in derived) next[key] = derived[key]
+    if (!pins.length) delete next.pinned
+    return next
+  }
+
   const applyProfile = (vals, profileId, opts = {}) => {
     const P = PROFILES[profileId]
     if (!P) return vals || initVals(defs)
@@ -991,18 +1007,42 @@
     .c-pill[data-level="bad"]{color:var(--bad,#b91c1c);background:var(--_bg2);background:color-mix(in oklab,var(--bad,#b91c1c) 15%,var(--_bg));border-color:var(--bad,#b91c1c);border-color:color-mix(in oklab,var(--bad,#b91c1c) 55%,var(--_ln));font-weight:650}
     .c-pill[data-level="bad"]::before{content:"✕"}
     .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
-    .tools button,.mode-btn,.chip-btn,.pre-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
-    .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover{border-color:var(--_ac)}
+    .tools button,.mode-btn,.chip-btn,.pre-btn,.fix-btn,.drift-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
+    .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover,.fix-btn:hover,.drift-btn:hover{border-color:var(--_ac)}
+    .fix-btn{background:var(--_ac);color:var(--_acon);border-color:transparent;padding:2px 7px;min-block-size:22px;font-size:10.5px;font-weight:600}
+    .mood-sec{margin-top:9px;padding-top:8px;border-top:1px solid var(--_ln);display:grid;gap:7px}
+    .mood-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+    .mood-btn{display:grid;gap:3px;justify-items:center;padding:5px 2px;border:1px solid var(--_ln);border-radius:7px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:10px;font-weight:550;line-height:1.1;text-align:center}
+    .mood-btn:hover{border-color:var(--_ac)}
+    .mood-btn[aria-pressed='true']{border-color:var(--_ac);background:color-mix(in oklab,var(--_ac) 12%,var(--_bg));box-shadow:0 0 0 1px var(--_ac)}
+    .mood-sw{display:block;inline-size:22px;block-size:8px;border-radius:999px;border:1px solid color-mix(in oklab,var(--_ink) 18%,transparent)}
+    .brand-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .brand-dots{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    .brand-lbl{font-size:10.5px;color:var(--_dim);font-weight:550}
+    .b-dot{inline-size:18px;block-size:18px;border-radius:999px;border:1.5px solid var(--_bg);box-shadow:0 0 0 1px var(--_lns);cursor:pointer;padding:0;flex:none}
+    .b-dot:hover{transform:scale(1.12)}
+    .b-pick{inline-size:20px;block-size:20px;border-radius:999px}
+    .drift-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:7px;border:1px solid var(--_ln);background:var(--_bg2);font-size:10.5px;color:var(--_dim)}
+    .drift-bar[hidden]{display:none}
+    .drift-act{display:inline-flex;gap:4px;flex:none}
+    .drift-btn{min-block-size:22px;padding:2px 7px;font-size:10.5px}
+    .drift-btn.pri{background:var(--_ac);color:var(--_acon);border-color:transparent}
+    .scent{font-size:9.5px;font-weight:450;text-transform:none;letter-spacing:0;color:var(--_dim);margin-inline-start:auto;margin-inline-end:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .unpin{display:inline-grid;place-items:center;min-inline-size:20px;min-block-size:20px;padding:0;border:1px solid var(--_ln);border-radius:4px;background:var(--_bg2);color:var(--_dim);font-size:11px;cursor:pointer;flex:none}
+    .unpin:hover{border-color:var(--_ac);color:var(--_ink)}
+    .unpin[hidden]{display:none}
+    .diag-line{font:500 10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);margin-bottom:8px;padding:5px 7px;border-radius:6px;background:var(--_bg2);border:1px solid var(--_ln)}
     .group,details.sec{margin-top:10px;padding-top:9px;border-top:1px solid var(--_ln)}
     .group h3,.sub-group h4,details.sec>summary{font-size:10px;font-weight:650;color:var(--_dim);text-transform:uppercase;letter-spacing:.06em}
     .group h3,.sub-group h4{margin-bottom:7px}
     .sub-group{margin-top:9px;padding-top:8px;border-top:1px solid var(--_ln);border-top-color:color-mix(in oklab,var(--_ln) 70%,transparent)}
     details.sec>summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-block-size:24px;padding:2px 0;user-select:none}
-    details.sec>summary::after{content:'▸';font-size:10px}
+    details.sec>summary::after{content:'▸';font-size:10px;flex:none}
     details.sec[open]>summary::after{transform:rotate(90deg)}
     details.sec[open]>summary{margin-bottom:8px;color:var(--_ink)}
     .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
     .ctl{display:grid;gap:3px;font-size:11px;color:var(--_dim)}
+    .ctl-row{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
     .ctl select,.app-sel{min-block-size:26px;padding:4px 6px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg);color:var(--_ink);font-size:11.5px}
     .app-sel{inline-size:100%}
     .promo{display:grid;gap:6px;margin-bottom:8px}
@@ -1016,8 +1056,9 @@
     .pre-del:hover{color:var(--_ink);border-color:var(--_ac)}
     .pre-add{padding:3px 7px;border-style:dashed;color:var(--_dim)}
     .img-row{display:grid;gap:6px;margin-top:8px}
-    .img-drop{display:flex;align-items:center;justify-content:center;gap:5px;min-block-size:28px;padding:6px 9px;border:1px dashed var(--_lns);border-radius:7px;background:var(--_bg2);cursor:pointer;font-size:11px}
-    .img-drop input{display:none}
+    .img-drop{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-block-size:28px;padding:6px 9px;border:1px dashed var(--_lns);border-radius:7px;background:var(--_bg2);cursor:pointer;font-size:11px}
+    .img-drop input{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .img-drop:has(input:focus-visible){outline:2px solid var(--_ac);outline-offset:2px}
     .sample-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
     .sample-chips .chip-btn{padding:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .swatches{display:flex;gap:5px;margin-top:7px;flex-wrap:wrap}
@@ -1032,7 +1073,7 @@
     .sw-pick{position:relative;display:inline-block;inline-size:24px;block-size:24px;border-radius:5px;border:1px solid var(--_ln);border-color:color-mix(in oklab,var(--_ink) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--_bg) 25%,transparent);cursor:pointer;flex:none}
     .sw-pick:hover,.sw-pick:focus-within,.sw-pick:has(:focus-visible){box-shadow:0 0 0 2px var(--_ac)}
     .sw-pick input{position:absolute;inset:0;inline-size:100%;block-size:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
-    .range-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+    .range-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center}
     .range-val{min-inline-size:2.6rem;text-align:right;font-variant-numeric:tabular-nums}
     input{inline-size:100%;font:inherit;color:inherit}
     input[type='text']{min-block-size:26px;padding:3px 6px;border:1px solid var(--_ln);border-radius:5px;background:var(--_bg);font:11px/1.3 var(--font-mono,ui-monospace,monospace)}
@@ -1047,7 +1088,7 @@
     @supports (anchor-name: --a){:host([anchor='inline']) .fab{anchor-name:--dm-style-fab}:host([anchor='inline']) .panel{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
     @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}details.sec::details-content{transition:block-size 160ms ease,content-visibility 160ms;transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel{transition:opacity 140ms ease,transform 140ms ease}@starting-style{details.drawer[open] .panel{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow 120ms ease}}
     @media (prefers-reduced-transparency:reduce){.fab,.panel{background:var(--_bg);backdrop-filter:none}}
-    @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw{forced-color-adjust:none}.pre-btn.active{outline:2px solid Highlight;outline-offset:1px}}
+    @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}.pre-btn.active,.mood-btn[aria-pressed='true']{outline:2px solid Highlight;outline-offset:1px}}
     @media(max-width:40rem){:host(:not([anchor='inline'])){top:10px;right:10px}.panel{position:fixed;top:58px;right:10px;left:10px;inline-size:auto;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
   `
 
@@ -1065,6 +1106,8 @@
     const renderDef = (d, isApp) => {
       const k = defKind(d), path = signal + '.' + kebab(d.key), unit = d.unit || '', lbl = esc(d.label), css = esc(d.css)
       const term = isApp ? `<span class="app-lbl" title="${css}">${lbl}</span>` : `<code title="${lbl}">${css}</code>`
+      const pinKey = esc(d.key)
+      const unpinBtn = !isApp && isStandard ? `<button type="button" class="unpin" title="Restore ${lbl} to profile default" aria-label="Reset ${lbl}" hidden data-m-sh^hidden@${signal}="Array.isArray(val && val.pinned) && val.pinned.includes('${pinKey}')" data-m-ex:${signal}@.click="dmStyle.unpinToken(${sigJs}, '${pinKey}')">↺</button>` : ''
       if (k === 'select') {
         const isNum = typeof defVal(d) === 'number'
         const optsHtml = (Array.isArray(d.options) ? d.options : []).map((o) => {
@@ -1075,32 +1118,58 @@
         return `<div class="r"><dt>${term}</dt><dd><select class="app-sel" aria-label="${lbl}" data-m-ex:.value@${path}="String(val)" data-m-ex:${path}@.change="${isNum ? 'Number(val)' : 'val'}">${optsHtml}</select></dd></div>`
       }
       if (k === 'range') {
-        const inp = `<input type="range" min="${esc(d.min)}" max="${esc(d.max)}" step="${esc(d.step)}" aria-label="${lbl}" data-m-ex:.value@${path} data-m-ex:${path}@.input^raf^num data-m-ex:.title@${path}="${esc(JSON.stringify(d.label + ': '))} + val + ${esc(JSON.stringify(unit))}">`
-        return `<div class="r"><dt>${term}</dt><dd>${isApp ? `<div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + ${esc(JSON.stringify(unit))}"></code></div>` : inp}</dd></div>`
+        const writeAttr = !isApp && isStandard ? `data-m-ex:${signal}@.input^raf="dmStyle.setToken(${sigJs}, '${pinKey}', +val)"` : `data-m-ex:${path}@.input^raf^num`
+        const inp = `<input type="range" min="${esc(d.min)}" max="${esc(d.max)}" step="${esc(d.step)}" aria-label="${lbl}" data-m-ex:.value@${path} ${writeAttr} data-m-ex:.title@${path}="${esc(JSON.stringify(d.label + ': '))} + val + ${esc(JSON.stringify(unit))}">`
+        return `<div class="r"><dt>${term}</dt><dd><div class="range-row">${inp}<code class="range-val" data-m-ex:.@${path}="val + ${esc(JSON.stringify(unit))}"></code>${unpinBtn}</div></dd></div>`
       }
       const isOklch = k === 'tone' || d.format === 'oklch', tip = isOklch ? helpAttr : ''
-      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background-color@${path}="${hexExpr}"${tip}><input type="color" aria-label="${lbl} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:.style.background-color@${path}="${hexExpr}" data-m-ex:${path}@.input^raf="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"${tip}></label><input type="text" aria-label="${lbl}" data-m-ex:.value@${path} data-m-ex:${path}@.input${tip}></div></dd></div>`
+      const colorWrite = !isApp && isStandard ? `data-m-ex:${signal}@.input^raf="dmStyle.setToken(${sigJs}, '${pinKey}', ${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'})"` : `data-m-ex:${path}@.input^raf="${isOklch ? 'dmStyle.hexToOklch(val)' : 'val'}"`
+      const textWrite = !isApp && isStandard ? `data-m-ex:${signal}@.input="dmStyle.setToken(${sigJs}, '${pinKey}', val)"` : `data-m-ex:${path}@.input`
+      return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background-color@${path}="${hexExpr}"${tip}><input type="color" aria-label="${lbl} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:.style.background-color@${path}="${hexExpr}" ${colorWrite}${tip}></label><input type="text" aria-label="${lbl}" data-m-ex:.value@${path} ${textWrite}${tip}>${unpinBtn}</div></dd></div>`
     }
 
     const selHtml = (label, aria, key, fallback, options) =>
       `<label class="ctl">${esc(label)}<select aria-label="${esc(aria)}" data-m-ex:.value@${signal}="(val && val.${key}) || '${fallback}'" data-m-ex:${signal}@.change="dmStyle.patchMeta(${sigJs}, { ${key}: val })">${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`
 
     const stdControls = {
-      harmony: () => selHtml('Harmony', 'Color harmony', 'harmony', 'auto', HARMONIES.map((h) => [h, h[0].toUpperCase() + h.slice(1)])),
+      contrast: () => selHtml('Contrast', 'Contrast level', 'contrast', 'balanced', [['soft', 'Soft'], ['balanced', 'Balanced'], ['high', 'High']]),
+      neutral: () => selHtml('Neutral', 'Neutral temperature', 'neutral', 'auto', [['auto', 'Auto (Safe)'], ['warm', 'Warm paper'], ['cool', 'Cool slate'], ['pure', 'Pure gray'], ['brand', 'Brand tint']]),
+      surface: () => selHtml('Surface', 'Surface materiality', 'surface', 'elevated', [['flat', 'Flat'], ['layered', 'Layered'], ['elevated', 'Elevated'], ['frosted', 'Frosted']]),
+      motion: () => selHtml('Motion', 'Motion temperament', 'motion', 'balanced', [['snappy', 'Snappy'], ['balanced', 'Balanced'], ['serene', 'Serene'], ['still', 'Still (0ms)']]),
       fontPair: () => selHtml('Font', 'Typography pairing', 'fontPair', 'studio', Object.entries(FONT_PAIRS).map(([k, v]) => [k, v.label])),
       density: () => selHtml('Density', 'Density', 'density', 'comfortable', [['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']]),
-      radiusPreset: () => selHtml('Radius', 'Radius preset', 'radiusPreset', 'soft', [['sharp', 'Sharp'], ['refined', 'Refined'], ['soft', 'Soft'], ['pill', 'Pill']])
+      radiusPreset: () => selHtml('Radius', 'Radius preset', 'radiusPreset', 'soft', [['sharp', 'Sharp'], ['refined', 'Refined'], ['soft', 'Soft'], ['pill', 'Pill']]),
+      harmony: () => selHtml('Harmony', 'Color harmony', 'harmony', 'auto', HARMONIES.map((h) => [h, h[0].toUpperCase() + h.slice(1)]))
     }
     const promotedKeys = isStandard ? promote.filter((k) => stdControls[k]) : []
     const tier2Keys = Object.keys(stdControls).filter((k) => !promotedKeys.includes(k))
     const promoHtml = promotedKeys.length ? `<div class="${promotedKeys.length > 1 ? 'grid-2 ' : ''}promo">${promotedKeys.map((k) => stdControls[k]()).join('')}</div>` : ''
     const presetsHtml = appPresets.length ? `<div class="presets" data-app-presets></div>` : ''
     const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${esc(opts.appTitle || 'App')}</h3>${presetsHtml}${promoHtml}<div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
+
+    // Level 1: Empathetic Mood Cards + Brand Accent Quick-Row + Guided Freedom Drift Bar
+    const MOOD_SWATCH = { balanced: 'linear-gradient(90deg,#f5f7fb 50%,#3b82f6 50%)', focused: 'linear-gradient(90deg,#1e293b 50%,#60a5fa 50%)', calm: 'linear-gradient(90deg,#f3efe8 50%,#7ca69c 50%)', editorial: 'linear-gradient(90deg,#faf6ee 50%,#b45309 50%)', clarity: 'linear-gradient(90deg,#ffffff 50%,#111111 50%)' }
+    const BRAND_QUICK = [['Blue', '#2563eb'], ['Indigo', '#6366f1'], ['Teal', '#0d9488'], ['Amber', '#d97706'], ['Rose', '#e11d48'], ['Ink', '#27272a']]
+    const moodSection = isStandard ? `<section class="mood-sec" data-level="1" aria-label="Mood profiles">
+      <div class="mood-grid" role="group" aria-label="Ergonomic mood">${Object.entries(PROFILES).map(([id, p]) =>
+        `<button type="button" class="mood-btn" data-mood="${id}" title="${esc(p.desc)}" data-m-ex:.aria-pressed@${signal}="((val && val.profile) || 'balanced') === '${id}' ? 'true' : 'false'" data-m-ex:${signal}@.click="dmStyle.applyProfile(${sigJs}, '${id}')"><span class="mood-sw" style="background:${MOOD_SWATCH[id] || ''}"></span><span>${esc(p.label.replace('High-', ''))}</span></button>`
+      ).join('')}</div>
+      <div class="brand-row"><span class="brand-lbl">Accent</span><div class="brand-dots">${BRAND_QUICK.map(([lbl, hex]) =>
+        `<button type="button" class="b-dot" style="background:${hex}" title="${lbl} (${hex})" aria-label="Set accent to ${lbl}" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { toneAccent: dmStyle.hexToOklch('${hex}') })"></button>`
+      ).join('')}<label class="sw-pick b-pick" title="Custom brand color" data-m-ex:.style.background-color@${signal}.tone-accent="${hexExpr}"><input type="color" aria-label="Custom brand color" data-m-ex:.value@${signal}.tone-accent="${hexExpr}" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { toneAccent: dmStyle.hexToOklch(val) })"></label></div></div>
+      <div class="drift-bar" hidden data-drift-bar data-m-sh^hidden@${signal}="((val && val.pinned && val.pinned.length > 0) || !dmStyle.diagnose(val).ok)">
+        <span data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); if (!d.ok) return d.issues[0].label; const n = (val && val.pinned && val.pinned.length) || 0; const p = (dmStyle.PROFILES[(val && val.profile) || 'balanced'] || dmStyle.PROFILES.balanced).label; return n ? p + ' · ' + n + ' custom' : p })()"></span>
+        <span class="drift-act"><button type="button" class="drift-btn pri" data-harmonize data-m-ex:${signal}@.click="dmStyle.diagnose(${sigJs}).ok ? dmStyle.applyProfile(${sigJs}, (${sigJs} && ${sigJs}.profile) || 'balanced') : dmStyle.harmonize(${sigJs})" data-m-ex:.@${signal}="dmStyle.diagnose(val).ok ? 'Harmonize' : 'Fix'">Fix</button><button type="button" class="drift-btn" data-undo hidden>Undo</button></span>
+      </div>
+    </section>` : ''
+
+    const feelSliders = `<div class="grid-2" style="margin-top:6px"><label class="ctl"><span class="ctl-row"><span>Energy</span><code data-m-ex:.@${signal}="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span><input type="range" min="0.4" max="1.35" step="0.05" aria-label="Color energy" data-m-ex:.value@${signal}="String((val && val.vividness) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { vividness: +val })"></label><label class="ctl"><span class="ctl-row"><span>Text size</span><code data-m-ex:.@${signal}="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span><input type="range" min="0.88" max="1.22" step="0.02" aria-label="Text size" data-m-ex:.value@${signal}="String((val && val.textScale) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { textScale: +val })"></label></div>`
     const chipsHtml = samples.length ? `<div class="sample-chips">${samples.map((s) => `<button type="button" class="chip-btn" data-sample="${esc(s.id)}" title="Derive theme from ${esc(s.name)}">${esc(s.name.split(' ')[0])}</button>`).join('')}</div>` : ''
-    const tier2 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="2"${hasAppDefs ? '' : ' open'}><summary>Theme &amp; Image Studio</summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div><div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
-    const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button><button type="button" data-import-css>import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
-    const fineGrained = `${toolsBar}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
-    const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary>Fine-Grain Tokens &amp; Export</summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
+    const tier2 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="2"><summary><span>Tune feel</span><span class="scent">Contrast · Neutral · Motion · Image</span></summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div>${feelSliders}<div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
+    const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button>${isStandard ? '<button type="button" data-copy-dual title="Copy light-dark() dual CSS with OS empathy rules">dual css</button>' : ''}<button type="button" data-import-css>import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
+    const diagLine = isStandard ? `<div class="diag-line" data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); return 'CVD ΔE ' + d.cvdDeutan + (d.glare ? ' · glare!' : '') + (d.ok ? ' · all checks ok' : ' · ' + d.issues.length + ' hint' + (d.issues.length > 1 ? 's' : '')) })()"></div>` : ''
+    const fineGrained = `${toolsBar}${diagLine}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
+    const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary><span>Tokens &amp; CSS</span><span class="scent">OKLCH · Scales · CVD · Export</span></summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
     const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Cycle light, dark, or auto mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'auto' : (${sigJs} && ${sigJs}.mode === 'auto') ? 'light' : 'dark' })"></button>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
@@ -1111,7 +1180,7 @@
     const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools on or off (off drops what they captured): requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
 
     const impDlg = `<dialog class="imp-dlg" closedby="any" aria-label="Import styles"><form method="dialog"><h3>Import JSON or :root CSS</h3><textarea name="raw" placeholder="Paste JSON or :root { --vars }"></textarea><div class="dlg-act"><button type="submit" value="cancel">Cancel</button><button type="submit" value="apply">Apply</button></div></form></dialog>`
-    return dmWc(name, `<style>${panelShadowCss()}</style><span class="sr-only" role="status" aria-live="polite" data-live></span>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${tier2}${tier3}</section></details>${impDlg}`, {
+    return dmWc(name, `<style>${panelShadowCss()}</style><span class="sr-only" role="status" aria-live="polite" data-live></span>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${moodSection}${tier2}${tier3}</section></details>${impDlg}`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
@@ -1125,20 +1194,43 @@
         if (isInline) document.addEventListener('pointerdown', onOutside)
         const cleanups = [() => { document.removeEventListener('keydown', onKey); if (isInline) document.removeEventListener('pointerdown', onOutside) }]
 
-        const copyBtn = root.querySelector('[data-copy-css]')
-        if (copyBtn) {
+        const wireCopy = (btn, dual, label) => {
+          if (!btn) return
           let copyTimer = 0
           const onCopy = async () => {
-            const css = exportCss(readSig(signal) || initVals(allDefs), allDefs)
+            const css = exportCss(readSig(signal) || initVals(allDefs), allDefs, dual ? { dual: true } : undefined)
             let ok = false
             try { if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { await navigator.clipboard.writeText(css); ok = true } } catch (_) {}
             clearTimeout(copyTimer)
-            if (copyBtn.isConnected) copyBtn.textContent = ok ? '✓ copied' : 'copy failed'
+            if (btn.isConnected) btn.textContent = ok ? '✓ copied' : 'copy failed'
             announce(ok ? 'Styles copied to clipboard' : 'Copy failed')
-            copyTimer = setTimeout(() => { if (copyBtn.isConnected) copyBtn.textContent = 'copy styles' }, 1100)
+            copyTimer = setTimeout(() => { if (btn.isConnected) btn.textContent = label }, 1100)
           }
-          copyBtn.addEventListener('click', onCopy)
-          cleanups.push(() => { clearTimeout(copyTimer); copyBtn.removeEventListener('click', onCopy) })
+          btn.addEventListener('click', onCopy)
+          cleanups.push(() => { clearTimeout(copyTimer); btn.removeEventListener('click', onCopy) })
+        }
+        wireCopy(root.querySelector('[data-copy-css]'), false, 'copy styles')
+        wireCopy(root.querySelector('[data-copy-dual]'), true, 'dual css')
+
+        // 1-step Undo snapshot when user clicks Mood, Brand dot, Harmonize, or Reset
+        const undoBtn = root.querySelector('[data-undo]')
+        if (undoBtn) {
+          let prevSnap = null
+          const onCap = (e) => {
+            const b = e.target && e.target.closest && e.target.closest('[data-mood],[data-harmonize],.b-dot')
+            if (!b) return
+            const cur = readSig(signal)
+            if (cur && typeof cur === 'object') { prevSnap = { ...cur, pinned: Array.isArray(cur.pinned) ? [...cur.pinned] : undefined }; undoBtn.hidden = false }
+          }
+          const onUndo = () => {
+            if (!prevSnap || typeof globalThis.dmSet !== 'function') return
+            const snap = prevSnap; prevSnap = null; undoBtn.hidden = true
+            globalThis.dmSet(sigKey, snap)
+            announce('Reverted previous style')
+          }
+          root.addEventListener('click', onCap, true)
+          undoBtn.addEventListener('click', onUndo)
+          cleanups.push(() => { root.removeEventListener('click', onCap, true); undoBtn.removeEventListener('click', onUndo) })
         }
 
         const impBtn = root.querySelector('[data-import-css]'), dlg = root.querySelector('dialog.imp-dlg')
@@ -1362,7 +1454,7 @@
     initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
     oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, clampChroma, parseOklch, formatOklch,
     apcaLc, wcagRatio, contrastInfo, bestOn, cvdDeltaE, contrastBadge, contrastPart, contrastLevel, contrastHelp,
-    deriveTheme, deriveSemanticVars, patchMeta, setToken, applyProfile, diagnose, harmonize,
+    deriveTheme, deriveSemanticVars, patchMeta, setToken, unpinToken, applyProfile, diagnose, harmonize,
     extractPaletteFromPixels, extractPaletteFromImage, themeFromPalette, loadImageSrc, loadImageFile,
     panel, pin
   }
