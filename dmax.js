@@ -130,23 +130,23 @@
     }
 
     const _parseCache = new Map()
-    const parseCached = (dKey) => { let r = _parseCache.get(dKey); if (!r) { if (_parseCache.set(dKey, r = parse(dKey)[0]).size > 2048) _parseCache.delete(_parseCache.keys().next().value) } return r }
+    const setCap = (m, k, v, cap) => (m.set(k, v).size > cap && m.delete(m.keys().next().value), v)
+    const parseCached = (dKey) => _parseCache.get(dKey) || setCap(_parseCache, dKey, parse(dKey)[0], 2048)
 
     const FN_ARGS = ['dm', 'el', 'trig', 'val', 'detail', 'wc']
 
     // <html data-nonce="..">: compile through a nonce'd <script>, so a CSP without 'unsafe-eval' still runs expressions
     const NONCE = doc.documentElement.dataset.nonce
+    const mkScript = (txt) => { const s = doc.createElement('script'); s.setAttribute('nonce', NONCE), s.text = txt, doc.head.appendChild(s).remove(); return s.f }
     const mkFn = (args, body) => {
       if (!NONCE) return Function(...args, body)
-      const s = doc.createElement('script')
-      s.setAttribute('nonce', NONCE), s.text = `document.currentScript.f=function(${args}){${body}}`
-      doc.head.appendChild(s).remove()
-      if (!s.f) throw new SyntaxError('not compiled (syntax error or CSP nonce mismatch)')
-      return s.f
+      const f = mkScript(`document.currentScript.f=function(${args}){${body}}`)
+      if (!f) throw new SyntaxError('not compiled (syntax error or CSP nonce mismatch)')
+      return f
     }
     const _compiledFnCache = new Map()
     // bounded: morph rebinds changed values, so server-made expressions (ids, times) would grow it for the page's life
-    const cacheFn = (key, fn) => { if (_compiledFnCache.set(key, fn).size > 1024) _compiledFnCache.delete(_compiledFnCache.keys().next().value) }
+    const cacheFn = (key, fn) => setCap(_compiledFnCache, key, fn, 1024)
     const RE_STMT_START = /^\s*(?:return|const|let|var|if|for|while|do|switch|try|throw)\b/
     const exprEnd = (s) => {
       if (RE_STMT_START.test(s)) return -1
@@ -177,13 +177,13 @@
     const idValFn = (a, b, c, v) => v
     const M_CONSTS = assign(noProto(), { null: null, true: true, false: false, undefined: undefined })
     const tryFastFn = (() => {
-      const ROOTS = { dm: a => a, el: (a, b) => b, trig: (a, b, c) => c, val: idValFn, detail: (a, b, c, d, e) => e, wc: (a, b, c, d, e, f) => f }
+      const ROOT_FNS = [a => a, (a, b) => b, (a, b, c) => c, idValFn, (a, b, c, d, e) => e, (a, b, c, d, e, w) => w]
       const REF = `(!{1,2}|\\+)?(val|dm|wc|el|detail|trig)((?:\\??\\.[A-Za-z_$][\\w$]*)*)`
       const ATM = `(?:'[^'\\\\]*'|"[^"\\\\]*"|-?\\d+(?:\\.\\d+)?|true|false|null|undefined|(?:${REF.replace(/\((?!\?:)/g, '(?:')}))`
       const OP = `(?:===|!==|==|!=|>=|<=|\\|\\||\\?\\?|&&|[+\\-*/%><])`
       const RE_REF = new RegExp(`^${REF}$`), RE_BIN = new RegExp(`^(${ATM})\\s*(${OP})\\s*(${ATM})$`), RE_TERN = new RegExp(`^(${ATM}(?:\\s*${OP}\\s*${ATM})?)\\s*\\?\\s*(${ATM})\\s*:\\s*(${ATM})$`)
       const getOpt = (o, p) => { for (let i = 0; i < p.length; ++i) { if (o == null) return; o = o[p[i]] } return o }
-      const ev = (x, a) => x[0] ? x[1] : x[1](...a)
+      const ev = (x,a,b,c,d,e,w) => x[0] ? x[1] : x[1](a,b,c,d,e,w)
       const applyOp = (o, a, b) => o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : o === '/' ? a / b : o === '%' ? a % b : o === '===' ? a === b : o === '!==' ? a !== b : o === '==' ? a == b : o === '!=' ? a != b : o === '>' ? a > b : o === '<' ? a < b : o === '>=' ? a >= b : a <= b
       const atom = (s) => {
         if (s in M_CONSTS) return [1, M_CONSTS[s]]
@@ -192,13 +192,13 @@
         const m = RE_REF.exec(s)
         if (!m) return null
         const [, u, r, t] = m, segs = t ? t.slice(t[0] === '?' ? 2 : 1).split(/\??\./) : null
-        let f = ROOTS[r]
+        let f = ROOT_FNS[FN_ARGS.indexOf(r)]
         if (segs) {
           const k = segs[0], rf = f
           f = r === 'dm' ? (segs.length > 1 ? ((rest) => a => getOpt(a === DM ? _dm.get(k) : a?.[k], rest))(segs.slice(1)) : a => a === DM ? _dm.get(k) : a?.[k])
-            : segs.length === 1 ? (...a) => rf(...a)?.[k] : (...a) => getOpt(rf(...a), segs)
+            : segs.length === 1 ? (a,b,c,d,e,w) => rf(a,b,c,d,e,w)?.[k] : (a,b,c,d,e,w) => getOpt(rf(a,b,c,d,e,w), segs)
         }
-        return [0, u ? (...a) => u === '!' ? !f(...a) : u === '!!' ? !!f(...a) : +f(...a) : f]
+        return [0, u ? (a,b,c,d,e,w) => u === '!' ? !f(a,b,c,d,e,w) : u === '!!' ? !!f(a,b,c,d,e,w) : +f(a,b,c,d,e,w) : f]
       }
       const bin = (s) => {
         const a = atom(s)
@@ -206,10 +206,10 @@
         const m = RE_BIN.exec(s)
         if (!m) return null
         const la = atom(m[1]), op = m[2], ra = atom(m[3])
-        if (op === '||' || op === '??' || op === '&&') return (...x) => op === '||' ? ev(la, x) || ev(ra, x) : op === '??' ? ev(la, x) ?? ev(ra, x) : ev(la, x) && ev(ra, x)
+        if (op === '||' || op === '??' || op === '&&') return (a,b,c,d,e,w) => op === '||' ? ev(la,a,b,c,d,e,w) || ev(ra,a,b,c,d,e,w) : op === '??' ? ev(la,a,b,c,d,e,w) ?? ev(ra,a,b,c,d,e,w) : ev(la,a,b,c,d,e,w) && ev(ra,a,b,c,d,e,w)
         if (la[0] && ra[0]) { const c = applyOp(op, la[1], ra[1]); return () => c }
         if (!la[0] && ra[0] && la[1] === idValFn && op === '+') { const rv = ra[1]; return (a, b, c, v) => v + rv }
-        return (...x) => applyOp(op, ev(la, x), ev(ra, x))
+        return (a,b,c,d,e,w) => applyOp(op, ev(la,a,b,c,d,e,w), ev(ra,a,b,c,d,e,w))
       }
       return (raw) => {
         const s = raw.trim()
@@ -218,7 +218,7 @@
         const fn = bin(s), m = !fn && RE_TERN.exec(s)
         if (fn || !m) return fn
         const cf = bin(m[1]), ta = atom(m[2]), fa = atom(m[3])
-        return (...x) => cf(...x) ? ev(ta, x) : ev(fa, x)
+        return (a,b,c,d,e,w) => cf(a,b,c,d,e,w) ? ev(ta,a,b,c,d,e,w) : ev(fa,a,b,c,d,e,w)
       }
     })()
     const compileFn = (dVal, dKey, args = FN_ARGS) => {
@@ -231,6 +231,7 @@
       return fn
     }
     const isLitUrl = (s) => /^(?:\/|https?:\/\/)\S*$/.test(s) && !/['"`]/.test(s)
+    const walkKids = (el, fn) => { if (el.shadowRoot) fn(el.shadowRoot); if (el.tagName !== 'TEMPLATE') for (let ch = el.firstElementChild; ch; ch = ch.nextElementSibling) fn(ch) }
     const precompile = (roots) => {
       if (!NONCE) return
       const keys = new Set(), bodies = []
@@ -246,14 +247,12 @@
             if (!keys.has(v) && !_compiledFnCache.has(v)) { const fast = tryFastFn(v); if (fast) cacheFn(v, fast); else keys.add(v), bodies.push(`function(${FN_ARGS}){${fnBody(v)}}`) }
           }
         }
-        if (el.shadowRoot) walk(el.shadowRoot)
-        if (el.tagName !== 'TEMPLATE') for (let ch = el.firstElementChild; ch; ch = ch.nextElementSibling) walk(ch)
+        walkKids(el, walk)
       }
       for (const r of roots) if (r) walk(r)
       if (!keys.size) return
-      const s = doc.createElement('script')
-      s.setAttribute('nonce', NONCE), s.text = `document.currentScript.f=[${bodies.join(',')}]`, doc.head.appendChild(s).remove()
-      if (s.f) { let i = 0; for (const k of keys) cacheFn(k, s.f[i++]) }
+      const fns = mkScript(`document.currentScript.f=[${bodies.join(',')}]`)
+      if (fns) { let i = 0; for (const k of keys) cacheFn(k, fns[i++]) }
     }
 
     const _dm = new Map()
@@ -263,7 +262,7 @@
     const isWcRoot = (root) => root === WC_HOST_ROOT
     // Nearest ancestor with initialized _wc (or el itself).
     const resolveWcHost = (el) => {
-      for (let c = el; c; c = c.parentNode || c.host) if (c._wc && typeof c._wc === 'object') return c
+      for (let c = el; c; c = c.parentNode || c.host) if (isObj(c._wc)) return c
       return el || null
     }
     const getWcObj = (el) => _wcCount && el ? (resolveWcHost(el)?._wc ?? null) : null
@@ -284,13 +283,12 @@
       getOwnPropertyDescriptor: (_, k) => _dm.has(k) ? { value: _dm.get(k), enumerable: true, configurable: true } : undefined
     })
 
-    const ensureWcObj = (h) => h._wc && typeof h._wc === 'object' ? h._wc : (h._wc = noProto(), ++_wcCount, h._wc)
+    const ensurePath = (o, p, n = p.length) => { for (let i = 0; i < n; ++i) o = isObj(o[p[i]]) ? o[p[i]] : (o[p[i]] = noProto()); return o }
+    const ensureWcObj = (h) => isObj(h._wc) ? h._wc : (h._wc = noProto(), ++_wcCount, h._wc)
     const initWcStore = (host, path, val) => {
       WC_SCOPES.add(host)
-      if (!path || !path.length) { if (!host._wc) ++_wcCount; host._wc = val && typeof val === 'object' ? val : noProto(); return }
-      let parent = ensureWcObj(host)
-      for (let i = 0; i < path.length - 1; ++i) parent = parent[path[i]] && typeof parent[path[i]] === 'object' ? parent[path[i]] : (parent[path[i]] = noProto())
-      parent[path.at(-1)] = val
+      if (!path || !path.length) { if (!host._wc) ++_wcCount; host._wc = isObj(val) ? val : noProto(); return }
+      ensurePath(ensureWcObj(host), path, path.length - 1)[path.at(-1)] = val
     }
 
     const coerceLike = (raw, sample) => typeof sample === 'number' ? (+raw === +raw ? +raw : sample) : typeof sample === 'boolean' ? raw !== 'false' && raw !== '0' && raw !== '' : raw
@@ -343,7 +341,7 @@
       }
       const roots = []
       if (!tars.length) {
-        if (!(val && typeof val === 'object')) return logErr('object value expected:', dKey, dVal)
+        if (!(isObj(val))) return logErr('object value expected:', dKey, dVal)
         for (const t in val) { const r = toName(t, 1); setSiAndNotifySubsNDeep(dKey, mkSi(r), val[t], el); roots.push(r) }
       } else for (const t of tars) {
         if (t.kind != SI) { logErr('signal targets only:', t, dKey); continue }
@@ -357,8 +355,9 @@
     // data-m-dbg renders the current dm state as formatted JSON into the node.
     const dmDbg = (el) => { if (el) {_debugEls.add(el); updateDebug() } }
     const getElById = (id, dKey, el = byId(id)) => el || (logErr(`no #${id}:`, dKey), null)
-    const getDefaultPr = (el) => { const t = el.type, n = el.tagName; return t === 'checkbox' || t === 'radio' ? 'checked' : n === 'DETAILS' ? 'open' : n === 'INPUT' || n === 'SELECT' || n === 'TEXTAREA' || n && n.indexOf('-') >= 0 && 'value' in el ? 'value' : 'textContent' }
-    const getDefaultEv = (el) => { const n = el.tagName; return n === 'FORM' ? 'submit' : n === 'DETAILS' ? 'toggle' : n === 'INPUT' || n === 'SELECT' || n === 'TEXTAREA' ? 'change' : 'click' }
+    const isCtlTag = (t) => t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA'
+    const getDefaultPr = (el) => { const t = el.type, n = el.tagName; return t === 'checkbox' || t === 'radio' ? 'checked' : n === 'DETAILS' ? 'open' : isCtlTag(n) || n && n.indexOf('-') >= 0 && 'value' in el ? 'value' : 'textContent' }
+    const getDefaultEv = (el) => { const n = el.tagName; return n === 'FORM' ? 'submit' : n === 'DETAILS' ? 'toggle' : isCtlTag(n) ? 'change' : 'click' }
     const getElPrVal = (el, prPath) => {
       if (!el) return null
       const prop = prPath && prPath.length ? prPath[0] : getDefaultPr(el)
@@ -368,7 +367,7 @@
     }
 
     const isDefaultPrName = (el, prop) => prop === getDefaultPr(el) || prop === 'value' || prop === 'checked' || prop === 'textContent'
-    const isNil = (v) => v === null || v === undefined
+    const isNil = (v) => v === null || v === undefined, isObj = (v) => !!v && typeof v === 'object', isStr = (v) => typeof v === 'string', isFn = (v) => typeof v === 'function'
 
     const getPrVal = (obj, path, depth = -1, off = 0) => {
       if (isNil(obj) || !path) return obj
@@ -385,8 +384,8 @@
       if (isArr(b)) { // means b is also an array
         if (!isArr(a) || b.length != a.length) return true
         for (let i = 0; i < b.length; ++i) if (valChangedDeep(b[i], a[i], depth + 1)) return true
-      } else if (b && typeof b === 'object') {
-        if (!a || typeof a !== 'object') return true
+      } else if (isObj(b)) {
+        if (!isObj(a)) return true
         for (const k in b) {
           if (!(k in a)) return true
           if (valChangedDeep(b[k], a[k], depth + 1)) return true
@@ -411,15 +410,15 @@
       try {
         if (prop === 'textContent') return setText(obj, val)
         const cur = obj[prop]
-        if (typeof cur === 'function') return isArr(val) ? cur.apply(obj, val) : cur.call(obj, val)
+        if (isFn(cur)) return isArr(val) ? cur.apply(obj, val) : cur.call(obj, val)
         if (prop === 'style' && isPlainObj(val) && cur) for (const k in val) {
           const v = val[k], cssVar = k[0] === '-' ? k : '--' + toName(k, 0)
           if (k in cur) { if (valChangedDeep(cur[k], v)) cur[k] = v }
           else if (cur.getPropertyValue(cssVar) !== '' + v) cur.setProperty(cssVar, v)
-        } else if (typeof obj.setProperty === 'function' && !(prop in obj)) {
+        } else if (isFn(obj.setProperty) && !(prop in obj)) {
           const cssVar = prop[0] === '-' ? prop : '--' + toName(prop, 0)
           if (obj.getPropertyValue(cssVar) !== '' + val) obj.setProperty(cssVar, val)
-        } else { const nv = val == null && prop === 'value' && (obj.tagName === 'INPUT' || obj.tagName === 'TEXTAREA' || obj.tagName === 'SELECT') ? '' : val; if (valChangedDeep(cur, nv)) obj[prop] = nv }
+        } else { const nv = val == null && prop === 'value' && (isCtlTag(obj.tagName)) ? '' : val; if (valChangedDeep(cur, nv)) obj[prop] = nv }
       } catch (e) { logErr('set property:', e.message, tar, el) }
       return obj[prop]
     }
@@ -451,8 +450,8 @@
 
     const diffShapeShallow = (before, after) => {
       let b = before, a = after
-      if (!b || typeof b != 'object') b = NIL
-      if (!a || typeof a != 'object') a = NIL
+      if (!isObj(b)) b = NIL
+      if (!isObj(a)) a = NIL
       if (isArr(b)) {
         if (isArr(a)) {
           const al = a.length, bl = b.length
@@ -528,7 +527,7 @@
 
     const resolveMPathVal = (v, host) => {
       if (v && v.kind) return getSiValOrIt(v, host)
-      if (typeof v !== 'string' || RE_NUM.test(v)) return v
+      if (!isStr(v) || RE_NUM.test(v)) return v
       if (!isWcRoot(v) && _dm.has(v)) return _dm.get(v)
       const parsed = parseRef('mod', v)
       if (!parsed || !parsed.kind) return v
@@ -536,10 +535,10 @@
       return getSiValOrIt(parsed, host)
     }
 
-    const dmJsos = (v, sp = 2) => typeof v === 'string' ? v : JSON.stringify(v, null, +(resolveMPathVal(sp) ?? 2) || 0)
+    const dmJsos = (v, sp = 2) => isStr(v) ? v : JSON.stringify(v, null, +(resolveMPathVal(sp) ?? 2) || 0)
     const resolveHtmlSelector = (mPath) => {
       const v = resolveMPathVal(mPath)
-      if (typeof v === 'string' && v) {
+      if (isStr(v) && v) {
         const c = v[0]; return SEL_LEADS.includes(c) ? v : '#' + v
       }
       return ''
@@ -547,15 +546,15 @@
     const mkOrStatSi = (mod, fallbackRoot) => {
       if (!mod) return null
       const p = mod.path
-      return typeof p === 'string' ? mkSi(p || fallbackRoot) : p?.isSi ? p : mkSi(fallbackRoot)
+      return isStr(p) ? mkSi(p || fallbackRoot) : p?.isSi ? p : mkSi(fallbackRoot)
     }
     const STAT_KEYS = ['busy', 'complete', 'open', 'close', 'err', 'code', 'abort']
     const defStatSi = (stat, host) => {
       if (!stat) return null
       const wc = isWcRoot(stat.root), h = wc ? resolveWcHost(host) : null
       if (wc && !h) return null
-      let cur = wc ? ensureWcObj(h) : _dm.get(stat.root), parent = cur && typeof cur === 'object' ? cur : (_dm.set(stat.root, cur = noProto()), cur)
-      for (const seg of stat.path || NIL) parent = parent[seg] && typeof parent[seg] === 'object' ? parent[seg] : (parent[seg] = noProto())
+      let cur = wc ? ensureWcObj(h) : _dm.get(stat.root), parent = isObj(cur) ? cur : (_dm.set(stat.root, cur = noProto()), cur)
+      if (stat.path) parent = ensurePath(parent, stat.path)
       for (let i = 0; i < STAT_KEYS.length; ++i) if (!hasOwn(parent, STAT_KEYS[i])) parent[STAT_KEYS[i]] = i < 4 ? false : null
       return stat
     }
@@ -568,7 +567,7 @@
     }
 
     const isJsonContentType = (ct) => /application\/json|\+json(?:[;\s]|$)/i.test(ct || '')
-    const isPlainObj = (val) => !!val && typeof val === 'object' && !isArr(val)
+    const isPlainObj = (val) => isObj(val) && !isArr(val)
     const hasOwn = Object.hasOwn || ((obj, key) => Object.prototype.hasOwnProperty.call(obj, key))
     const cloneOwnProps = (obj) => assign(noProto(), obj)
     const mergeActHs = (b, e) => !b ? e || noProto() : !e ? b : assign(noProto(), b, e)
@@ -583,10 +582,10 @@
       return hs
     }
 
-    const isDigitsOnly = (s) => typeof s == 'string' && RE_DIGITS.test(s)
+    const isDigitsOnly = (s) => isStr(s) && RE_DIGITS.test(s)
     const buildItRefBase = (r, p) => p ? r + '.' + p.join('.') : r
     const buildItExprBase = (r, p) => { let out = isWcRoot(r) ? 'wc' : 'dm.' + r; if (p) for (const s of p) out += isDigitsOnly(s) ? '[' + s + ']' : '.' + s; return out }
-    const replaceItTokens = (s, itTok, ixTok) => typeof s !== 'string' || !s.includes('$') ? s : s.replace(/\$(?:it|ix)/g, (m) => m === '$it' ? itTok : ixTok)
+    const replaceItTokens = (s, itTok, ixTok) => !isStr(s) || !s.includes('$') ? s : s.replace(/\$(?:it|ix)/g, (m) => m === '$it' ? itTok : ixTok)
     const rewriteItBindings = (rootNode, itemRef, itemExpr, indexText) => {
       const walk = (node) => {
         const attrs = node.attributes; let nextAttrs = null
@@ -656,7 +655,7 @@
       if (mode === 'inc' || mode === 'dec') { const st = wm?.path != null ? (+resolveMPathVal(wm.path, host) || 0) : 1; return (+prev || 0) + (mode === 'inc' ? st : -st) }
       if (mode === 'append' || mode === 'prepend') {
         if (isArr(prev) && isArr(next)) return mode === 'append' ? prev.concat(next) : next.concat(prev)
-        if (typeof prev === 'string' || typeof next === 'string') return mode === 'append' ? '' + (prev ?? '') + (next ?? '') : '' + (next ?? '') + (prev ?? '')
+        if (isStr(prev) || isStr(next)) return mode === 'append' ? '' + (prev ?? '') + (next ?? '') : '' + (next ?? '') + (prev ?? '')
       }
       return next
     }
@@ -698,7 +697,7 @@
       subs = cowList(map, key, subs)
       if (!sub.trig.path && sub.siChangeM === SI_CHANGED_ANY && subs._f) --subs._f
       const last = subs.pop()
-      if (i < subs.length) subs[i] = last, last._i = i
+      if (i < subs.length) subs[i] = last, last._i = i; else if (!subs.length) map.delete(key)
       sub._i = -1
     }
     const clearSubId = (sub) => {
@@ -724,7 +723,7 @@
     const invokeBoundSub = (sub, detail = null, host, val = NIL) => sub.fn(DM, sub.el, sub.trig, val !== NIL ? val : sub.trig?.isSi ? getSiVal(sub.trig, host || sub.el) : null, detail, host ? host._wc : sub.view & 2 ? getWcObj(sub.el) : null)
     const onTimerSub = (sub) => { const t = sub.trig.root; try { invokeSub(sub.fn, { tick: sub.tick++, ms: sub.ms, type: t }, sub.ms, sub.el, sub.trig) } catch (e) { logErr(`${t} ${sub.ms}ms:`, e?.message ?? e) } }
     const getAttrs = (el, pre = '') => { const out = []; for (const a of el?.attributes || NIL) if (a.name.indexOf(pre) === 0) out.push({ name: a.name, value: a.value }); return out }
-    const getQueryRoot = (el) => { let r = el?.getRootNode?.(); if (!r || r === el) r = el?.ownerDocument || doc; return r && typeof r.querySelectorAll === 'function' ? r : doc }
+    const getQueryRoot = (el) => { let r = el?.getRootNode?.(); if (!r || r === el) r = el?.ownerDocument || doc; return r && isFn(r.querySelectorAll) ? r : doc }
     const escIdSel = (id, s = String(id || '')) => !s ? '' : typeof CSS !== 'undefined' && CSS?.escape ? CSS.escape(s) : s.replace(/["\\]/g, '\\$&')
     const dmSel = (sel, root = doc) => root.querySelector(sel || '')
     const dmSelAll = (sel, root = doc) => Array.from(root.querySelectorAll(sel || ''))
@@ -770,7 +769,7 @@
         return sub.fn
       }
       if (sp.mq) {
-        if (typeof win.matchMedia !== 'function' || !tr.path?.length) return null
+        if (!isFn(win.matchMedia) || !tr.path?.length) return null
         const q = `(${toName(tr.path[0], 0)}${tr.path.length > 1 ? ':' + tr.path.slice(1).map((p) => toName(p, 0)).join(' ') : ''})`
         const mql = win.matchMedia(q), sub = mkSub(el, tr), modded = applyTrMs(fn, tr, mod, sub, el)
         sub.fn = (e) => invokeSub(modded, e, mql.matches, el, tr)
@@ -847,17 +846,16 @@
       if (!root) return null
       const wc = isWcRoot(root), actualHost = wc ? resolveWcHost(host) : null
       if (wc && !actualHost) return null
-      let siVal = wc ? ensureWcObj(actualHost) : _dm.get(root), curVal = siVal, parent = siVal, d = 0, last = null
+      let siVal = wc ? ensureWcObj(actualHost) : _dm.get(root), curVal = siVal, parent = siVal, last = null
       if (path) {
         if (!path.length) return null
-        if (!parent || typeof parent !== 'object') parent = siVal = wc ? (actualHost._wc = noProto()) : (_dm.set(root, {}), _dm.get(root))
-        for (; d < path.length - 1; ++d) parent = parent[path[d]] && typeof parent[path[d]] === 'object' ? parent[path[d]] : (parent[path[d]] = {})
-        curVal = parent[last = path[d]]
+        if (!isObj(parent)) parent = siVal = wc ? (actualHost._wc = noProto()) : (_dm.set(root, curVal = noProto()), curVal)
+        parent = ensurePath(parent, path, path.length - 1)
+        curVal = parent[last = path.at(-1)]
       }
       if (!valChangedDeep(curVal, val)) return
       const handlers = wc ? getWcSubsFor(actualHost) : _subs.get(root) || NIL
-      const writeVal = () => { if (!path) { if (wc) actualHost._wc = val && typeof val === 'object' ? val : noProto(); else _dm.set(root, val) } else parent[last] = val }
-      if (!handlers || !handlers.length) return writeVal()
+      if (!handlers || !handlers.length) { if (!path) { if (wc) actualHost._wc = isObj(val) ? val : noProto(); else _dm.set(root, val) } else parent[last] = val; return }
       if (!path && !wc && handlers._f === handlers.length) {
         _dm.set(root, val)
         handlers._e = (handlers._e || 0) + 1
@@ -894,7 +892,7 @@
         if (cm != SI_CHANGED_ANY) pathDiff = ent[3] !== undefined ? ent[3] : (ent[3] = diffShapeShallow(ent[0], ent[1]))
         if (cm !== SI_CHANGED_SHAPE_ONLY || pathDiff) { if (pathDiff) (colDiffs ??= [])[collected.length] = pathDiff; (colVals ??= [])[collected.length] = ent[1]; collected.push(h) }
       }
-      writeVal()
+      if (!path) { if (wc) actualHost._wc = isObj(val) ? val : noProto(); else _dm.set(root, val) } else parent[last] = val
       for (let i = 0; i < collected.length; ++i) {
         const h = collected[i], v = !path && !h.trig.path ? val : colVals && i in colVals ? colVals[i] : NIL
         emitSub(h, colDiffs ? (colDiffs[i] ?? null) : null, actualHost, v)
@@ -909,7 +907,7 @@
     }
 
     const onRaf = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(fn, 16)
-    const getEvVal = (detail, dd = detail && detail.detail) => detail?.command != null ? detail.command : dd === undefined ? detail : dd && typeof dd === 'object' ? dd.value ?? dd.ms ?? dd : dd
+    const getEvVal = (detail, dd = detail && detail.detail) => detail?.command != null ? detail.command : dd === undefined ? detail : isObj(dd) ? dd.value ?? dd.ms ?? dd : dd
     const applyTrMs = (fn, tr, mod, removeSub, readEl = null) => {
       const isSig = tr.isSi, deb = mod.d, thr = mod.t, pMods = mod.p, f = mod.f, once = f & MF_ONCE && !(f & MF_ALWAYS) && removeSub, prevent = !isSig && f & MF_PREVENT, raf = f & MF_RAF, jsos = mod.j, hasRm = mod.rm.length > 0
       if (!(once || prevent || deb || thr || raf || pMods || tr.not || f & (MF_NUM | MF_STR | MF_BOOL) || jsos != null || hasRm) && (isSig || removeSub || tr.sp?.init)) return fn
@@ -1057,26 +1055,24 @@
       bindTrigs(el, dKey, trigs, globMods, fn, elSubs, view, ownAttr)
     }
     const ownedAttrOf = (p) => !p ? null : p[0] === 'style' ? 'style' : p.length === 1 && (p[0] === 'disabled' || p[0] === 'hidden' || p[0] === 'inert' || p[0] === 'title' || p[0].startsWith('aria')) ? toName(p[0], 0) : p.length === 2 && p[0] === 'dataset' ? 'data-' + toName(p[1], 0) : null
-    const bindView = (el, dKey, dVal, it, name, apply, own = null) => {
+    const bindView = (el, dKey, dVal, it, name, taEl, a1, a2, isCl, own = null) => {
       const mods = it[MOD], fn = !dVal ? null : dVal === 'val' ? idValFn : compileFn(dVal, dKey)
       if (dVal && !fn) return
       const trigs = getTrigs(it, dVal, fn)
-      if (!trigs.length) return fn && hasOnce(mods) ? apply(fn(DM, el, null, null, null, getWcObj(el))) : logErr(name + ' needs a trigger:', dKey)
-      bindTrigs(el, dKey, trigs, mods, (dm, e, t, v, d, wc) => apply(fn ? fn(dm, e, t, v, d, wc) : t.isSi || t.sp?.mq ? v : true), null, 1 | (dVal && dVal.includes('wc') ? 2 : 0), own)
+      if (!trigs.length) return fn && hasOnce(mods) ? (isCl ? applyClVal(a1, taEl, fn(DM, el, null, null, null, getWcObj(el))) : applyDisplayValue(taEl, a1, fn(DM, el, null, null, null, getWcObj(el)), a2)) : logErr(name + ' needs a trigger:', dKey)
+      bindTrigs(el, dKey, trigs, mods, (dm, e, t, v, d, wc) => { const rv = fn ? fn(dm, e, t, v, d, wc) : t.isSi || t.sp?.mq ? v : true; isCl ? applyClVal(a1, taEl, rv) : applyDisplayValue(taEl, a1, rv, a2) }, null, 1 | (dVal && dVal.includes('wc') ? 2 : 0), own)
     }
-    // - data-m-cl+active@is-active / data-m-cl+active+!inactive="dm.isActive"
     const dmCl = (el, dKey, dVal) => {
       const it = parseCached(dKey), adds = it[ADD], taEl = getTaFromTars(el, dKey, it[TARG])
       if (!adds.length) return logErr('dmCl needs +class:', dKey)
-      if (taEl) bindView(el, dKey, dVal, it, 'dmCl', (v) => applyClVal(adds, taEl, v))
+      if (taEl) bindView(el, dKey, dVal, it, 'dmCl', taEl, adds, null, 1)
     }
-    // - data-m-sh@is-visible / data-m-sh^hidden="wc.open" / data-m-sh^until-found="wc.open"
     const dmSh = (el, dKey, dVal) => {
       const it = parseCached(dKey), mods = it[MOD], taEl = getTaFromTars(el, dKey, it[TARG])
-      if (!taEl) return // getElById logged it
+      if (!taEl) return
       const mode = mods.some((m) => m.root === 'untilFound') ? 'untilFound' : mods.some((m) => m.root === 'hidden') ? 'hidden' : null
-      const inline = mode ? '' : (taEl.style.display !== 'none' && taEl.style.display || '') // an inline 'none' is the hidden state, not the one to restore
-      bindView(el, dKey, dVal, it, 'dmSh', (v) => applyDisplayValue(taEl, inline, v, mode), taEl === el ? (mode ? 'hidden' : 'style') : null)
+      const inline = mode ? '' : (taEl.style.display !== 'none' && taEl.style.display || '')
+      bindView(el, dKey, dVal, it, 'dmSh', taEl, inline, mode, 0, taEl === el ? (mode ? 'hidden' : 'style') : null)
     }
     const dataM = {}
     const _wired = new WeakMap() // el -> { attrName: value }
@@ -1121,8 +1117,7 @@
           }
           if (si) for (let j = 0; j < si.length; j += 2) wireNode(n, si[j], si[j + 1])
         }
-        if (n.shadowRoot) walk(n.shadowRoot)
-        if (n.tagName !== 'TEMPLATE') for (let ch = n.firstElementChild; ch; ch = ch.nextElementSibling) walk(ch)
+        walkKids(n, walk)
       }
       if (root) walk(root)
       for (let i = 0; i < deferred.length; i += 3) wireNode(deferred[i], deferred[i + 1], deferred[i + 2])
@@ -1142,7 +1137,7 @@
     // - dmSet({ user: { name: 'Ada' }, count: 2 })
     const dmSet = (tar, val, dKey = 'dmSet') => {
       if (isPlainObj(tar)) return dmBatch(() => { for (const k in tar) if (hasOwn(tar, k)) dmSet(k, tar[k], dKey); return tar })
-      if (typeof tar === 'string' && tar) tar = parseCached(getApiDKey(tar, tar[0] === ':' ? 'si' : 'si:'))[TARG][0]
+      if (isStr(tar) && tar) tar = parseCached(getApiDKey(tar, tar[0] === ':' ? 'si' : 'si:'))[TARG][0]
       if (tar?.kind !== SI) return logErr('dmSet needs a signal:', tar, dKey), null
       if (isWcRoot(tar.root)) return logErr('dmSet: use dmSetHost for _wc:', dKey), null
       setSiAndNotifySubsNDeep(dKey, tar, val)
@@ -1150,8 +1145,8 @@
     }
     // - const off = dmSub('user.name', (v) => console.log(v))
     // - const off = dmSub(btn, '.click^once', () => console.log('click'))
-    const dmSub = (a, b, c, isStr = typeof a === 'string', el = isStr ? doc.body : a, dKey = getApiDKey(isStr ? a : b, 'ex@'), fn = isStr ? b : c) => {
-      if (typeof fn !== 'function') return logErr('dmSub function expected:', dKey), noOp
+    const dmSub = (a, b, c, isA = isStr(a), el = isA ? doc.body : a, dKey = getApiDKey(isA ? a : b, 'ex@'), fn = isA ? b : c) => {
+      if (!isFn(fn)) return logErr('dmSub function expected:', dKey), noOp
       return bindAddedSubs(el, (host, elSubs) => {
         const it = parseCached(dKey), trigs = it[TRIG]
         if (!trigs.length || it[TARG].length || it[ADD].length) return logErr('dmSub triggers/mods only:', dKey)
@@ -1178,7 +1173,7 @@
     const hasHdr = (hs, low) => { for (const k in hs) if (hasOwn(hs, k) && k.toLowerCase() === low) return true; return false }
     const appendQuery = (url, obj) => {
       let out = url, hasQ = out.includes('?')
-      for (const k in obj) out += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(typeof obj[k] === 'object' && obj[k] ? JSON.stringify(obj[k]) : '' + (obj[k] ?? '')), hasQ = true
+      for (const k in obj) out += (hasQ ? '&' : '?') + encodeURIComponent(k) + '=' + encodeURIComponent(isObj(obj[k]) ? JSON.stringify(obj[k]) : '' + (obj[k] ?? '')), hasQ = true
       return out
     }
     const dmAct = (el, dKey, dVal) => {
@@ -1194,7 +1189,7 @@
         const mr = m.root, p = m.path
         f[mr] ??= m
         if (mr === 'url' || mr === 'body' || mr === 'h') {
-          const k = typeof p === 'string' ? p : p?.isSi ? (p.path ? p.path.at(-1) : p.root) : null
+          const k = isStr(p) ? p : p?.isSi ? (p.path ? p.path.at(-1) : p.root) : null
           if (k) mr === 'h' ? actHdrMods.push([toName(k, 0), p]) : actRouteMods.push([mr === 'body', k, p])
         } else if (mr in ACT_MODES) (resultMode = mr, mr !== 'merge' && (htmlDomMod = m))
       }
@@ -1214,7 +1209,7 @@
         onData: (p) => { applyActPayload(dKey, resultTa, p, resultMode, el); if (patchAll) patchMatchingSis(dKey, p, resultMode, el) },
         onErr: (e) => logErr('dmAct fail:', e)
       }
-      const readModSi = (r) => typeof r === 'string' ? _dm.get(r) : getSiValOrIt(r, el)
+      const readModSi = (r) => isStr(r) ? _dm.get(r) : getSiValOrIt(r, el)
       const build = () => {
         const url = urlFn ? urlFn(DM, el, null, null, null, getWcObj(el)) : ''
         if (!url) return logErr('empty URL:', dKey)
@@ -1223,7 +1218,7 @@
         for (const add of adds) {
           const val = add.isEv ? getElPrVal(add.root ? getElById(add.root, dKey) : el, add.path) : getSiValOrIt(add, el)
           if (add.spread) {
-            if (val && typeof val === 'object') for (const k in val) if (hasOwn(val, k)) addDst[k] = val[k]
+            if (isObj(val)) for (const k in val) if (hasOwn(val, k)) addDst[k] = val[k]
             else addDst.value = val
           } else addDst[add.key] = val
         }
@@ -1247,7 +1242,7 @@
           if (form) {
             const sub = evDetail?.submitter, fd = sub?.form === form ? new FormData(form, sub) : new FormData(form)
             if ((form.enctype || '').includes('multipart')) delete hs[H_CONTENT_TYPE], body = fd
-            else { const p = new URLSearchParams(); for (const [k, v] of fd) if (typeof v === 'string') p.append(k, v); body = p.toString() }
+            else { const p = new URLSearchParams(); for (const [k, v] of fd) if (isStr(v)) p.append(k, v); body = p.toString() }
           }
         }
         const selector = hp ? resolveHtmlSelector(hp) : (mode === 'before' || mode === 'after') ? (el.id ? '#' + el.id : '') : (mode === 'append' || mode === 'prepend') ? (elTaRoot ? '#' + elTaRoot : '') : ''
@@ -1331,14 +1326,14 @@
           else if (!noScan(this)) { for (let i = 0; i < this.children.length; ++i) wireItClone(this.children[i]); wireElAttrs(this) }
           for (const [p, v] of preSet) this[p] = v
           if (syncForm) dmSub(this, WC_HOST_ROOT + DOT + 'value', (v) => syncForm(this, v))
-          if (typeof opts?.setup === 'function') {
+          if (isFn(opts?.setup)) {
             const off = opts.setup(this, {
               root: target, wc: this._wc, internals: this._internals || null,
               get: (p) => dmGetHost(this, p), set: (p, v) => dmSetHost(this, p, v), emit: (ev, d) => fireWcEv(this, ev, d),
               sub: (p, fn) => dmSub(this, p ? WC_HOST_ROOT + DOT + p : WC_HOST_ROOT, fn),
               state: (k, on) => { try { const s = (this._internals ??= this.attachInternals?.())?.states; if (s) on ? s.add(k) : s.delete(k) } catch (_) {} }
             })
-            if (typeof off === 'function') WC_CLEANUPS.set(this, off)
+            if (isFn(off)) WC_CLEANUPS.set(this, off)
           }
         }
         disconnectedCallback() {
@@ -1353,7 +1348,7 @@
         }
       }
       if (opts?.formAssociated) for (const k of ['Associated', 'Reset', 'Disabled', 'StateRestore']) if (opts['onForm' + k]) WC.prototype['form' + k + 'Callback'] = function (...a) { opts['onForm' + k](this, ...a) }
-      if (typeof opts?.onMove === 'function') WC.prototype.connectedMoveCallback = function () { opts.onMove(this) }
+      if (isFn(opts?.onMove)) WC.prototype.connectedMoveCallback = function () { opts.onMove(this) }
       for (const [p] of propSpecs) Object.defineProperty(WC.prototype, p, {
         get() { return this._wc && p in this._wc ? this._wc[p] : this['$' + p] },
         set(v) {
@@ -1369,7 +1364,7 @@
     const setTplHtml = (t, h) => h.includes('shadowrootmode') && t.setHTMLUnsafe ? t.setHTMLUnsafe(h) : (t.innerHTML = h)
     const toWcTpl = (html, props, tpl = doc.createElement('template')) => (props != null && tpl.setAttribute(DM_KEY + 'wc-props', isArr(props) ? props.join(' ') : '' + props), setTplHtml(tpl, html), tpl)
     const dmWc = (a, b, c, d) => a?.tagName === 'TEMPLATE' ? defWc(a, b?.trim(), isPlainObj(c) ? d : c, isPlainObj(c) ? c : null)
-      : typeof b === 'string' ? (c = isPlainObj(c) ? c : { props: c }, defWc(typeof a === 'string' ? toWcTpl(b, c.props) : a, a?.trim(), d, c))
+      : isStr(b) ? (c = isPlainObj(c) ? c : { props: c }, defWc(isStr(a) ? toWcTpl(b, c.props) : a, a?.trim(), d, c))
       : logErr('dmWc args: (name, html, opts) or (template, name, opts):', a)
     const dmWcAttr = (el, dKey, dVal) => el.tagName !== 'TEMPLATE' ? logErr('data-m-wc goes on a <template>:', dKey) : dmWc(el, dVal, parseCached(dKey)[MOD])
     dataM.si = dmSi; dataM.ex = dmEx; dataM.it = dmIt; dataM.wc = dmWcAttr; dataM.cl = dmCl; dataM.sh = dmSh; dataM.dbg = dmDbg; dataM.no = noOp
@@ -1497,18 +1492,19 @@
 
     // The server owns form state: once a morph ends, each unfocused control in the morphed tree shows what its markup states,
     // and a signal-bound one replays its binding. Controls under a morph island or client-owned children are left alone.
+    const selDirty = (c) => { for (let i = 0, o; o = c.options[i]; i++) if (o.selected !== o.defaultSelected) return true; return false }
     const defSelIdx = (c) => {
       let def = -1, first = -1
       for (let i = 0, o; o = c.options[i]; i++) o.defaultSelected ? (def = i) : first < 0 && !o.disabled && !o.parentNode?.disabled && (first = i)
       return def < 0 && c.size <= 1 ? first : def
     }
     const syncCtls = (root, active) => {
-      const tn = root.tagName, list = tn === 'INPUT' || tn === 'SELECT' || tn === 'TEXTAREA' ? [root] : root.firstElementChild ? root.querySelectorAll('input,select,textarea') : NIL
+      const tn = root.tagName, list = isCtlTag(tn) ? [root] : root.firstElementChild ? root.querySelectorAll('input,select,textarea') : NIL
       for (const c of list) {
         const t = c.type, isSel = c.tagName === 'SELECT', isBox = t === 'checkbox' || t === 'radio'
         if (c === active || t === 'file') continue
         const def = isSel && !c.multiple ? defSelIdx(c) : -1
-        if (isSel ? (c.multiple ? !Array.prototype.some.call(c.options, (o) => o.selected !== o.defaultSelected) : c.selectedIndex === def) : isBox ? c.checked === c.defaultChecked : c.value === c.defaultValue) continue
+        if (isSel ? (c.multiple ? !selDirty(c) : c.selectedIndex === def) : isBox ? c.checked === c.defaultChecked : c.value === c.defaultValue) continue
         let own = !noMorph(c)
         for (let a = c === root ? null : c.parentNode; own && a; a = a === root ? null : a.parentNode) own = !noMorph(a) && !noChildren(a) && !WC_NO_CHILDREN.has(a.constructor)
         if (!own) continue
@@ -1597,9 +1593,9 @@
       try { return typeof location !== 'undefined' && new URL(u, location.href).origin === location.origin } catch (_) { return false }
     }
     const withVt = (vt, fn, scopeEl) => {
-      const host = scopeEl && typeof scopeEl.startViewTransition === 'function' ? scopeEl : doc
-      if (!vt || typeof host.startViewTransition !== 'function' || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return fn()
-      if (typeof vt === 'string') { try { return host.startViewTransition({ update: fn, types: [vt] }) } catch (_) {} }
+      const host = scopeEl && isFn(scopeEl.startViewTransition) ? scopeEl : doc
+      if (!vt || !isFn(host.startViewTransition) || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return fn()
+      if (isStr(vt)) { try { return host.startViewTransition({ update: fn, types: [vt] }) } catch (_) {} }
       return host.startViewTransition(fn)
     }
     const applyPatchEls = (args) => {
@@ -1751,7 +1747,7 @@
         })
         q.length = 0; return
       }
-      const canYield = typeof scheduler !== 'undefined' && typeof scheduler.yield === 'function'
+      const canYield = typeof scheduler !== 'undefined' && isFn(scheduler.yield)
       let t0 = canYield ? performance.now() : 0
       for (let i = 0, it; i < n; ++i) if ((it = q[i])) {
         it[0] === 1 ? (globalThis.applyDmaxPatchElements || applyPatchEls)(it[1]) : applyPatchSigs(dKey, it[1])
@@ -1761,7 +1757,7 @@
     }
     // Apply a text/event-stream body event by event as chunks arrive; returns the applied event count.
     const consumeSseStream = async (body, dKey, actStats, sseHooks, host) => {
-      if (!body || typeof body.getReader !== 'function') return 0
+      if (!body || !isFn(body.getReader)) return 0
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v, host)
       const q = [], reader = body.getReader(), decoder = new TextDecoder(), st = mkSseSt(sseHooks, q)
       let buf = '', opened = false
@@ -1834,7 +1830,7 @@
           const r = build()
           if (!r) return ab = null, mkFetchRes(false, 0)
           const [url, hs, body, selector] = r, prev = stat && getSiVal(stat.abort, host)
-          if (typeof prev === 'function' && prev !== stop) prev()
+          if (isFn(prev) && prev !== stop) prev()
           if (o.timeout > 0) toTm = setTimeout(() => { timedOut = true; ac.abort() }, o.timeout)
           dmBatch(() => { ss('busy', true); ss('complete', false); ss('err', null); ss('code', null); ss('abort', stop) })
           if (isSse && !hasHdr(hs, H_ACCEPT)) assign(hs, ACT_HS_SSE)
@@ -1888,10 +1884,10 @@
     const dmFetch = (url, opts) => {
       opts ||= {}
       const method = (opts.method || 'GET').toUpperCase(), isGD = method === 'GET' || method === 'DELETE', key = opts.key || ''
-      const stat = opts.stat ? mkActStats(mkMod(null, M_STAT, typeof opts.stat === 'string' ? opts.stat : null), opts.host) : null
+      const stat = opts.stat ? mkActStats(mkMod(null, M_STAT, isStr(opts.stat) ? opts.stat : null), opts.host) : null
       return runReq({ ...opts, method, dKey: key ? 'dmFetch:' + key : 'dmFetch', stat }, () => {
         const data = collectSend(opts.send), hs = noProto()
-        let u = typeof url === 'function' ? url(DM) : '' + url, body = null
+        let u = isFn(url) ? url(DM) : '' + url, body = null
         if (opts.headers) for (const hk in opts.headers) if (hasOwn(opts.headers, hk) && opts.headers[hk] != null) hs[hk] = '' + opts.headers[hk]
         if (data) {
           if (isGD) u = appendQuery(u, data)

@@ -11,14 +11,16 @@ const ROOT = path.join(__dirname, '..')
 const DIST = path.join(ROOT, 'dist')
 
 // Internal-only dmax AST/subscription fields (never DOM/Web API or user-visible trig.{kind,root,path})
-const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|_tx|_tr|_i|_e|_g|_q|an|isSi|isEv|isSp|mods|trig|sp)$/
+const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|_tx|_tr|_i|_e|_g|_q|an|isSi|isEv|isSp|mods|trig|sp|rm|dead|ta|_f|spread|io|mq|_fv|_k|kb)$/
 
 async function buildOne(srcName, outBase, { wrap = false, mangleProps = null } = {}) {
   const raw = fs.readFileSync(path.join(ROOT, srcName), 'utf8')
   const input = wrap ? `(() => {\n${raw}\n})();` : raw
-  const tOut = await minify(input, {
+  const oPre = oxcMinify(srcName, input, { compress: { target: 'es2022' }, mangle: { toplevel: true } })
+  if (!oPre.code) throw new Error(`oxc-minify pre-pass returned empty output for ${srcName}`)
+  const tOut = await minify(oPre.code, {
     compress: {
-      passes: 5,
+      passes: 7,
       ecma: 2022,
       unsafe: true,
       unsafe_arrows: true,
