@@ -264,7 +264,7 @@
         </label>
         <div class="field field-accent"><span id="mx-accent-lbl">Accent</span>
           <div role="group" aria-labelledby="mx-accent-lbl">
-            <input type="color" aria-label="Accent color" data-m-ex:.value@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'toneAccent', dmStyle.hexToOklch(val))" data-m-ex:.style.background-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:.style.border-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#94a3b8'">
+            <input type="color" aria-label="Accent color" data-m-ex:.value@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:mx.style@.input="dmStyle.patchMeta(dm.mx.style, { toneAccent: dmStyle.hexToOklch(val) })" data-m-ex:.style.background-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#5d74ff'" data-m-ex:.style.border-color@mx.style.tone-accent="dmStyle.oklchToHex(val) || '#94a3b8'">
             <input type="text" aria-label="Accent OKLCH" data-m-ex:.value@mx.style.tone-accent="val || ''" data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'toneAccent', val)">
           </div>
         </div>
@@ -356,8 +356,12 @@
     const mxSavedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
     const mxInitMode = mxSavedTheme === 'dark' || mxSavedTheme === 'light' ? mxSavedTheme : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
     dmSet('mx.style', mxInitMode === 'dark' ? dmStyle.deriveTheme({ mode: 'dark' }) : dmStyle.initVals())
+    const mxNavSlot = document.querySelector('.dm-ex-style-slot')
+    const mxNavBtn = mxNavSlot?.querySelector('.dm-ex-style')
+    if (mxNavBtn) mxNavBtn.hidden = true
     dmStyle.pin(document.getElementById('m-ex-cel'), {
       target: document.documentElement, signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel',
+      anchor: mxNavSlot ? 'inline' : 'floating', mount: mxNavSlot || null,
       onChange: (vals) => { if (vals && (vals.mode === 'light' || vals.mode === 'dark')) { try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {} } }
     })
   </script>
@@ -436,7 +440,7 @@
       }
       const baseFetch = window.fetch && window.fetch.bind(window)
       window.fetch = (url, init = {}) => String(url || '').includes('m-ex-cel.stream') ? mockSseResponse(+(new URL(url, location.href).searchParams.get('ms')) || 900, init.signal) : baseFetch ? baseFetch(url, init) : Promise.reject(new Error('fetch not available'))
-      window.mExCelInit = () => enrichMx(clone(INIT_MX))
+      window.mExCelInit = () => { const curStyle = window.dm?.mx?.style; return enrichMx({ ...clone(INIT_MX), ...(curStyle ? { style: curStyle } : {}) }) }
       window.mExCelPick = (mx, cell) => ({ ...enrichMx(mx), selectedId: cell.id, selectedLabel: `${cell.row} / ${cell.col}`, selectedValue: cell.value, selectedDelta: cell.delta, log: logMx(mx, `pick ${cell.row} / ${cell.col} = ${cell.value}`) })
       window.mExCelDelta = (n) => !n ? '±0' : (n > 0 ? '+' : '') + n
     })()

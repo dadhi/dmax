@@ -90,10 +90,12 @@
       .dm-ex-drop li a:hover{background:var(--surface-2,rgba(37,99,235,.08))}
       .dm-ex-drop li a[aria-current='page']{background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--accent-ink,var(--accent,#2563eb)));font-weight:600}
       .dm-ex-pager{inline-size:100%;max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 3.75rem;padding:.85rem 0 0;border-block-start:var(--line-1,1px) solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
+      body>.dm-ex-pager{padding-inline:var(--space-4,1.25rem)}
       .dm-ex-pager a{display:inline-flex;align-items:center;min-block-size:24px;color:var(--accent-ink,var(--accent,#2563eb));text-decoration:none}
       .dm-ex-pager a:hover{text-decoration:underline}
+      .dm-ex-style-slot{display:inline-flex;align-items:center}
+      .dm-ex-style-slot [hidden]{display:none}
       dm-style-panel,mx-style-panel{--dm-style-top:3.5rem}
-      html.dm-tools-3d dm-style-panel,html.dm-tools-3d mx-style-panel{display:none!important}
     `
     document.head.appendChild(st)
   }
@@ -116,7 +118,7 @@
     </div>
     <div class="dm-ex-actions">
       ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Toggle dmax DevTools and 3D X-Ray" aria-pressed="false" title="Launch dmax DevTools &amp; 3D X-Ray (Shift+click to unload)"><span aria-hidden="true">⚡</span></button>`}
-      ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-style" aria-label="Launch dm-style live studio" aria-pressed="false" title="Try empathetic Mood profiles &amp; live dm-style studio (Shift+click to reset)"><span aria-hidden="true">◐</span></button><button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
+      ${hasFab ? '' : `<span class="dm-ex-style-slot"><button type="button" class="dm-ex-btn dm-ex-style" aria-label="Launch dm-style live studio" aria-pressed="false" title="Try empathetic Mood profiles &amp; live dm-style studio (Shift+click to reset)"><span aria-hidden="true">◐</span></button></span><button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
       ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` aria-label="Previous example: ${esc(prev.title)}" title="Previous: ${esc(prev.title)}"` : ' aria-label="No previous example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">←</span></a>
       <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` aria-label="Next example: ${esc(next.title)}" title="Next: ${esc(next.title)}"` : ' aria-label="No next example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">→</span></a>` : ''}
       ${hasPop
@@ -132,29 +134,33 @@
     meta.content = m === 'dark' || m === 'light' ? m : 'light dark'
   }
   const themeBtn = nav.querySelector('.dm-ex-theme')
+  let applyTheme = () => {}
   if (themeBtn) {
     const KEY = 'dmax.ex.theme', root = document.documentElement
     const sysDark = () => !!(globalThis.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
-    const apply = (m) => {
+    applyTheme = (m) => {
       if (m === 'dark' || m === 'light') root.setAttribute('data-theme', m); else root.removeAttribute('data-theme')
       syncSchemeMeta(m)
       const dark = m === 'dark' || (m !== 'light' && sysDark())
-      themeBtn.textContent = dark ? '☀' : '☾'
+      themeBtn.textContent = dark ? '☾' : '☀'
       themeBtn.setAttribute('aria-pressed', String(dark))
+      const lbl = dark ? 'Dark theme active — switch to light' : 'Light theme active — switch to dark'
+      themeBtn.setAttribute('aria-label', lbl); themeBtn.title = lbl
     }
     let saved = ''
     try { saved = localStorage.getItem(KEY) || '' } catch (_) {}
-    apply(saved)
+    applyTheme(saved)
     themeBtn.addEventListener('click', () => {
       const next = (root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && sysDark())) ? 'light' : 'dark'
       try { localStorage.setItem(KEY, next) } catch (_) {}
-      apply(next)
+      applyTheme(next)
       if (globalThis.dmStyle && globalThis.dm && globalThis.dm.ex && globalThis.dm.ex.style) {
         globalThis.dmSet('ex.style', globalThis.dmStyle.patchMeta(globalThis.dm.ex.style, { mode: next }))
       }
     })
   }
 
+  const styleSlot = nav.querySelector('.dm-ex-style-slot')
   const styleBtn = nav.querySelector('.dm-ex-style')
   const STYLE_ON = 'dm-style.on', STYLE_STATE = 'dm-style.state'
   const syncStylePressed = (on) => styleBtn && styleBtn.setAttribute('aria-pressed', String(!!on))
@@ -166,14 +172,29 @@
     s.onload = cb
     document.head.appendChild(s)
   }
+  const unloadExStyle = () => {
+    const host = document.getElementById('dm-ex-style-host')
+    if (host) { host._dmStyleOff?.(); host.remove() }
+    styleSlot?.querySelector('dm-style-panel')?.remove()
+    const root = document.documentElement
+    for (const p of Array.from(root.style)) if (p.startsWith('--')) root.style.removeProperty(p)
+    root.style.removeProperty('color-scheme')
+    delete root._dmStyleApplied; delete root._dmStyleVars
+    try { sessionStorage.removeItem(STYLE_ON); sessionStorage.removeItem(STYLE_STATE) } catch (_) {}
+    if (styleBtn) { styleBtn.hidden = false; syncStylePressed(false) }
+    let saved = ''
+    try { saved = localStorage.getItem('dmax.ex.theme') || '' } catch (_) {}
+    applyTheme(saved)
+  }
   const mountExStyle = (openNow) => {
     const ds = globalThis.dmStyle
-    if (!ds || !globalThis.dmSet) return
+    if (!ds || !globalThis.dmSet || !styleSlot) return
     let host = document.getElementById('dm-ex-style-host')
     if (!host) {
       host = document.createElement('div')
       host.id = 'dm-ex-style-host'
-      document.body.appendChild(host)
+      host.style.display = 'inline-flex'
+      styleSlot.appendChild(host)
       const root = document.documentElement
       let saved = null
       try { saved = JSON.parse(sessionStorage.getItem(STYLE_STATE) || 'null') } catch (_) {}
@@ -182,25 +203,27 @@
       const initVals = saved && typeof saved === 'object' ? ds.deriveTheme({ ...saved, mode: initMode }) : (initMode === 'dark' ? ds.deriveTheme({ mode: 'dark' }) : ds.initVals())
       globalThis.dmSet('ex.style', initVals)
       ds.pin(host, {
-        target: root, signal: 'ex.style', open: 'ex.style-panel.open', help: 'ex.oklch-help',
+        target: root, signal: 'ex.style', open: 'ex.style-panel.open', help: 'ex.oklch-help', anchor: 'inline',
         onChange: (vals) => {
           if (!vals) return
           const snap = { profile: vals.profile, seed: vals.seed, mode: vals.mode, contrast: vals.contrast, neutral: vals.neutral, surface: vals.surface, motion: vals.motion, density: vals.density, radiusPreset: vals.radiusPreset, fontPair: vals.fontPair, vividness: vals.vividness, textScale: vals.textScale, harmony: vals.harmony }
           try { sessionStorage.setItem(STYLE_STATE, JSON.stringify(snap)) } catch (_) {}
           if (vals.mode === 'dark' || vals.mode === 'light') {
             try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {}
-            root.setAttribute('data-theme', vals.mode)
-            syncSchemeMeta(vals.mode)
-            if (themeBtn) { themeBtn.textContent = vals.mode === 'dark' ? '☀' : '☾'; themeBtn.setAttribute('aria-pressed', String(vals.mode === 'dark')) }
-          } else syncSchemeMeta('auto')
+            applyTheme(vals.mode)
+          } else {
+            try { localStorage.removeItem('dmax.ex.theme') } catch (_) {}
+            applyTheme('')
+          }
         }
       })
-      nav.classList.add('has-fab')
+      if (styleBtn) styleBtn.hidden = true
+      host.addEventListener('click', (e) => { if (e.shiftKey) { e.preventDefault(); e.stopPropagation(); unloadExStyle() } }, true)
     }
     syncStylePressed(true)
     if (openNow) {
       const p = host.querySelector('dm-style-panel'), dr = p && p.shadowRoot && p.shadowRoot.querySelector('details.drawer')
-      if (dr) dr.open = !dr.open
+      if (dr) { dr.open = !dr.open; dr.dispatchEvent(new Event('toggle')) }
     }
   }
   const loadStyle = (openNow) => {
@@ -210,19 +233,12 @@
   }
   if (styleBtn) {
     styleBtn.addEventListener('click', (e) => {
-      if (e.shiftKey && document.getElementById('dm-ex-style-host')) {
-        document.getElementById('dm-ex-style-host').remove()
-        nav.classList.remove('has-fab')
-        const root = document.documentElement
-        for (const p of Array.from(root.style)) if (p.startsWith('--')) root.style.removeProperty(p)
-        try { sessionStorage.removeItem(STYLE_ON); sessionStorage.removeItem(STYLE_STATE) } catch (_) {}
-        syncStylePressed(false); return
-      }
+      if (e.shiftKey && document.getElementById('dm-ex-style-host')) { unloadExStyle(); return }
       try { sessionStorage.setItem(STYLE_ON, '1') } catch (_) {}
       loadStyle(true)
     })
     if (location.search.includes('style') || (() => { try { return sessionStorage.getItem(STYLE_ON) === '1' } catch (_) { return false } })()) {
-      const autoBoot = () => loadStyle(false)
+      const autoBoot = () => { if (!document.querySelector('dm-style-panel, mx-style-panel')) loadStyle(false) }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoBoot, { once: true })
       else autoBoot()
     }
@@ -230,21 +246,30 @@
 
   const toolsBtn = nav.querySelector('.dm-ex-tools')
   const syncToolsPressed = (on) => toolsBtn && toolsBtn.setAttribute('aria-pressed', String(!!on))
+  const syncToolsFromApi = () => {
+    const st = globalThis.dmTools?.getState?.()
+    syncToolsPressed(!!(st && (st.open || st.mode3d || st.popout)))
+  }
   const loadTools = (openNow) => {
-    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) {
-      syncToolsPressed(true)
-      if (openNow && globalThis.dmTools) globalThis.dmTools.toggle(toolsBtn)
+    if (globalThis.dmTools) {
+      if (openNow) globalThis.dmTools.toggle(toolsBtn)
+      syncToolsFromApi()
       return
     }
+    const existing = document.querySelector('script[src*="dm-tools"]')
+    if (existing) { existing.addEventListener('load', () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn); syncToolsFromApi() }, { once: true }); return }
     const s = Object.assign(document.createElement('script'), { id: 'dm-tools-js', src: '../dm-tools.js' })
-    s.onload = () => { syncToolsPressed(true); if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn) }
+    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn); syncToolsFromApi() }
     document.head.appendChild(s)
   }
   if (toolsBtn) {
-    if (globalThis.dmTools || document.querySelector('script[src*="dm-tools"]')) syncToolsPressed(true)
+    document.addEventListener('dm-tools:state', (e) => syncToolsPressed(!!(e.detail && (e.detail.open || e.detail.mode3d))))
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncToolsFromApi, { once: true })
+    else syncToolsFromApi()
     toolsBtn.addEventListener('click', (e) => {
       if (e.shiftKey && globalThis.dmTools) {
-        globalThis.dmTools.destroy(); document.getElementById('dm-tools-js')?.remove()
+        globalThis.dmTools.destroy()
+        document.querySelectorAll('script[src*="dm-tools"]').forEach((s) => s.remove())
         try { sessionStorage.removeItem('dm-tools.on') } catch (_) {}
         syncToolsPressed(false); return
       }

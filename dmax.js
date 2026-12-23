@@ -1595,8 +1595,9 @@
     const withVt = (vt, fn, scopeEl) => {
       const host = scopeEl && isFn(scopeEl.startViewTransition) ? scopeEl : doc
       if (!vt || !isFn(host.startViewTransition) || win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return fn()
-      if (isStr(vt)) { try { return host.startViewTransition({ update: fn, types: [vt] }) } catch (_) {} }
-      return host.startViewTransition(fn)
+      const done = (tr) => (tr?.ready?.catch?.(noOp), tr)
+      if (isStr(vt)) try { return done(host.startViewTransition({ update: fn, types: [vt] })) } catch (_) {}
+      return done(host.startViewTransition(fn))
     }
     const applyPatchEls = (args) => {
       const mode = (args.mode || 'outer').toLowerCase(), ns = args.namespace ? '' + args.namespace : 'html'

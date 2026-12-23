@@ -63,7 +63,13 @@
       const b = e.target.closest?.('[commandfor]'), t = b && document.getElementById(b.getAttribute('commandfor'))
       if (t) { const c = b.getAttribute('command'); if (c === 'show-modal') t.showModal?.(); else if (c === 'close') t.close?.() }
     })
-    if (!('closedBy' in HTMLDialogElement.prototype)) document.getElementById('edit')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close?.() })
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const dlg = document.getElementById('edit')
+      let downOut = false
+      const isOut = (e) => { const r = dlg.getBoundingClientRect(); return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) }
+      dlg?.addEventListener('pointerdown', (e) => { downOut = isOut(e) })
+      dlg?.addEventListener('pointerup', (e) => { if (downOut && isOut(e)) dlg.close?.(); downOut = false })
+    }
     const takenBy = (id, email) => contacts.find((c) => c.id !== id && c.email === email.toLowerCase())
     const toast = (text) => sse('dm-element', `<p id="toast" role="status">${text}</p>`)
 

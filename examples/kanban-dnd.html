@@ -370,7 +370,7 @@
       }
 
       const realFetch = window.fetch && window.fetch.bind(window)
-      window.fakeServer = { get cards() { return cards }, reset() { cards = SEED.map((c) => ({ ...c, checks: [...c.checks] })); save(); pushAll() } }
+      window.fakeServer = { get cards() { return cards }, reset() { cards = SEED.map((c) => ({ ...c, checks: [...c.checks] })); save(); const b = document.getElementById('board-banner'); if (b) b.textContent = ''; pushAll() } }
       window.fetch = async (url, init = {}) => {
         const u = new URL(url, location.href), m = init.method || 'GET'
         if (m === 'GET' && /\/api\/board\/stream$/.test(u.pathname)) {
