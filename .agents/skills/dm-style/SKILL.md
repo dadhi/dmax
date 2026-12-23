@@ -19,9 +19,12 @@ Use this skill alongside **`/modern-web-guidance`** (Baseline platform APIs, a11
   - Use `--accent` + `--accent-on` for **filled controls** (primary buttons, active pills, selection rings).
   - Use `var(--accent-ink, var(--accent))` for **colored text and links** on `--bg` / `--surface-1` (raw `--accent` fails APCA for yellow/gold/pastel seeds and dark cobalt).
 - **Color-vision deficiency (CVD) safety:**
-  - Never rely on red-vs-green hue alone. Keep positive (`--good`, blue-teal `H ~ 172°`) and negative (`--bad`, crimson `H ~ 20–24°`) separated by Machado deuteranopia `ΔE >= 0.085` (verify with `dmStyle.cvdDeltaE()` / `diagnose()`), and stagger lightness across `--chart-1..6`.
+  - Never rely on red-vs-green hue alone. Keep positive (`--good`, blue-teal `H ~ 172°`) and negative (`--bad`, crimson `H ~ 20–24°`) separated by Machado `ΔE >= 0.085` across deuteranopia, protanopia, and tritanopia (verify with `dmStyle.cvdDeltaE()` / `diagnose()`), and stagger lightness across `--chart-1..6`.
   - Preserve real color swatches under Windows High Contrast with `forced-color-adjust: none` on swatch elements only, and outline active states with `2px solid Highlight`.
-- **Subtle brand-tinted neutrals:** Whisper brand chroma (`tint ~ 0.008–0.013`) into `--neutral-1..12` unless the user chooses `neutral: 'pure'` (`C = 0` for photo/medical/color-grading UIs).
+- **Profile Guardrail Manifolds & Soft-Knee Projection:**
+  - Keep immutable chromatic input (`seed` + `seedSource`) separate from derived `toneAccent` so switching profiles has **zero chroma-decay hysteresis**.
+  - Project arbitrary user colors and Image-to-Theme palettes into each profile's OKLCH chroma envelope via soft-knee `tanh` compression (`dmStyle.projectToProfile()`), narrow high-luminance yellow solving to `H ∈ [68°, 118°]` (keeping warm ochre rich), and solve `--secondary`/`--tertiary` lightness so dark-mode `--secondary-on` clears APCA `>= 60 Lc`.
+- **Subtle brand-tinted neutrals:** Whisper brand chroma (`tint ~ 0.008–0.013`) into `--neutral-1..12` unless the user chooses `neutral: 'pure'` (`C = 0` for `clarity` / photo / medical / color-grading UIs).
 
 ---
 
@@ -45,11 +48,11 @@ Never treat density, font size, borders, and motion as disconnected knobs — bi
 
 When building or embedding a theme/settings UI (via `<dm-style-panel>` or a custom consumer settings view), prevent cognitive overload while preserving full user control:
 
-1. **Level 0 — Ambient OS Empathy (0 clicks):** Automatically honor `prefers-color-scheme`, `prefers-contrast: more`, `prefers-reduced-motion: reduce`, `prefers-reduced-transparency: reduce`, `forced-colors: active`, and `pointer: coarse`.
-2. **Level 1 — Intent & Ergonomics (open by default, <= 7 choices):** Lead with whole-system **Mood profiles** (`balanced`, `focused`, `calm`, `editorial`, `clarity`) + brand accent quick-picks + optional domain controls (`appDefs` / `appPresets` / `promote`).
-3. **Level 2 — Tune Feel (collapsed by default, info-scent subtitle):** Plain-language orthogonal axes (`Contrast`, `Neutral`, `Surface`, `Motion`, `Font`, `Density`, `Radius`, `Harmony`, `Energy`, `Text size`) + Image-to-Theme.
-4. **Level 3 — Tokens & CSS (collapsed by default, info-scent subtitle):** Raw token sliders with live numeric readouts, per-token `↺` micro-reset (`unpinToken()`), live APCA/CVD diagnostics, and CSS export.
-5. **Never lock sliders:** Let users break contrast/harmony freely, track manual edits as `pinned` via `setToken()`, surface calm non-blocking advisories via `diagnose()`, and provide equal-status 1-click `harmonize()` + 1-step **Undo**.
+1. **Level 0 — Ambient OS Empathy (0 clicks, Hard):** Automatically honor `prefers-color-scheme`, `prefers-contrast: more`, `prefers-reduced-motion: reduce`, `prefers-reduced-transparency: reduce`, `forced-colors: active`, and `pointer: coarse`.
+2. **Level 1 — Intent, Profile-Guarded Schemes & Saved Presets (open by default, Hard Envelope Projection):** Lead with 5 whole-system **Mood profiles** (`balanced`, `focused`, `calm`, `editorial`, `clarity`), **5 curated profile-aligned schemes per Mood** (`PROFILE_SCHEMES`, 25 verified schemes) + custom color picker projected via `projectToProfile()`, optional domain controls (`appDefs` / `appPresets` / `promote`), and a **Saved User Presets** strip (hidden until first save, folds at `> 4`, inline Save/Update/`F2`-Rename, Semantic Recipe DNA + sparse `overrides` that survives Light/Dark/Auto flips & OS empathy).
+3. **Level 2 — Tune Feel (collapsed, Elastic; scent `Warmth · Crispness · Energy · Image`):** **4+1 Coupled Mood-Spectrum Levers** (`warmth`, `crispness` with dark anti-halation ramp `<= 91 Lc` below `0.85`, `energy` coupling chroma + motion pacing `1.5× / 1.0× / 0.65×`, `comfort` coupling spacing + `textScale` + reading ergonomics, `softness` coupling radii + elevation/glass) + discrete `Font` & `Harmony` pickers + Image-to-Theme.
+4. **Level 3 — Tokens & CSS (collapsed, Pure Soft; scent `Overrides · OKLCH · CVD · Export`):** **Decouple axes** (`Neutral`, `Surface`, `Motion`, `Text size` with per-axis `↺` unpin), raw OKLCH `Tones` & `Layout` sliders with `↺` micro-reset (`unpinToken()`), live APCA/CVD diagnostics, and CSS export (trailing `/* dm-style:{...} */` recipe comment via `{ recipe: true }` for lossless re-import).
+5. **Never lock sliders:** Track manual edits as `pinned` via `setToken()`, separate 3-tier `diagnose()` into Red/Amber A11y+CVD `issues` vs non-blocking informational `drift[]`, and provide equal-status **Save / Update**, **Fix (`harmonize`) / Fit (`fitToProfile`)**, and generalized 1-step **Undo** (covering Mood, Scheme, Preset apply/overwrite/delete, Fit/Fix, and Reset). See `docs/dm-style-mood-manifolds.md` for full manifold math.
 
 ---
 
@@ -58,10 +61,10 @@ When building or embedding a theme/settings UI (via `<dm-style-panel>` or a cust
 > **Prerequisite:** Load `dmax.js` before `dm-style.js` (`dm-style.js` mounts its inspector via `dmWc`).
 
 1. **Zero-JS Static Consumer Page (98% case):**
-   - Generate a static dual-mode stylesheet once via `dmStyle.exportCss(dmStyle.initVals(), dmStyle.defs, { dual: true, scope, empathy })` — emits `light-dark()` color tokens, `@media (prefers-color-scheme: dark)` non-color overrides (shadows/leading/tracking/measure), and 4 OS empathy `@media` blocks (optional `scope: '.app'` wraps in `@scope` without touching `:root`).
+   - Generate a static dual-mode stylesheet once via `dmStyle.exportCss(dmStyle.initVals(), dmStyle.defs, { dual: true, scope, layer, empathy, recipe })` — emits `light-dark()` color tokens (including APCA-calibrated `--syn-cmt`, `--syn-kw`, `--syn-str`, `--syn-num`, `--syn-fn`, `--syn-op` code-syntax tokens), `@media (prefers-color-scheme: dark)` non-color overrides (shadows/leading/tracking/measure), and 4 OS empathy `@media` blocks (optional `scope: '.app'` wraps in `@scope`; `layer: 'tokens'` wraps in `@layer tokens`; `recipe: true` appends a lossless `/* dm-style:{...} */` comment).
    - If offering a manual Light/Dark toggle, pair `[data-theme="light"|"dark"]` + `localStorage` with updating `<meta name="color-scheme" content="light|dark|light dark">`, and mirror the dark non-color overrides under `:root[data-theme="dark"]` (see `examples/theme.css`).
 2. **Live Drop-In Studio (`dmStyle.pin`):**
-   - `dmStyle.pin(root, { target: document.documentElement, persist: 'app.style', appDefs, appPresets, promote, anchor: 'inline'|'floating', mount, onChange })`
+   - `dmStyle.pin(root, { target: document.documentElement, persist: 'app.style', presetsKey: 'dm-style.presets', appDefs, appPresets, promote, anchor: 'inline'|'floating', dock: 'right', mount, onChange })`
    - Minimal `appDefs` item: `{ key, css, label, kind: 'color'|'tone'|'range'|'select', def, min?, max?, step?, unit?, options? }`.
    - Prevent dark-mode reload flash (FOUC) with a 3-line `<head>` script when `persist` is set:
      ```html
@@ -69,10 +72,12 @@ When building or embedding a theme/settings UI (via `<dm-style-panel>` or a cust
      ```
 3. **Headless / Lazy Studio (Zero Upfront JS):**
    - **Headless:** Call `dmStyle.applyVars(el, dmStyle.valsToVars(dmStyle.deriveTheme({ seed, mode, profile })))` without mounting a panel.
-   - **Lazy (`examples/nav.js` pattern):** Render a lightweight `◐` trigger; load `dmax.js` + `dm-style.js` only on click, pin `<dm-style-panel>`, persist the meta snapshot in `sessionStorage`, and support Shift+click to reset/unload.
-4. **State Mutation Discipline:**
-   - Use `dmStyle.patchMeta(vals, patch)` for Mood/feel/mode changes (dirty-axis scoped — skips APCA binary search during layout drags and preserves `appDefs` + `pinned` overrides).
-   - Use `dmStyle.setToken(vals, key, val)` for direct token controls (records pin for drift bar + `↺` unpin) and `dmStyle.unpinToken(vals, key)` to revert one pin.
+   - **Lazy (`examples/nav.js` pattern):** Render a lightweight `◐` trigger; load `dmax.js` + `dm-style.js` only on click, pin `<dm-style-panel>` with `anchor: 'inline'`, persist Semantic Recipe DNA via `dmStyle.extractRecipe(vals)` / `dmStyle.applyPreset()` in `sessionStorage`, and support Shift+click to reset/unload.
+4. **State Mutation & Preset Discipline:**
+   - Use `dmStyle.patchMeta(vals, patch)` for Mood/lever/feel/mode changes (accepts `warmth`, `crispness`, `energy`, `comfort`, `softness` or discrete axes; dirty-axis scoped so layout/softness drags skip APCA binary search and preserve `appDefs` + `pinned` overrides).
+   - Use `dmStyle.applyProfile(vals, id)`, `dmStyle.applyScheme(vals, schemeId)`, `dmStyle.fitToProfile(vals)`, and `dmStyle.projectToProfile(seed, profile, mode)` for profile/scheme transitions (untouched seeds adopt the Mood's signature scheme; custom/image seeds preserve hue and re-project without hysteresis).
+   - Use `dmStyle.extractRecipe(vals, appDefs?)`, `dmStyle.applyPreset(vals, preset, { keepMode }?)`, `dmStyle.diffProfile(vals)`, `dmStyle.suggestPresetName(vals, existing?)`, and `exportCss(..., { dual, recipe: true })` / `importVals()` for polarity-safe preset saving & sharing.
+   - Use `dmStyle.setToken(vals, key, val)` for direct token or Level-3 axis overrides (records pin for drift bar + `↺` unpin) and `dmStyle.unpinToken(vals, key)` to revert one pin.
 
 ---
 

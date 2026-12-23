@@ -7,7 +7,11 @@
   const pathJs = (s) => 'dm.' + pathCamel(s)
   const readSig = (s) => globalThis.dm && String(s || '').split('.').reduce((o, k) => o && o[camel(k)], globalThis.dm)
   const clamp = (n, lo, hi) => n < lo ? lo : n > hi ? hi : n
+  const lerp = (a, b, t) => a + (b - a) * t
+  const sstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t) }
+  const lerp3 = (a, b, c, t, lo = 0.15, mid = 0.5, hi = 1) => t <= mid ? lerp(a, b, clamp((t - lo) / (mid - lo), 0, 1)) : lerp(b, c, clamp((t - mid) / (hi - mid), 0, 1))
   const wrapHue = (h) => ((h % 360) + 360) % 360
+  const lerpHue = (h1, h2, t) => { const d = ((h2 - h1 + 540) % 360) - 180; return wrapHue(h1 + d * t) }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
   const sysDark = () => !!(globalThis.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
   const mqReal = (q) => { try { const m = globalThis.matchMedia && matchMedia(q); return !!(m && m.matches && (m.media === q || q.includes('color-scheme'))) } catch (_) { return false } }
@@ -248,12 +252,50 @@
     still:    { scale: 0,    ease: 'linear',                         emph: 'linear' }
   })
   const PROFILES = Object.freeze({
-    balanced:  Object.freeze({ label: 'Balanced',     desc: 'Everyday calibrated workspace',             density: 'comfortable', radiusPreset: 'soft',    fontPair: 'studio',    surface: 'elevated', motion: 'balanced', neutral: 'auto', contrast: 'balanced', textScale: 1,    vividness: 1,    tint: 0.008 }),
-    focused:   Object.freeze({ label: 'Focus',        desc: 'Compact density, crisp slate & fast motion', density: 'compact',     radiusPreset: 'refined', fontPair: 'technical', surface: 'flat',     motion: 'snappy',   neutral: 'cool', contrast: 'balanced', textScale: 0.94, vividness: 0.92, tint: 0.006 }),
-    calm:      Object.freeze({ label: 'Calm',         desc: 'Low-glare velvet, muted chroma & roomy air', density: 'spacious',    radiusPreset: 'pill',    fontPair: 'humanist',  surface: 'layered',  motion: 'serene',   neutral: 'warm', contrast: 'soft',     textScale: 1.04, vividness: 0.68, tint: 0.013 }),
-    editorial: Object.freeze({ label: 'Editorial',    desc: 'Warm paper, serif rhythm & 62ch measure',   density: 'comfortable', radiusPreset: 'refined', fontPair: 'editorial', surface: 'layered',  motion: 'balanced', neutral: 'warm', contrast: 'balanced', textScale: 1.06, vividness: 0.80, tint: 0.013 }),
-    clarity:   Object.freeze({ label: 'High-Clarity', desc: 'Max safe contrast, crisp borders & no blur', density: 'spacious',    radiusPreset: 'refined', fontPair: 'studio',    surface: 'flat',     motion: 'still',    neutral: 'pure', contrast: 'high',     textScale: 1.12, vividness: 1.05, tint: 0 })
+    balanced:  Object.freeze({ label: 'Balanced',     desc: 'Everyday calibrated workspace',             density: 'comfortable', radiusPreset: 'soft',    fontPair: 'studio',    surface: 'elevated', motion: 'balanced', neutral: 'auto', contrast: 'balanced', textScale: 1,    vividness: 1,    tint: 0.008, cMinL: 0.08,  cMaxL: 0.19,  cMinD: 0.07, cMaxD: 0.175, glareCap: 94,  harmonies: ['auto', 'analogous', 'complementary', 'split', 'triadic', 'mono'], neutrals: ['auto', 'warm', 'cool', 'pure', 'brand'], warmth: 0,     crispness: 0.50, energy: 0.55, comfort: 0.45, softness: 0.65 }),
+    focused:   Object.freeze({ label: 'Focus',        desc: 'Compact density, crisp slate & fast motion', density: 'compact',     radiusPreset: 'refined', fontPair: 'technical', surface: 'flat',     motion: 'snappy',   neutral: 'cool', contrast: 'balanced', textScale: 0.94, vividness: 0.92, tint: 0.006, cMinL: 0.08,  cMaxL: 0.16,  cMinD: 0.07, cMaxD: 0.15,  glareCap: 94,  harmonies: ['auto', 'analogous', 'mono', 'split', 'complementary'],          neutrals: ['cool', 'pure'],                            warmth: -0.85, crispness: 0.58, energy: 0.72, comfort: 0.05, softness: 0.15 }),
+    calm:      Object.freeze({ label: 'Calm',         desc: 'Low-glare velvet, muted chroma & roomy air', density: 'spacious',    radiusPreset: 'pill',    fontPair: 'humanist',  surface: 'layered',  motion: 'serene',   neutral: 'warm', contrast: 'soft',     textScale: 1.04, vividness: 0.68, tint: 0.013, cMinL: 0.055, cMaxL: 0.115, cMinD: 0.05, cMaxD: 0.105, glareCap: 86,  harmonies: ['auto', 'analogous', 'mono'],                                  neutrals: ['warm', 'auto'],                            warmth: 0.85,  crispness: 0.15, energy: 0.22, comfort: 0.95, softness: 0.80 }),
+    editorial: Object.freeze({ label: 'Editorial',    desc: 'Warm paper, serif rhythm & 62ch measure',   density: 'comfortable', radiusPreset: 'refined', fontPair: 'editorial', surface: 'layered',  motion: 'balanced', neutral: 'warm', contrast: 'balanced', textScale: 1.06, vividness: 0.80, tint: 0.013, cMinL: 0.075, cMaxL: 0.145, cMinD: 0.07, cMaxD: 0.135, glareCap: 92,  harmonies: ['auto', 'analogous', 'split', 'complementary'],                 neutrals: ['warm', 'auto'],                            warmth: 0.90,  crispness: 0.52, energy: 0.42, comfort: 0.55, softness: 0.38 }),
+    clarity:   Object.freeze({ label: 'High-Clarity', desc: 'Max safe contrast, crisp borders & no blur', density: 'spacious',    radiusPreset: 'refined', fontPair: 'studio',    surface: 'flat',     motion: 'still',    neutral: 'pure', contrast: 'high',     textScale: 1.12, vividness: 1.05, tint: 0,     cMinL: 0.12,  cMaxL: 0.22,  cMinD: 0.11, cMaxD: 0.185, glareCap: 105, harmonies: ['auto', 'mono', 'complementary', 'split'],                      neutrals: ['pure'],                                    warmth: 0,     crispness: 1.00, energy: 0.60, comfort: 0.95, softness: 0.35 })
   })
+  const mkSc = (id, label, seed, harmony, neutral) => Object.freeze({ id, label, seed, harmony, neutral })
+  const PROFILE_SCHEMES = Object.freeze(Object.fromEntries(Object.entries({
+    balanced: [
+      ['cobalt-studio', 'Cobalt Studio', 'oklch(56% .175 257)', 'analogous', 'auto'],
+      ['nordic-pine', 'Nordic Pine', 'oklch(54% .145 158)', 'analogous', 'auto'],
+      ['vermilion-craft', 'Vermilion Craft', 'oklch(57% .180 34)', 'split', 'warm'],
+      ['iris-atelier', 'Iris Atelier', 'oklch(55% .170 282)', 'complementary', 'auto'],
+      ['lagoon-drift', 'Lagoon Drift', 'oklch(55% .150 205)', 'triadic', 'auto']
+    ],
+    focused: [
+      ['arctic-terminal', 'Arctic Terminal', 'oklch(58% .155 245)', 'analogous', 'cool'],
+      ['cyan-telemetry', 'Cyan Telemetry', 'oklch(56% .140 202)', 'analogous', 'cool'],
+      ['graphite-signal', 'Graphite Signal', 'oklch(56% .145 275)', 'mono', 'cool'],
+      ['phosphor-mint', 'Phosphor Mint', 'oklch(55% .135 162)', 'split', 'cool'],
+      ['amber-instrument', 'Amber Instrument', 'oklch(76% .145 78)', 'complementary', 'cool']
+    ],
+    calm: [
+      ['eucalyptus-mist', 'Eucalyptus Mist', 'oklch(58% .130 162)', 'analogous', 'warm'],
+      ['terracotta-linen', 'Terracotta Linen', 'oklch(58% .145 42)', 'analogous', 'warm'],
+      ['dusk-lavender', 'Dusk Lavender', 'oklch(57% .135 292)', 'analogous', 'auto'],
+      ['fjord-clay', 'Fjord Clay', 'oklch(57% .130 222)', 'mono', 'warm'],
+      ['matcha-stone', 'Matcha Stone', 'oklch(62% .135 130)', 'analogous', 'warm']
+    ],
+    editorial: [
+      ['ochre-press', 'Ochre Press', 'oklch(55% .165 50)', 'analogous', 'warm'],
+      ['oxblood-folio', 'Oxblood Folio', 'oklch(48% .170 18)', 'split', 'warm'],
+      ['prussian-ink', 'Prussian Ink', 'oklch(47% .155 252)', 'complementary', 'warm'],
+      ['botanical-plate', 'Botanical Plate', 'oklch(49% .145 148)', 'analogous', 'warm'],
+      ['plum-broadsheet', 'Plum Broadsheet', 'oklch(48% .155 322)', 'analogous', 'warm']
+    ],
+    clarity: [
+      ['carbon-ink', 'Carbon Ink', 'oklch(22% 0 0)', 'mono', 'pure'],
+      ['signal-cobalt', 'Signal Cobalt', 'oklch(46% .195 260)', 'complementary', 'pure'],
+      ['beacon-teal', 'Beacon Teal', 'oklch(46% .155 190)', 'split', 'pure'],
+      ['royal-ultraviolet', 'Royal Ultraviolet', 'oklch(45% .195 292)', 'complementary', 'pure'],
+      ['crimson-signal', 'Crimson Signal', 'oklch(47% .195 16)', 'split', 'pure']
+    ]
+  }).map(([k, rows]) => [k, Object.freeze(rows.map((r) => mkSc(...r)))])))
   const sampleImages = []
 
   // ---- Core token definitions (backwards-compatible with dmStyle.defs) ----
@@ -281,9 +323,11 @@
   ]
 
   const metaDefaults = Object.freeze({
-    mode: 'light', profile: 'balanced', harmony: 'auto', vividness: 1, tint: 0.009,
+    mode: 'light', profile: 'balanced', scheme: 'cobalt-studio', seed: 'oklch(56% .175 257)', seedSource: 'profile',
+    harmony: 'auto', vividness: 1, tint: 0.009,
     neutral: 'auto', contrast: 'balanced', surface: 'elevated', motion: 'balanced', textScale: 1,
     density: 'comfortable', radiusPreset: 'soft', fontPair: 'studio',
+    warmth: 0, crispness: 0.5, energy: 0.55, comfort: 0.45, softness: 0.65,
     secondaryHue: null, tertiaryHue: null
   })
 
@@ -317,19 +361,36 @@
   const LIGHT_BRAND_L   = [0.978, 0.946, 0.902, 0.842, 0.768, 0.684, 0.602, 0.532, 0.464, 0.396, 0.326, 0.248]
   const DARK_BRAND_L    = [0.185, 0.228, 0.278, 0.338, 0.408, 0.486, 0.568, 0.648, 0.728, 0.806, 0.878, 0.938]
 
-  const resolveNeutralHue = (neutral, seedH, isMono, dark) => {
+  const resolveNeutralHue = (neutral, seedH, isMono, dark, warmth) => {
     if (neutral === 'pure' || isMono) return 0
+    if (neutral === 'brand') return wrapHue(seedH)
+    if (typeof warmth === 'number' && Number.isFinite(warmth)) {
+      const autoH = snapNeutralHue(seedH)
+      return warmth >= 0 ? lerpHue(autoH, dark ? 75 : 85, clamp(warmth, 0, 1)) : lerpHue(autoH, 258, clamp(-warmth, 0, 1))
+    }
     if (neutral === 'warm') return dark ? 75 : 85
     if (neutral === 'cool') return 258
-    if (neutral === 'brand') return wrapHue(seedH)
     return snapNeutralHue(seedH)
   }
 
-  // Solve accent lightness in-gamut: keeps yellow golden (dark ink) and dark blues/reds rich (white ink) while clearing APCA >= 75
-  const solveAccent = (seed, dark, vivid, isMono) => {
+  // Soft-knee hyperbolic chroma projection into a profile's guardrail manifold (elastic when Energy > profile default)
+  const projectChroma = (rawC, vivid, dark, P, hard = false) => {
+    if (rawC < 0.015) return 0
+    const scaled = Math.max(0.055, rawC) * vivid
+    if (!P) return clamp(scaled, 0.04, dark ? 0.185 : 0.22)
+    const cMin = dark ? P.cMinD : P.cMinL, baseMax = dark ? P.cMaxD : P.cMaxL
+    const ratio = !hard && P.vividness > 0 ? vivid / P.vividness : 1
+    const cMax = ratio > 1.02 ? clamp(baseMax * ratio, baseMax, dark ? 0.185 : 0.22) : baseMax
+    const knee = cMax * 0.80
+    if (scaled <= knee) return Math.max(cMin, scaled)
+    return knee + (cMax - knee) * Math.tanh((scaled - knee) / Math.max(1e-4, cMax - knee))
+  }
+
+  // Solve accent lightness in-gamut: keeps yellow golden (dark ink) and ochre/blues/reds rich (white ink) while clearing APCA >= 75
+  const solveAccent = (seed, dark, vivid, isMono, P, hard = false) => {
     if (isMono) return formatOklch(dark ? 0.86 : 0.22, 0, 0)
-    const H = wrapHue(seed.H), targetC = clamp(Math.max(0.055, seed.C) * vivid, 0.04, dark ? 0.185 : 0.22)
-    const isHighLum = H >= 55 && H <= 125
+    const H = wrapHue(seed.H), targetC = projectChroma(seed.C, vivid, dark, P, hard)
+    const isHighLum = H >= 68 && H <= 118
     const evalCand = (L) => {
       const C = clampChroma(L, targetC, H), col = formatOklch(L, C, H)
       return { L, C, col, lc: contrastInfo(bestOn(col, 84, H), col).absLc }
@@ -354,6 +415,48 @@
       return (rich && (!pastel || rich.lc >= pastel.lc) ? rich : pastel).col
     }
     return tryRange(0.54, -0.025, 8).col
+  }
+
+  const projectToProfile = (seedInput, profileId = 'balanced', mode = 'light', opts = {}) => {
+    const P = PROFILES[profileId] || PROFILES.balanced
+    const seed = parseOklch(seedInput) || { L: 0.56, C: 0.175, H: 257 }
+    const dark = isDarkMode(mode, 1)
+    const vivid = opts.vividness != null ? clamp(+opts.vividness, 0.35, 1.45) : P.vividness
+    return solveAccent(seed, dark, vivid, seed.C < 0.015, P, opts.hard !== false)
+  }
+
+  // Continuous contrast targets from crispness [0..1], anchored exactly at soft(0.15) / balanced(0.5) / high(1.0) with dark anti-halation ramp
+  const contrastFromCrisp = (t, contrastKey) => {
+    if (t == null || !Number.isFinite(t)) return CONTRASTS[contrastKey] || CONTRASTS.balanced
+    const c = clamp(t, 0, 1)
+    return {
+      bodyL: Math.round(lerp3(82, 98, 105, c)),
+      bodyD: Math.round(c < 0.85 ? lerp(80, 91, clamp((c - 0.15) / 0.70, 0, 1)) : lerp(91, 98, (c - 0.85) / 0.15)),
+      dim: Math.round(lerp3(64, 72, 84, c)),
+      lineL: Math.round(lerp3(12, 14, 26, c)),
+      lineD: Math.round(lerp3(15, 18, 30, c)),
+      strongL: Math.round(lerp3(20, 24, 42, c)),
+      strongD: Math.round(lerp3(24, 28, 44, c)),
+      lightBg: +lerp3(0.962, 0.976, 0.995, c).toFixed(4),
+      darkBg: +lerp3(0.215, 0.155, 0.125, c).toFixed(4)
+    }
+  }
+  const radiusFromSoft = (t) => {
+    const s = clamp(t, 0, 1)
+    return s <= 0.35 ? lerp(0, 0.72, s / 0.35) : s <= 0.65 ? lerp(0.72, 1, (s - 0.35) / 0.30) : lerp(1, 1.45, (s - 0.65) / 0.35)
+  }
+  const ergoFromComfort = (t, densityKey) => {
+    if (t == null || !Number.isFinite(t)) return { df: DENSITY_FACTORS[densityKey] || 1, ...(DENSITY_ERGO[densityKey] || DENSITY_ERGO.comfortable) }
+    const c = clamp(t, 0, 1), step16 = (n) => Math.round(n * 16) / 16
+    return {
+      df: lerp3(0.85, 1, 1.18, c, 0.05, 0.45, 0.95),
+      hitMin: Math.round(lerp3(28, 34, 44, c, 0.05, 0.45, 0.95)),
+      lead: +lerp3(1.42, 1.55, 1.65, c, 0.05, 0.45, 0.95).toFixed(2),
+      leadTight: +lerp3(1.16, 1.22, 1.28, c, 0.05, 0.45, 0.95).toFixed(2),
+      measure: Math.round(lerp3(72, 64, 60, c, 0.05, 0.45, 0.95)),
+      cell: step16(lerp3(3.75, 4.5, 5.25, c, 0.05, 0.45, 0.95)),
+      wrap: Math.round(lerp3(80, 72, 64, c, 0.05, 0.45, 0.95))
+    }
   }
 
   // Solve status token on s1 for APCA >= minLc, keeping gamut lock
@@ -389,7 +492,8 @@
     const base = initVals(defs)
     const profile = PROFILES[opts.profile] ? opts.profile : 'balanced'
     const P = PROFILES[profile]
-    const seed = parseOklch(opts.seed || opts.toneAccent || base.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
+    const rawSeedStr = opts.seed || opts.toneAccent || base.toneAccent
+    const seed = parseOklch(rawSeedStr) || { L: 0.56, C: 0.175, H: 257 }
     const isMono = seed.C < 0.015
     const mode = opts.mode === 'dark' ? 'dark' : opts.mode === 'auto' ? 'auto' : 'light', dark = isDarkMode(mode, 1)
     const harmony = HARMONIES.includes(opts.harmony) ? opts.harmony : 'auto'
@@ -397,38 +501,54 @@
     const contrast = CONTRASTS[opts.contrast] ? opts.contrast : P.contrast
     const surface = SURFACES[opts.surface] ? opts.surface : P.surface
     const motion = MOTIONS[opts.motion] ? opts.motion : P.motion
-    const textScale = clamp(opts.textScale != null ? +opts.textScale : P.textScale, 0.85, 1.3)
-    const vivid = clamp(opts.vividness != null ? +opts.vividness : P.vividness, 0.35, 1.45)
-    const rawTint = opts.tint != null ? +opts.tint : P.tint
-    const tint = (neutral === 'pure' || isMono) ? 0 : clamp(rawTint, 0, 0.025)
     const density = DENSITY_FACTORS[opts.density] ? opts.density : P.density
     const radiusPreset = RADIUS_FACTORS[opts.radiusPreset] != null ? opts.radiusPreset : P.radiusPreset
     const fontPair = FONT_PAIRS[opts.fontPair] ? opts.fontPair : P.fontPair
-    const df = DENSITY_FACTORS[density], rf = RADIUS_FACTORS[radiusPreset], step16 = (n) => Math.round(n * 16) / 16
-    const ergo = DENSITY_ERGO[density], C = CONTRASTS[contrast]
-    const nH = resolveNeutralHue(neutral, seed.H, isMono, dark)
+    const warmth = opts.warmth != null ? clamp(+opts.warmth, -1, 1) : (opts.neutral === 'warm' ? 0.85 : opts.neutral === 'cool' ? -0.85 : opts.neutral === 'auto' || opts.neutral === 'pure' ? 0 : P.warmth)
+    const crispness = opts.crispness != null ? clamp(+opts.crispness, 0, 1) : (opts.contrast === 'soft' ? 0.15 : opts.contrast === 'high' ? 1 : opts.contrast === 'balanced' ? 0.5 : P.crispness)
+    const energy = opts.energy != null ? clamp(+opts.energy, 0, 1) : (opts.vividness != null ? clamp((+opts.vividness - 0.48) / 0.87, 0, 1) : P.energy)
+    const comfort = opts.comfort != null ? clamp(+opts.comfort, 0, 1) : (opts.density === 'compact' ? 0.05 : opts.density === 'spacious' ? 0.95 : opts.density === 'comfortable' ? 0.45 : P.comfort)
+    const softness = opts.softness != null ? clamp(+opts.softness, 0, 1) : (opts.radiusPreset === 'sharp' ? 0 : opts.radiusPreset === 'refined' ? 0.35 : opts.radiusPreset === 'soft' ? 0.65 : opts.radiusPreset === 'pill' ? 0.95 : P.softness)
+    const textScale = clamp(opts.textScale != null ? +opts.textScale : P.textScale, 0.85, 1.3)
+    const vivid = clamp(opts.vividness != null ? +opts.vividness : P.vividness, 0.35, 1.45)
+    const clarityClamp = 1 - sstep(0.78, 1, crispness)
+    const autoTint = warmth >= 0 ? lerp(0.008, 0.015, warmth) : lerp(0.008, 0.011, -warmth)
+    const rawTint = opts.tint != null ? +opts.tint : (opts.warmth != null ? autoTint * clarityClamp : P.tint)
+    const tint = (neutral === 'pure' || isMono) ? 0 : clamp(rawTint, 0, 0.025)
+    const step16 = (n) => Math.round(n * 16) / 16
+    const useContComfort = opts.comfort != null
+    const useContSoft = opts.softness != null
+    const ergo = useContComfort ? ergoFromComfort(comfort, density) : { df: DENSITY_FACTORS[density], ...DENSITY_ERGO[density] }
+    const rf = useContSoft ? radiusFromSoft(softness) : RADIUS_FACTORS[radiusPreset]
+    const C = opts.crispness != null ? contrastFromCrisp(crispness, contrast) : CONTRASTS[contrast]
+    const nH = resolveNeutralHue(neutral, seed.H, isMono, dark, opts.warmth != null ? warmth : undefined)
     const bgL = dark ? C.darkBg : C.lightBg
     const bodyLc = (dark ? C.bodyD : C.bodyL) + (dark && density === 'compact' && contrast === 'balanced' ? 4 : 0)
     const toneBg = formatGamutOklch(bgL, tint, nH)
     const toneInk = bestOn(toneBg, bodyLc, nH)
-    const s1L = dark ? clamp(bgL + 0.036, 0.14, 0.30) : clamp(bgL + (profile === 'editorial' || profile === 'calm' ? -0.022 : 0.016), 0.92, 0.996)
+    const paperStep = opts.warmth != null ? lerp(0.016, -0.022, clamp((warmth + 0.3) / 1.3, 0, 1)) : (profile === 'editorial' || profile === 'calm' ? -0.022 : 0.016)
+    const s1L = dark ? clamp(bgL + 0.036, 0.14, 0.30) : clamp(bgL + paperStep, 0.92, 0.996)
     const s1 = formatGamutOklch(s1L, tint * 0.8, nH)
-    const toneAccent = solveAccent(seed, dark, vivid, isMono)
+    const toneAccent = solveAccent(seed, dark, vivid, isMono, P)
     const [toneGood, toneBad] = solveStatusPair(s1, dark, vivid)
+    const scheme = opts.scheme != null ? String(opts.scheme) : (opts.seed ? '' : (PROFILE_SCHEMES[profile]?.[0]?.id || ''))
+    const seedSource = opts.seedSource || (opts.seed ? 'custom' : 'profile')
 
     const out = {
-      ...base, mode, profile, harmony, neutral, contrast, surface, motion,
+      ...base, mode, profile, scheme, seed: formatOklch(seed.L, seed.C, seed.H), seedSource,
+      harmony, neutral, contrast, surface, motion,
       textScale: +textScale.toFixed(2), vividness: +vivid.toFixed(2), tint: +tint.toFixed(4),
       density, radiusPreset, fontPair,
+      warmth: +warmth.toFixed(2), crispness: +crispness.toFixed(2), energy: +energy.toFixed(2), comfort: +comfort.toFixed(2), softness: +softness.toFixed(2),
       secondaryHue: opts.secondaryHue != null ? wrapHue(opts.secondaryHue) : null,
       tertiaryHue: opts.tertiaryHue != null ? wrapHue(opts.tertiaryHue) : null,
       toneBg, toneInk, toneAccent, toneGood, toneBad,
       sizeCell: ergo.cell, sizeWrap: ergo.wrap,
-      line1: contrast === 'high' ? 2 : 1,
-      ...(opts.overrides || {})
+      line1: (contrast === 'high' || crispness >= 0.82) ? 2 : 1
     }
-    ;[0.25, 0.5, 0.75, 1, 1.5, 2].forEach((n, i) => { out[`space${i + 1}`] = step16(n * df) })
+    ;[0.25, 0.5, 0.75, 1, 1.5, 2].forEach((n, i) => { out[`space${i + 1}`] = step16(n * ergo.df) })
     ;[0.5, 0.875, 1.25].forEach((n, i) => { out[`radius${i + 1}`] = step16(n * rf) })
+    if (opts.overrides && typeof opts.overrides === 'object') Object.assign(out, opts.overrides)
     return out
   }
 
@@ -446,7 +566,9 @@
     const tint = neutral === 'pure' ? 0 : clamp(v.tint != null ? +v.tint : bgParsed.C, 0, 0.028)
     const vivid = clamp(v.vividness != null ? +v.vividness : 1, 0.35, 1.45)
     const harmony = HARMONIES.includes(v.harmony) ? v.harmony : 'auto'
-    const cKey = `${dark ? 1 : 0}|${v.toneBg}|${v.toneInk}|${v.toneAccent}|${v.toneGood}|${v.toneBad}|${tint}|${vivid}|${harmony}|${neutral}|${contrast}|${surface}|${profile}|${v.secondaryHue}|${v.tertiaryHue}`
+    const crisp = !pins.includes('contrast') && mqReal('(prefers-contrast: more)') ? 1 : (typeof v.crispness === 'number' ? clamp(v.crispness, 0, 1) : null)
+    const energy = typeof v.energy === 'number' ? clamp(v.energy, 0, 1) : null
+    const cKey = `${dark ? 1 : 0}|${v.toneBg}|${v.toneInk}|${v.toneAccent}|${v.toneGood}|${v.toneBad}|${tint}|${vivid}|${harmony}|${neutral}|${contrast}|${crisp}|${energy}|${profile}|${v.secondaryHue}|${v.tertiaryHue}`
     let colorVars = lastColorVars
     if (cKey !== lastColorKey) {
       const inkParsed = parseOklch(v.toneInk) || { L: 0.205, C: 0.025, H: 255 }
@@ -454,8 +576,8 @@
       const goodParsed = parseOklch(v.toneGood) || { L: 0.54, C: 0.145, H: 172 }
       const badParsed = parseOklch(v.toneBad) || { L: 0.50, C: 0.175, H: 22 }
       const isMono = accParsed.C < 0.015, h = accParsed.H
-      const neutralH = neutral === 'pure' ? 0 : (bgParsed.C > 0.001 ? bgParsed.H : resolveNeutralHue(neutral, h, isMono, dark))
-      const nh = Math.round(neutralH), C = CONTRASTS[contrast], S = SURFACES[surface]
+      const neutralH = neutral === 'pure' ? 0 : (bgParsed.C > 0.001 ? bgParsed.H : resolveNeutralHue(neutral, h, isMono, dark, v.warmth))
+      const nh = Math.round(neutralH), C = contrastFromCrisp(crisp, contrast)
       const [secH, terH] = harmonyHues(h, harmony, v.secondaryHue, v.tertiaryHue)
       colorVars = { 'color-scheme': dark ? 'dark' : 'light' }
 
@@ -478,11 +600,16 @@
         return col
       }
 
-      const accent = emitRole('accent', accParsed, true)
+      emitRole('accent', accParsed, true)
       const accentInk = isMono ? bestOn(s1, 86, neutralH) : solveOnSurface(s1, dark ? Math.max(0.72, accParsed.L) : Math.min(0.52, accParsed.L), accParsed.C, h, dark, 65)
-      const secL = dark ? 0.72 : 0.52, terL = dark ? 0.76 : 0.54
-      const secondary = emitRole('secondary', { L: secL, C: isMono ? 0 : clamp(accParsed.C * (harmony === 'mono' ? 0.52 : 0.82), 0.04, 0.18), H: secH }, false)
-      const tertiary = emitRole('tertiary', { L: terL, C: isMono ? 0 : clamp(accParsed.C * (harmony === 'mono' ? 0.34 : 0.72), 0.035, 0.16), H: terH }, false)
+      const secSpread = energy != null ? lerp(0.58, 0.88, energy) : 0.82
+      const terSpread = energy != null ? lerp(0.42, 0.78, energy) : 0.72
+      const secC = isMono ? 0 : clamp(accParsed.C * (harmony === 'mono' ? 0.52 : secSpread), 0.04, 0.16)
+      const terC = isMono ? 0 : clamp(accParsed.C * (harmony === 'mono' ? 0.34 : terSpread), 0.035, 0.14)
+      const secSolved = parseOklch(solveAccent({ L: dark ? 0.56 : 0.52, C: secC, H: secH }, dark, 1, isMono))
+      const terSolved = parseOklch(solveAccent({ L: dark ? 0.56 : 0.54, C: terC, H: terH }, dark, 1, isMono))
+      emitRole('secondary', secSolved || { L: 0.52, C: secC, H: secH }, false)
+      emitRole('tertiary', terSolved || { L: 0.54, C: terC, H: terH }, false)
       emitRole('good', goodParsed, true)
       const warnCol = solveOnSurface(s1, dark ? 0.85 : 0.64, clamp(0.15 * vivid * (dark ? 0.85 : 1), 0.08, 0.18), 85, dark, 56)
       emitRole('warn', parseOklch(warnCol), true)
@@ -500,8 +627,18 @@
       const chartC = clamp(0.135 * vivid * (dark ? 0.85 : 1), 0.075, 0.165)
       for (let i = 0; i < 6; i++) colorVars[`--chart-${i + 1}`] = formatGamutOklch(chartLs[i], chartC, chartHues[i])
 
-      const sc = S.shadowScale, shCol = (l, c, a) => `oklch(${l}% ${c} ${nh} / ${+(a * sc).toFixed(3)})`
-      const rim = sc > 0 ? `, inset 0 1px 0 oklch(100% 0 0 / ${+(0.06 * sc).toFixed(3)})` : ''
+      // APCA-calibrated code-syntax palette on s1 (harmonized with brand hue & CVD-distinct)
+      const synC = clamp(0.14 * vivid * (dark ? 0.88 : 1), 0.08, 0.175), synMin = contrast === 'high' ? 75 : 62
+      const synKwH = isMono ? 257 : h, synFnH = isMono ? 295 : (harmony === 'mono' ? wrapHue(h + 48) : secH)
+      Object.assign(colorVars, {
+        '--syn-cmt': inkDim,
+        '--syn-kw': solveOnSurface(s1, dark ? 0.78 : 0.46, synC, synKwH, dark, synMin),
+        '--syn-str': solveOnSurface(s1, dark ? 0.80 : 0.45, synC, 152, dark, synMin),
+        '--syn-num': solveOnSurface(s1, dark ? 0.82 : 0.48, synC, 55, dark, synMin),
+        '--syn-fn': solveOnSurface(s1, dark ? 0.80 : 0.47, synC, synFnH, dark, synMin),
+        '--syn-op': solveOnSurface(s1, dark ? 0.77 : 0.47, synC, 345, dark, synMin)
+      })
+
       Object.assign(colorVars, {
         '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
         '--ink': formatGamutOklch(inkParsed.L, inkParsed.C, inkParsed.H),
@@ -509,33 +646,57 @@
         '--line': lineCol, '--line-strong': lineStrCol,
         '--accent-ink': accentInk,
         '--accent-hover': formatGamutOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
-        '--accent-line': formatGamutOklch(dark ? 0.42 : 0.82, isMono ? 0 : clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h),
-        '--surface-alpha': String(S.alpha), '--surface-blur': S.blur + 'px',
-        '--shadow-in': sc === 0 ? 'none' : dark
-          ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / ${+(0.04 * sc).toFixed(3)})`
-          : `inset 0 1px 2px ${shCol(20, 0.02, 0.10)}, inset 0 0 0 1px ${shCol(20, 0.02, 0.05)}`,
-        '--shadow-1': sc === 0 ? 'none' : dark
-          ? `0 1px 2px ${shCol(4, 0.01, 0.50)}${rim}`
-          : `0 1px 2px ${shCol(20, 0.02, 0.06)}, 0 1px 1px ${shCol(20, 0.02, 0.04)}`,
-        '--shadow-2': sc === 0 ? 'none' : dark
-          ? `0 8px 24px -4px ${shCol(3, 0.01, 0.62)}, 0 2px 6px ${shCol(3, 0.01, 0.4)}${rim}`
-          : `0 8px 24px -6px ${shCol(20, 0.02, 0.11)}, 0 2px 6px -2px ${shCol(20, 0.02, 0.06)}`,
-        '--shadow-3': sc === 0 ? 'none' : dark
-          ? `0 20px 48px -10px ${shCol(2, 0.01, 0.75)}, 0 4px 12px ${shCol(2, 0.01, 0.5)}${rim}`
-          : `0 20px 48px -12px ${shCol(20, 0.02, 0.16)}, 0 4px 12px -4px ${shCol(20, 0.02, 0.08)}`
+        '--accent-line': formatGamutOklch(dark ? 0.42 : 0.82, isMono ? 0 : clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h)
       })
+      Object.defineProperty(colorVars, '_nh', { value: nh, enumerable: false })
       lastColorKey = cKey; lastColorVars = colorVars
     }
 
+    const nh = colorVars._nh != null ? colorVars._nh : 255
+    const noTrans = !pins.includes('surface') && mqReal('(prefers-reduced-transparency: reduce)')
+    const clarityClamp = crisp != null ? 1 - sstep(0.78, 1, crisp) : (contrast === 'high' ? 0 : 1)
+    const S = (!pins.includes('surface') && typeof v.softness === 'number')
+      ? {
+          shadowScale: +(clamp(lerp(0, 1.05, sstep(0.15, 0.72, v.softness)), 0, 1) * clarityClamp).toFixed(3),
+          blur: (!noTrans && (crisp == null || crisp < 0.75) && v.softness > 0.85) ? Math.round(lerp(0, 14, (v.softness - 0.85) / 0.15)) : 0,
+          alpha: (!noTrans && (crisp == null || crisp < 0.75) && v.softness > 0.85) ? +lerp(1, 0.84, (v.softness - 0.85) / 0.15).toFixed(3) : 1
+        }
+      : SURFACES[surface]
+    const sc = S.shadowScale, shCol = (l, c, a) => `oklch(${l}% ${c} ${nh} / ${+(a * sc).toFixed(3)})`
+    const rim = sc > 0 ? `, inset 0 1px 0 oklch(100% 0 0 / ${+(0.06 * sc).toFixed(3)})` : ''
+
     const font = FONT_PAIRS[v.fontPair] || FONT_PAIRS.studio
-    const density = DENSITY_ERGO[v.density] ? v.density : 'comfortable', ergo = DENSITY_ERGO[density]
-    const effMot = !pins.includes('motion') && mqReal('(prefers-reduced-motion: reduce)') ? 'still' : v.motion
-    const mot = MOTIONS[effMot] || MOTIONS.balanced
+    const density = DENSITY_ERGO[v.density] ? v.density : 'comfortable'
+    const ergo = typeof v.comfort === 'number' ? ergoFromComfort(v.comfort, density) : DENSITY_ERGO[density]
+    const reducedMot = !pins.includes('motion') && mqReal('(prefers-reduced-motion: reduce)')
+    const effMot = reducedMot ? 'still' : v.motion
+    let mot = MOTIONS[effMot] || MOTIONS.balanced
+    if (!reducedMot && !pins.includes('motion') && energy != null) {
+      if (crisp != null && crisp >= 0.94) mot = MOTIONS.still
+      else if (effMot !== 'still') mot = {
+        scale: +lerp3(1.5, 1, 0.65, energy, 0.22, 0.55, 0.72).toFixed(2),
+        ease: energy < 0.35 ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.2, 0, 0, 1)',
+        emph: energy < 0.35 ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)'
+      }
+    }
     const ts = clamp(v.textScale != null ? +v.textScale : 1, 0.85, 1.3)
     const scTxt = (r) => ts === 1 ? `${r}rem` : `calc(${r}rem * var(--text-scale, 1))`
     const vars = { ...colorVars }
     for (let i = 1; i <= 6; i++) vars[`--sp-${i}`] = (v[`space${i}`] != null ? v[`space${i}`] : defs[i - 1].val) + 'rem'
     return Object.assign(vars, {
+      '--surface-alpha': String(S.alpha), '--surface-blur': S.blur + 'px',
+      '--shadow-in': sc === 0 ? 'none' : dark
+        ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / ${+(0.04 * sc).toFixed(3)})`
+        : `inset 0 1px 2px ${shCol(20, 0.02, 0.10)}, inset 0 0 0 1px ${shCol(20, 0.02, 0.05)}`,
+      '--shadow-1': sc === 0 ? 'none' : dark
+        ? `0 1px 2px ${shCol(4, 0.01, 0.50)}${rim}`
+        : `0 1px 2px ${shCol(20, 0.02, 0.06)}, 0 1px 1px ${shCol(20, 0.02, 0.04)}`,
+      '--shadow-2': sc === 0 ? 'none' : dark
+        ? `0 8px 24px -4px ${shCol(3, 0.01, 0.62)}, 0 2px 6px ${shCol(3, 0.01, 0.4)}${rim}`
+        : `0 8px 24px -6px ${shCol(20, 0.02, 0.11)}, 0 2px 6px -2px ${shCol(20, 0.02, 0.06)}`,
+      '--shadow-3': sc === 0 ? 'none' : dark
+        ? `0 20px 48px -10px ${shCol(2, 0.01, 0.75)}, 0 4px 12px ${shCol(2, 0.01, 0.5)}${rim}`
+        : `0 20px 48px -12px ${shCol(20, 0.02, 0.16)}, 0 4px 12px -4px ${shCol(20, 0.02, 0.08)}`,
       '--r': (v.radius2 != null ? v.radius2 : 0.875) + 'rem',
       '--font-display': font.display, '--font-sans': font.sans, '--font-serif': font.serif, '--font-mono': font.mono,
       '--tracking-display': font.track, '--tracking-body': dark ? '0.008em' : '0em',
@@ -648,17 +809,22 @@
 
   const themeFromPalette = (palette, idx = 0, overrides = {}) => {
     const ov = overrides || {}
+    const prof = PROFILES[ov.profile] ? ov.profile : 'balanced', P = PROFILES[prof]
     const list = (palette && palette.swatches && palette.swatches.length) ? palette.swatches : [{ oklch: 'oklch(56% 0.175 257)', H: 257 }]
     const primary = list[clamp(idx | 0, 0, list.length - 1)]
     const hueDist = (a, b) => { const d = Math.abs(wrapHue(a) - wrapHue(b)); return Math.min(d, 360 - d) }
     const distinct = list.filter((s, i) => i !== idx && s.C > 0.025 && hueDist(s.H, primary.H) >= 26)
     return preserveExtra(ov, deriveTheme({
-      seed: primary.oklch, mode: ov.mode || (palette && palette.suggestedMode) || 'light',
-      profile: ov.profile || 'balanced', harmony: ov.harmony || 'auto',
-      neutral: ov.neutral, contrast: ov.contrast, surface: ov.surface, motion: ov.motion, textScale: ov.textScale,
+      seed: primary.oklch, seedSource: 'image', scheme: '',
+      mode: ov.mode || (palette && palette.suggestedMode) || 'light',
+      profile: prof, harmony: ov.harmony || 'auto',
+      neutral: ov.neutral || P.neutral, contrast: ov.contrast || P.contrast, surface: ov.surface || P.surface, motion: ov.motion || P.motion,
+      textScale: ov.textScale != null ? ov.textScale : P.textScale,
       secondaryHue: distinct[0] ? distinct[0].H : null, tertiaryHue: distinct[1] ? distinct[1].H : null,
-      vividness: ov.vividness != null ? ov.vividness : 1, tint: ov.tint != null ? ov.tint : 0.009,
-      density: ov.density || 'comfortable', radiusPreset: ov.radiusPreset || 'soft', fontPair: ov.fontPair || 'studio'
+      vividness: ov.vividness != null ? ov.vividness : P.vividness, tint: ov.tint != null ? ov.tint : P.tint,
+      density: ov.density || P.density, radiusPreset: ov.radiusPreset || P.radiusPreset, fontPair: ov.fontPair || P.fontPair,
+      warmth: ov.warmth != null ? ov.warmth : P.warmth, crispness: ov.crispness != null ? ov.crispness : P.crispness,
+      energy: ov.energy != null ? ov.energy : P.energy, comfort: ov.comfort != null ? ov.comfort : P.comfort, softness: ov.softness != null ? ov.softness : P.softness
     }))
   }
 
@@ -719,7 +885,14 @@
 
   const exportCss = (vals, list = dmStyle.defs, opts) => {
     const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
-    const wrapScope = (css) => scopeSel ? `@scope (${scopeSel}) {\n${css.split('\n').map((l) => '  ' + l).join('\n')}\n}` : css
+    const layerName = opts && opts.layer ? String(opts.layer).trim() : ''
+    const indent = (css) => css.split('\n').map((l) => '  ' + l).join('\n')
+    const wrap = (css) => {
+      let out = scopeSel ? `@scope (${scopeSel}) {\n${indent(css)}\n}` : css
+      if (layerName) out = `@layer ${layerName} {\n${indent(out)}\n}`
+      return out
+    }
+    const trail = opts && opts.recipe && hasStd(list) ? `\n/* dm-style:${JSON.stringify(extractRecipe(vals))} */` : ''
     if (opts && opts.dual && hasStd(list)) {
       const { rootVars, darkOnly } = buildDualVars(vals, list)
       const rootLines = Object.keys(rootVars).map((k) => `  ${k}: ${rootVars[k]};`)
@@ -727,10 +900,10 @@
       const body = `${sel} {\n${rootLines.join('\n')}\n}`
         + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
         + (opts.empathy !== false ? empathyMediaCss(sel) : '')
-      return wrapScope(body)
+      return wrap(body) + trail
     }
     const vars = valsToVars(vals, list)
-    return wrapScope(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}')
+    return wrap(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}') + trail
   }
 
   const asFiniteNum = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : null }
@@ -744,18 +917,23 @@
   }
 
   const importVals = (prev, txt, list = dmStyle.defs) => {
-    const next = { ...(prev || {}) }
+    const next = { ...(prev || {}) }, rawStr = String(txt || '')
     try {
-      const obj = JSON.parse(txt)
+      const obj = JSON.parse(rawStr)
       if (obj && typeof obj === 'object') {
+        if (obj.dna && typeof obj.dna === 'object' && hasStd(list)) return applyPreset(next, obj)
         for (const d of list) if (obj[d.key] != null) applyImported(next, d, obj[d.key])
         for (const mk of Object.keys(metaDefaults)) if (obj[mk] != null) next[mk] = obj[mk]
         if (Array.isArray(obj.pinned)) next.pinned = obj.pinned.filter((k) => typeof k === 'string')
         return next
       }
     } catch (_) {}
+    const rMatch = rawStr.match(/\/\*\s*dm-style:(\{[\s\S]*?\})\s*\*\//)
+    if (rMatch && hasStd(list)) {
+      try { const rec = JSON.parse(rMatch[1]); if (rec && (rec.dna || rec.profile)) return applyPreset(next, rec) } catch (_) {}
+    }
     const css = byCss(list)
-    for (const m of String(txt || '').matchAll(/(--[\w-]+|color-scheme)\s*:\s*([^;}{]+)\s*;?/g)) {
+    for (const m of rawStr.matchAll(/(--[\w-]+|color-scheme)\s*:\s*([^;}{]+)\s*;?/g)) {
       if (m[1] === 'color-scheme') { const cs = m[2].trim(); if (cs === 'dark' || cs === 'light') next.mode = cs }
       else applyImported(next, css[m[1]], m[2])
     }
@@ -773,29 +951,92 @@
     return txt ? importVals(prev, txt, list) : prev
   }
 
-  // ---- Interactive state mutations: dirty-axis scoping + Guided Freedom overrides ----
-  const COLOR_META = new Set(['mode', 'profile', 'harmony', 'vividness', 'tint', 'neutral', 'contrast', 'toneAccent', 'secondaryHue', 'tertiaryHue'])
+  // ---- Interactive state mutations: dirty-axis scoping, coupled levers, guarded schemes & saved presets ----
+  const COLOR_META = new Set(['mode', 'profile', 'scheme', 'seed', 'harmony', 'vividness', 'tint', 'neutral', 'contrast', 'toneAccent', 'secondaryHue', 'tertiaryHue', 'warmth', 'crispness', 'energy'])
   const SPACE_KEYS = ['space1', 'space2', 'space3', 'space4', 'space5', 'space6', 'sizeCell', 'sizeWrap']
   const RADIUS_KEYS = ['radius1', 'radius2', 'radius3']
   const COLOR_KEYS = ['toneBg', 'toneInk', 'toneAccent', 'toneGood', 'toneBad', 'line1']
+  const LEVER_KEYS = ['warmth', 'crispness', 'energy', 'comfort', 'softness']
 
-  const patchMeta = (vals, patch = {}) => {
-    const prev = { ...initVals(defs), ...(vals || {}) }, pKeys = Object.keys(patch)
+  const expandPatch = (prev, rawPatch) => {
+    const patch = { ...(rawPatch || {}) }
+    const pins = Array.isArray(prev.pinned) ? prev.pinned : []
+    if ('toneAccent' in patch && !('seed' in patch)) {
+      patch.seed = patch.toneAccent
+      if (!('seedSource' in patch)) patch.seedSource = 'custom'
+      if (!('scheme' in patch)) patch.scheme = ''
+    } else if ('seed' in patch && !('seedSource' in patch)) {
+      patch.seedSource = 'custom'
+      if (!('scheme' in patch)) patch.scheme = ''
+    }
+    if ('warmth' in patch) {
+      const w = clamp(+patch.warmth, -1, 1)
+      patch.warmth = +w.toFixed(2)
+      if (!('neutral' in patch) && !pins.includes('neutral')) patch.neutral = w <= -0.35 ? 'cool' : w >= 0.35 ? 'warm' : 'auto'
+      const cr = 'crispness' in patch ? +patch.crispness : (typeof prev.crispness === 'number' ? prev.crispness : 0.5)
+      const cc = 1 - sstep(0.78, 1, cr)
+      if (!('tint' in patch)) patch.tint = +((w >= 0 ? lerp(0.008, 0.015, w) : lerp(0.008, 0.011, -w)) * cc).toFixed(4)
+    } else if ('neutral' in patch && !('warmth' in patch)) {
+      if (patch.neutral === 'warm') patch.warmth = 0.85
+      else if (patch.neutral === 'cool') patch.warmth = -0.85
+      else if (patch.neutral === 'auto' || patch.neutral === 'pure') patch.warmth = 0
+    }
+    if ('crispness' in patch) {
+      const c = clamp(+patch.crispness, 0, 1)
+      patch.crispness = +c.toFixed(2)
+      if (!('contrast' in patch) && !pins.includes('contrast')) patch.contrast = c < 0.28 ? 'soft' : c >= 0.82 ? 'high' : 'balanced'
+    } else if ('contrast' in patch && !('crispness' in patch)) {
+      patch.crispness = patch.contrast === 'soft' ? 0.15 : patch.contrast === 'high' ? 1 : 0.5
+    }
+    if ('energy' in patch) {
+      const e = clamp(+patch.energy, 0, 1)
+      patch.energy = +e.toFixed(2)
+      if (!('vividness' in patch)) patch.vividness = +lerp(0.48, 1.35, e).toFixed(2)
+      if (!('motion' in patch) && !pins.includes('motion')) patch.motion = e < 0.32 ? 'serene' : e > 0.72 ? 'snappy' : 'balanced'
+    } else if ('vividness' in patch && !('energy' in patch)) {
+      patch.energy = +clamp((+patch.vividness - 0.48) / 0.87, 0, 1).toFixed(2)
+    }
+    if ('comfort' in patch) {
+      const k = clamp(+patch.comfort, 0, 1)
+      patch.comfort = +k.toFixed(2)
+      if (!('density' in patch)) patch.density = k < 0.30 ? 'compact' : k > 0.70 ? 'spacious' : 'comfortable'
+      if (!('textScale' in patch) && !pins.includes('textScale')) patch.textScale = +lerp(0.92, 1.12, k).toFixed(2)
+    } else if ('density' in patch && !('comfort' in patch)) {
+      patch.comfort = patch.density === 'compact' ? 0.05 : patch.density === 'spacious' ? 0.95 : 0.45
+    }
+    if ('softness' in patch) {
+      const s = clamp(+patch.softness, 0, 1)
+      patch.softness = +s.toFixed(2)
+      if (!('radiusPreset' in patch)) patch.radiusPreset = s < 0.15 ? 'sharp' : s < 0.50 ? 'refined' : s < 0.82 ? 'soft' : 'pill'
+      if (!('surface' in patch) && !pins.includes('surface')) patch.surface = s < 0.20 ? 'flat' : s < 0.50 ? 'layered' : s <= 0.85 ? 'elevated' : 'frosted'
+    } else if ('radiusPreset' in patch && !('softness' in patch)) {
+      patch.softness = patch.radiusPreset === 'sharp' ? 0 : patch.radiusPreset === 'refined' ? 0.35 : patch.radiusPreset === 'soft' ? 0.65 : 0.95
+    }
+    return patch
+  }
+
+  const deriveFrom = (cur) => deriveTheme({
+    seed: cur.seed || cur.toneAccent, seedSource: cur.seedSource, scheme: cur.scheme,
+    mode: cur.mode, profile: cur.profile, harmony: cur.harmony,
+    neutral: cur.neutral, contrast: cur.contrast, surface: cur.surface, motion: cur.motion,
+    textScale: cur.textScale, vividness: cur.vividness, tint: cur.tint,
+    density: cur.density, radiusPreset: cur.radiusPreset, fontPair: cur.fontPair,
+    warmth: cur.warmth, crispness: cur.crispness, energy: cur.energy, comfort: cur.comfort, softness: cur.softness,
+    secondaryHue: cur.secondaryHue, tertiaryHue: cur.tertiaryHue
+  })
+
+  const patchMeta = (vals, rawPatch = {}) => {
+    const prev = { ...initVals(defs), ...(vals || {}) }
+    const patch = expandPatch(prev, rawPatch), pKeys = Object.keys(patch)
     const cur = { ...prev, ...patch }
     const pins = Array.isArray(cur.pinned) ? cur.pinned : []
     const dirtyColor = pKeys.some((k) => COLOR_META.has(k))
-    const dirtySpace = 'density' in patch || 'profile' in patch
-    const dirtyRadius = 'radiusPreset' in patch || 'profile' in patch
+    const dirtySpace = 'density' in patch || 'comfort' in patch || 'profile' in patch
+    const dirtyRadius = 'radiusPreset' in patch || 'softness' in patch || 'profile' in patch
     if (!dirtyColor && !dirtySpace && !dirtyRadius) return cur
 
-    const derived = deriveTheme({
-      seed: cur.toneAccent, mode: cur.mode, profile: cur.profile, harmony: cur.harmony,
-      neutral: cur.neutral, contrast: cur.contrast, surface: cur.surface, motion: cur.motion,
-      textScale: cur.textScale, vividness: cur.vividness, tint: cur.tint,
-      density: cur.density, radiusPreset: cur.radiusPreset, fontPair: cur.fontPair,
-      secondaryHue: cur.secondaryHue, tertiaryHue: cur.tertiaryHue
-    })
-    const out = preserveExtra(cur, { ...cur })
+    const derived = deriveFrom(cur)
+    const out = preserveExtra(cur, { ...cur, seed: derived.seed })
     const copyKeys = (keys, forcePolarity) => {
       for (const k of keys) {
         if (pins.includes(k) && !(forcePolarity && (k === 'toneBg' || k === 'toneInk'))) continue
@@ -821,13 +1062,14 @@
     const cur = { ...initVals(defs), ...(vals || {}) }
     const pins = Array.isArray(cur.pinned) ? cur.pinned.filter((k) => k !== key) : []
     const next = { ...cur, pinned: pins }
-    const derived = deriveTheme({
-      seed: cur.toneAccent, mode: cur.mode, profile: cur.profile, harmony: cur.harmony,
-      neutral: cur.neutral, contrast: cur.contrast, surface: cur.surface, motion: cur.motion,
-      textScale: cur.textScale, vividness: cur.vividness, tint: cur.tint,
-      density: cur.density, radiusPreset: cur.radiusPreset, fontPair: cur.fontPair,
-      secondaryHue: cur.secondaryHue, tertiaryHue: cur.tertiaryHue
-    })
+    const P = PROFILES[cur.profile] || PROFILES.balanced
+    if (key in P && ['neutral', 'contrast', 'surface', 'motion', 'textScale'].includes(key)) {
+      next[key] = P[key]
+      const res = patchMeta(next, { [key]: P[key] })
+      if (!pins.length) delete res.pinned
+      return res
+    }
+    const derived = deriveFrom(cur)
     if (key in derived) next[key] = derived[key]
     if (!pins.length) delete next.pinned
     return next
@@ -839,12 +1081,116 @@
     const cur = { ...initVals(defs), ...(vals || {}) }
     const pins = opts.keepPins && Array.isArray(cur.pinned) ? cur.pinned : []
     const patch = { profile: profileId }
-    for (const k of ['density', 'radiusPreset', 'fontPair', 'surface', 'motion', 'neutral', 'contrast', 'textScale', 'vividness', 'tint']) {
+    for (const k of ['density', 'radiusPreset', 'fontPair', 'surface', 'motion', 'neutral', 'contrast', 'textScale', 'vividness', 'tint', ...LEVER_KEYS]) {
       if (!pins.includes(k)) patch[k] = P[k]
+    }
+    const sig = PROFILE_SCHEMES[profileId]?.[0]
+    if (sig && (opts.useSignature || !cur.seedSource || cur.seedSource === 'profile')) {
+      patch.scheme = sig.id; patch.seed = sig.seed; patch.seedSource = 'profile'
+      patch.harmony = sig.harmony; if (!pins.includes('neutral')) patch.neutral = sig.neutral
+      patch.secondaryHue = null; patch.tertiaryHue = null
+    } else {
+      patch.scheme = ''
     }
     const next = patchMeta({ ...cur, pinned: pins }, patch)
     if (!pins.length) delete next.pinned
     return next
+  }
+
+  const applyScheme = (vals, schemeId) => {
+    const cur = { ...initVals(defs), ...(vals || {}) }
+    const prof = PROFILES[cur.profile] ? cur.profile : 'balanced'
+    const list = PROFILE_SCHEMES[prof] || []
+    let sc = list.find((s) => s.id === schemeId)
+    if (!sc) { for (const k in PROFILE_SCHEMES) { const f = PROFILE_SCHEMES[k].find((s) => s.id === schemeId); if (f) { sc = f; break } } }
+    if (!sc) return cur
+    const P = PROFILES[prof]
+    const neutral = P.neutrals.includes(sc.neutral) ? sc.neutral : P.neutral
+    return patchMeta(cur, {
+      scheme: sc.id, seed: sc.seed, seedSource: 'scheme',
+      harmony: sc.harmony, neutral, secondaryHue: null, tertiaryHue: null
+    })
+  }
+
+  const fitToProfile = (vals) => {
+    const cur = { ...initVals(defs), ...(vals || {}) }
+    const prof = PROFILES[cur.profile] ? cur.profile : 'balanced', P = PROFILES[prof]
+    const next = applyProfile({ ...cur, seedSource: cur.seedSource || 'custom' }, prof, { keepPins: false })
+    if (!P.harmonies.includes(next.harmony)) return patchMeta(next, { harmony: P.harmonies[1] || 'analogous' })
+    return next
+  }
+
+  const DNA_KEYS = ['profile', 'scheme', 'mode', 'seed', 'seedSource', 'harmony', 'neutral', 'contrast', 'surface', 'motion', 'density', 'radiusPreset', 'fontPair', 'vividness', 'textScale', 'tint', ...LEVER_KEYS]
+  const extractRecipe = (vals, appDefs = []) => {
+    const v = { ...initVals(defs), ...(vals || {}) }, dna = {}
+    for (const k of DNA_KEYS) dna[k] = k === 'seed' ? (v.seed || v.toneAccent) : v[k]
+    if (v.secondaryHue != null) dna.secondaryHue = v.secondaryHue
+    if (v.tertiaryHue != null) dna.tertiaryHue = v.tertiaryHue
+    const out = { dna }
+    const pins = Array.isArray(v.pinned) ? v.pinned : []
+    if (pins.length) {
+      const ov = {}
+      for (const k of pins) if (v[k] !== undefined) ov[k] = v[k]
+      if (Object.keys(ov).length) out.overrides = ov
+    }
+    if (Array.isArray(appDefs) && appDefs.length) {
+      const app = {}
+      for (const d of appDefs) if (v[d.key] !== undefined && v[d.key] !== defVal(d)) app[d.key] = v[d.key]
+      if (Object.keys(app).length) out.app = app
+    }
+    return out
+  }
+
+  const applyPreset = (vals, preset, opts = {}) => {
+    const cur = { ...initVals(defs), ...(vals || {}) }
+    if (!preset || typeof preset !== 'object') return cur
+    const dna = preset.dna && typeof preset.dna === 'object' ? preset.dna : preset
+    const mode = opts.keepMode && cur.mode ? cur.mode : (dna.mode || cur.mode || 'light')
+    const polarityFlip = dna.mode && mode !== dna.mode
+    const rawOv = preset.overrides && typeof preset.overrides === 'object' ? { ...preset.overrides } : {}
+    if (polarityFlip) { delete rawOv.toneBg; delete rawOv.toneInk }
+    const derived = deriveTheme({ ...dna, mode, overrides: rawOv })
+    const pinKeys = Object.keys(rawOv)
+    if (pinKeys.length) derived.pinned = pinKeys
+    else delete derived.pinned
+    const out = preserveExtra(cur, derived)
+    if (preset.app && typeof preset.app === 'object') Object.assign(out, preset.app)
+    return out
+  }
+
+  const diffProfile = (vals) => {
+    const v = { ...initVals(defs), ...(vals || {}) }
+    const P = PROFILES[v.profile] || PROFILES.balanced
+    const pinned = Array.isArray(v.pinned) ? v.pinned : []
+    const axes = []
+    for (const k of LEVER_KEYS) if (typeof v[k] === 'number' && Math.abs(v[k] - P[k]) > 0.04) axes.push(k)
+    if (v.fontPair !== P.fontPair) axes.push('fontPair')
+    if (v.neutral !== P.neutral && !axes.includes('warmth')) axes.push('neutral')
+    if (v.surface !== P.surface && !axes.includes('softness')) axes.push('surface')
+    if (v.motion !== P.motion && !axes.includes('energy')) axes.push('motion')
+    return { count: pinned.length + axes.length, pinnedCount: pinned.length, axes, pinned }
+  }
+
+  const HUE_NAMES = [[15, 'Crimson'], [42, 'Terracotta'], [65, 'Amber'], [95, 'Gold'], [135, 'Olive'], [165, 'Sage'], [195, 'Teal'], [228, 'Cyan'], [265, 'Cobalt'], [295, 'Indigo'], [335, 'Plum'], [361, 'Rose']]
+  const suggestPresetName = (vals, existing = []) => {
+    const v = vals || initVals(defs), p = parseOklch(v.toneAccent || v.seed) || { C: 0.15, H: 257 }
+    const dark = isDarkMode(v.mode, parseOklch(v.toneBg)?.L ?? 1)
+    const colorWord = p.C < 0.015 ? (dark ? 'Graphite' : 'Ink') : (HUE_NAMES.find(([hi]) => p.H < hi)?.[1] || 'Crimson')
+    const profWord = dark && (v.profile || 'balanced') === 'balanced' ? 'Dusk' : (PROFILES[v.profile]?.label || 'Studio').replace('High-', '')
+    const base = `${colorWord} ${profWord}`
+    const taken = new Set((existing || []).map((s) => String(s || '').trim().toLowerCase()))
+    if (!taken.has(base.toLowerCase())) return base
+    for (let i = 2; i < 99; i++) { const c = `${base} ${i}`; if (!taken.has(c.toLowerCase())) return c }
+    return base
+  }
+
+  const leverLabel = (key, val) => {
+    const v = +val
+    if (key === 'warmth') return v <= -0.35 ? 'Cool' : v >= 0.35 ? 'Warm' : 'Auto'
+    if (key === 'crispness') return v < 0.28 ? 'Soft' : v >= 0.82 ? 'Crisp' : 'Balanced'
+    if (key === 'energy') return v < 0.32 ? 'Serene' : v > 0.72 ? 'Vibrant' : 'Balanced'
+    if (key === 'comfort') return v < 0.30 ? 'Compact' : v > 0.70 ? 'Airy' : 'Comfy'
+    return v < 0.15 ? 'Sharp' : v < 0.50 ? 'Refined' : v <= 0.85 ? 'Soft' : 'Glass'
   }
 
   // Live perceptual diagnostics (APCA floor, dark halation ceiling, accent Lc, Machado CVD status distance, ergonomics)
@@ -859,38 +1205,49 @@
     const body = contrastInfo(ink, bg), acc = parseOklch(accStr)
     const btn = contrastInfo(bestOn(accStr, 84, acc ? acc.H : 257), accStr)
     const cvdDeutan = +cvdDeltaE(good, bad, 'deutan').toFixed(3)
-    const glare = dark && v.contrast !== 'high' && v.profile !== 'clarity' && body.absLc > 94
+    const cvdProtan = +cvdDeltaE(good, bad, 'protan').toFixed(3)
+    const cvdTritan = +cvdDeltaE(good, bad, 'tritan').toFixed(3)
+    const P = PROFILES[v.profile] || PROFILES.balanced
+    const glareCap = v.contrast === 'high' || v.profile === 'clarity' ? 105 : (P.glareCap || 94)
+    const glare = dark && v.contrast !== 'high' && v.profile !== 'clarity' && body.absLc > glareCap
     lastKey = key
     return lastMetrics = {
-      body, btn, dark, glare, cvdDeutan,
+      body, btn, dark, glare, glareCap, cvdDeutan, cvdProtan, cvdTritan,
       textLevel: body.absLc >= 75 ? (glare ? 'warn' : 'good') : body.absLc >= 60 ? 'warn' : 'bad',
       accentLevel: btn.absLc >= 60 ? 'good' : btn.absLc >= 45 ? 'warn' : 'bad'
     }
   }
 
   const diagnose = (vals) => {
-    const v = { ...initVals(defs), ...(vals || {}) }, m = contrastMetrics(v), issues = []
+    const v = { ...initVals(defs), ...(vals || {}) }, m = contrastMetrics(v), issues = [], drift = []
+    const P = PROFILES[v.profile] || PROFILES.balanced
     const bgP = parseOklch(v.toneBg) || { L: 0.976, C: 0.008, H: 250 }, nH = bgP.C > 0.001 ? bgP.H : 257
-    const C = CONTRASTS[v.contrast] || CONTRASTS.balanced
+    const C = contrastFromCrisp(v.crispness, v.contrast)
     if (m.body.absLc < 75) {
       issues.push({ id: 'body-low', level: m.body.absLc < 60 ? 'bad' : 'warn', label: `Low text contrast (Lc ${m.body.absLc})`, detail: 'Adjust Primary text lightness for comfortable reading (target Lc >= 75).', fix: { toneInk: bestOn(v.toneBg, m.dark ? C.bodyD : C.bodyL, nH) } })
     } else if (m.glare) {
       const safeBg = formatGamutOklch(Math.max(bgP.L, 0.155), bgP.C, nH)
-      issues.push({ id: 'dark-halation', level: 'warn', label: `Dark glare risk (Lc ${m.body.absLc})`, detail: 'Very high light-on-dark contrast (> 94 Lc) can cause halation for astigmatic eyes.', fix: { toneBg: safeBg, toneInk: bestOn(safeBg, 86, nH) } })
+      issues.push({ id: 'dark-halation', level: 'warn', label: `Dark glare risk (Lc ${m.body.absLc})`, detail: `Very high light-on-dark contrast (> ${m.glareCap} Lc) can cause halation for astigmatic eyes.`, fix: { toneBg: safeBg, toneInk: bestOn(safeBg, Math.min(86, m.glareCap), nH) } })
     }
     if (m.btn.absLc < 60) {
       const acc = parseOklch(v.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
-      issues.push({ id: 'accent-low', level: m.btn.absLc < 45 ? 'bad' : 'warn', label: `Low accent contrast (Lc ${m.btn.absLc})`, detail: 'Nudge Accent lightness so button labels clear APCA Lc >= 60.', fix: { toneAccent: solveAccent(acc, m.dark, v.vividness || 1, acc.C < 0.015) } })
+      issues.push({ id: 'accent-low', level: m.btn.absLc < 45 ? 'bad' : 'warn', label: `Low accent contrast (Lc ${m.btn.absLc})`, detail: 'Nudge Accent lightness so button labels clear APCA Lc >= 60.', fix: { toneAccent: solveAccent(acc, m.dark, v.vividness || 1, acc.C < 0.015, P) } })
     }
-    if (m.cvdDeutan < 0.08) {
+    if (m.cvdDeutan < 0.08 || m.cvdProtan < 0.08 || m.cvdTritan < 0.08) {
       const s1 = formatGamutOklch(m.dark ? clamp(bgP.L + 0.036, 0.15, 0.30) : clamp(bgP.L + 0.016, 0.92, 0.996), bgP.C, nH)
       const [g, b] = solveStatusPair(s1, m.dark, v.vividness || 1)
-      issues.push({ id: 'cvd-status', level: 'warn', label: `Red-green status close (ΔE ${m.cvdDeutan})`, detail: 'Success and Error may look similar in deuteranopia; stagger hue & lightness.', fix: { toneGood: g, toneBad: b } })
+      issues.push({ id: 'cvd-status', level: 'warn', label: `Status tones close in CVD (ΔE ${Math.min(m.cvdDeutan, m.cvdProtan, m.cvdTritan)})`, detail: 'Success and Error may look similar under CVD; stagger hue & lightness.', fix: { toneGood: g, toneBad: b } })
     }
     if (v.density === 'compact' && (v.textScale || 1) > 1.12) {
-      issues.push({ id: 'ergo-fit', level: 'warn', label: 'Cramped text scale', detail: 'Large text inside Compact spacing crowds controls.', fix: { density: 'comfortable' } })
+      issues.push({ id: 'ergo-fit', level: 'warn', label: 'Cramped text scale', detail: 'Large text inside Compact spacing crowds controls.', fix: { density: 'comfortable', comfort: 0.45 } })
     }
-    return { ok: issues.length === 0, issues, ...m }
+    // Tier 3 (Info): Profile mood-envelope drift (non-blocking creative freedom!)
+    const accP = parseOklch(v.toneAccent)
+    const cMax = m.dark ? P.cMaxD : P.cMaxL
+    if (accP && accP.C > cMax + 0.012) drift.push({ id: 'mood-chroma', level: 'info', label: `${P.label.replace('High-', '')} · vibrant chroma` })
+    if (v.profile === 'clarity' && bgP.C > 0.004) drift.push({ id: 'mood-neutral', level: 'info', label: 'Clarity · tinted neutral' })
+    if (v.harmony && v.harmony !== 'auto' && !P.harmonies.includes(v.harmony)) drift.push({ id: 'mood-harmony', level: 'info', label: `${P.label.replace('High-', '')} · ${v.harmony} harmony` })
+    return { ok: issues.length === 0, issues, drift, ...m }
   }
 
   const harmonize = (vals, ids) => {
@@ -968,6 +1325,7 @@
     mount: opts.mount || null,
     target: opts.target || null,
     persist: opts.persist ? String(opts.persist) : '',
+    presetsKey: opts.presetsKey === false ? '' : (opts.presetsKey ? String(opts.presetsKey) : (opts.persist ? `${opts.persist}.themes` : 'dm-style.presets')),
     onChange: typeof opts.onChange === 'function' ? opts.onChange : null,
     samples: Array.isArray(opts.samples) ? opts.samples : null,
     title: opts.title,
@@ -997,6 +1355,7 @@
     .panel[popover]:popover-open{position:fixed;top:var(--dm-style-pop-top,3.5rem);right:var(--dm-style-pop-right,14px);left:auto;bottom:auto}
     .panel[popover].in3d:popover-open{position:fixed;top:48px;right:14px;left:auto;bottom:auto;position-anchor:none;position-area:none}
     .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .head-act{display:inline-flex;align-items:center;gap:4px;flex:none}
     h2,h3,h4,p{margin:0}
     h2{font-size:13px;font-weight:650;letter-spacing:-.01em}
     .note{margin-top:4px;font-size:11px;color:var(--_dim)}
@@ -1011,9 +1370,8 @@
     .c-pill[data-level="bad"]{color:var(--bad,#b91c1c);background:var(--_bg2);background:color-mix(in oklab,var(--bad,#b91c1c) 15%,var(--_bg));border-color:var(--bad,#b91c1c);border-color:color-mix(in oklab,var(--bad,#b91c1c) 55%,var(--_ln));font-weight:650}
     .c-pill[data-level="bad"]::before{content:"✕"}
     .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
-    .tools button,.mode-btn,.chip-btn,.pre-btn,.fix-btn,.drift-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
-    .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover,.fix-btn:hover,.drift-btn:hover{border-color:var(--_ac)}
-    .fix-btn{background:var(--_ac);color:var(--_acon);border-color:transparent;padding:2px 8px;min-block-size:24px;font-size:10.5px;font-weight:600}
+    .tools button,.mode-btn,.save-btn,.chip-btn,.pre-btn,.drift-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
+    .tools button:hover,.mode-btn:hover,.save-btn:hover,.chip-btn:hover,.pre-btn:hover,.drift-btn:hover{border-color:var(--_ac)}
     .mood-sec{margin-top:9px;padding-top:8px;border-top:1px solid var(--_ln);display:grid;gap:7px}
     .mood-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
     .mood-btn{display:grid;gap:3px;justify-items:center;padding:5px 2px;border:1px solid var(--_ln);border-radius:7px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:10px;font-weight:550;line-height:1.1;text-align:center}
@@ -1025,7 +1383,18 @@
     .brand-lbl{font-size:10.5px;color:var(--_dim);font-weight:550}
     .b-dot{inline-size:24px;block-size:24px;border-radius:999px;border:2px solid var(--_bg);box-shadow:0 0 0 1px var(--_lns);cursor:pointer;padding:0;flex:none}
     .b-dot:hover{transform:scale(1.1)}
+    .b-dot[aria-pressed='true']{box-shadow:0 0 0 2px var(--_ac)}
     .b-pick{inline-size:24px;block-size:24px;border-radius:999px}
+    .b-pick[data-active='true']{box-shadow:0 0 0 2px var(--_ac)}
+    .user-pre{margin-bottom:0}
+    .user-pre[hidden]{display:none}
+    .pre-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center}
+    .pre-form[hidden]{display:none}
+    .pre-form input{min-block-size:26px;padding:3px 7px;border:1px solid var(--_ac);border-radius:6px;background:var(--_bg);font:11.5px/1.3 var(--font-sans,system-ui,sans-serif)}
+    .lever-box{display:grid;gap:6px}
+    .lever-val{font:500 10px/1.2 var(--font-mono,ui-monospace,monospace);color:var(--_ink)}
+    .decouple-row{display:flex;gap:4px;align-items:center}
+    .decouple-row>select,.decouple-row>input{flex:1;min-inline-size:0}
     .drift-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:7px;border:1px solid var(--_ln);background:var(--_bg2);font-size:10.5px;color:var(--_dim)}
     .drift-bar[hidden]{display:none}
     .drift-bar.has-undo{display:flex}
@@ -1092,9 +1461,9 @@
     details.sec[open]::details-content{block-size:auto}
     @supports (anchor-name: --a){.fab{anchor-name:--dm-style-fab}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
     :host([dock='right']) .panel[popover]:not(.in3d):popover-open{position:fixed;top:var(--dm-style-pop-top,var(--dm-style-top,3.5rem));right:var(--dm-style-right,14px);left:auto;bottom:auto;position-anchor:none;position-area:none;margin:0}
-    @media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) ease,background var(--dur-fast,120ms) ease,border-color var(--dur-fast,120ms) ease}.fab-ico{transition:transform var(--dur-base,180ms) ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color var(--dur-fast,120ms) ease,transform var(--dur-fast,120ms) ease}.tools button:active,.mode-btn:active,.chip-btn:active,.pre-btn:active{transform:scale(.97)}details.sec>summary::after{transition:transform var(--dur-fast,140ms) ease}details.sec::details-content{transition:block-size var(--dur-base,160ms) ease,content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fast,140ms) ease,overlay var(--dur-fast,140ms),display var(--dur-fast,140ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transform-origin:top right;transition:opacity var(--dur-fast,140ms) ease,transform var(--dur-fast,140ms) ease}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) ease}}
+    @media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) ease,background var(--dur-fast,120ms) ease,border-color var(--dur-fast,120ms) ease}.fab-ico{transition:transform var(--dur-base,180ms) ease}.tools button,.mode-btn,.save-btn,.chip-btn,.pre-btn,.drift-btn,.mood-btn{transition:border-color var(--dur-fast,120ms) ease,transform var(--dur-fast,120ms) ease}.tools button:active,.mode-btn:active,.save-btn:active,.chip-btn:active,.pre-btn:active,.drift-btn:active,.mood-btn:active{transform:scale(.97)}details.sec>summary::after{transition:transform var(--dur-fast,140ms) ease}details.sec::details-content{transition:block-size var(--dur-base,160ms) ease,content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fast,140ms) ease,overlay var(--dur-fast,140ms),display var(--dur-fast,140ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transform-origin:top right;transition:opacity var(--dur-fast,140ms) ease,transform var(--dur-fast,140ms) ease}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) ease}}
     @media (prefers-reduced-transparency:reduce){.fab,.panel{background:var(--_bg);backdrop-filter:none}}
-    @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}.pre-btn.active,.mood-btn[aria-pressed='true']{outline:2px solid Highlight;outline-offset:1px}}
+    @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}.pre-btn.active,.mood-btn[aria-pressed='true'],.b-dot[aria-pressed='true'],.b-pick[data-active='true']{outline:2px solid Highlight;outline-offset:1px}}
     @media(max-width:40rem){:host(:not([anchor='inline'])){top:var(--dm-style-top,10px);right:10px}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open,:host([dock='right']) .panel[popover]:not(.in3d):popover-open{position:fixed;top:var(--dm-style-pop-top,calc(var(--dm-style-top,50px) + 8px));right:10px;left:10px;inline-size:auto;position-anchor:none;position-area:none;margin:0;max-block-size:calc(100vh - var(--dm-style-pop-top,58px) - 14px);max-block-size:calc(100dvh - var(--dm-style-pop-top,58px) - 14px)}}
   `
 
@@ -1134,53 +1503,71 @@
       return `<div class="r"><dt>${term}</dt><dd><div class="tone-row"><label class="sw-pick" data-m-ex:.style.background-color@${path}="${hexExpr}"${tip}><input type="color" aria-label="${lbl} color" data-m-ex:.value@${path}="${hexExpr}" data-m-ex:.style.background-color@${path}="${hexExpr}" ${colorWrite}${tip}></label><input type="text" aria-label="${lbl}" data-m-ex:.value@${path} ${textWrite}${tip}>${unpinBtn}</div></dd></div>`
     }
 
-    const selHtml = (label, aria, key, fallback, options) =>
-      `<label class="ctl">${esc(label)}<select aria-label="${esc(aria)}" data-m-ex:.value@${signal}="(val && val.${key}) || '${fallback}'" data-m-ex:${signal}@.change="dmStyle.patchMeta(${sigJs}, { ${key}: val })">${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>`
+    const selHtml = (label, aria, key, fallback, options, pinOnChange) => {
+      const write = pinOnChange
+        ? `dmStyle.setToken(dmStyle.patchMeta(${sigJs}, { ${key}: val }), '${key}', val)`
+        : `dmStyle.patchMeta(${sigJs}, { ${key}: val })`
+      const unpin = pinOnChange
+        ? `<button type="button" class="unpin" title="Restore ${esc(label)} to coupled lever" aria-label="Reset ${esc(label)}" hidden data-m-sh^hidden@${signal}="Array.isArray(val && val.pinned) && val.pinned.includes('${key}')" data-m-ex:${signal}@.click="dmStyle.unpinToken(${sigJs}, '${key}')">↺</button>`
+        : ''
+      const sel = `<select aria-label="${esc(aria)}" data-m-ex:.value@${signal}="(val && val.${key}) || '${fallback}'" data-m-ex:${signal}@.change="${write}">${options.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`
+      return `<label class="ctl">${esc(label)}${pinOnChange ? `<span class="decouple-row">${sel}${unpin}</span>` : sel}</label>`
+    }
 
     const stdControls = {
-      contrast: () => selHtml('Contrast', 'Contrast level', 'contrast', 'balanced', [['soft', 'Soft'], ['balanced', 'Balanced'], ['high', 'High']]),
-      neutral: () => selHtml('Neutral', 'Neutral temperature', 'neutral', 'auto', [['auto', 'Auto (Safe)'], ['warm', 'Warm paper'], ['cool', 'Cool slate'], ['pure', 'Pure gray'], ['brand', 'Brand tint']]),
-      surface: () => selHtml('Surface', 'Surface materiality', 'surface', 'elevated', [['flat', 'Flat'], ['layered', 'Layered'], ['elevated', 'Elevated'], ['frosted', 'Frosted']]),
-      motion: () => selHtml('Motion', 'Motion temperament', 'motion', 'balanced', [['snappy', 'Snappy'], ['balanced', 'Balanced'], ['serene', 'Serene'], ['still', 'Still (0ms)']]),
+      contrast: () => selHtml('Contrast', 'Contrast level', 'contrast', 'balanced', [['soft', 'Soft'], ['balanced', 'Balanced'], ['high', 'High']], true),
+      neutral: () => selHtml('Neutral', 'Neutral temperature', 'neutral', 'auto', [['auto', 'Auto (Safe)'], ['warm', 'Warm paper'], ['cool', 'Cool slate'], ['pure', 'Pure gray'], ['brand', 'Brand tint']], true),
+      surface: () => selHtml('Surface', 'Surface materiality', 'surface', 'elevated', [['flat', 'Flat'], ['layered', 'Layered'], ['elevated', 'Elevated'], ['frosted', 'Frosted']], true),
+      motion: () => selHtml('Motion', 'Motion temperament', 'motion', 'balanced', [['snappy', 'Snappy'], ['balanced', 'Balanced'], ['serene', 'Serene'], ['still', 'Still (0ms)']], true),
       fontPair: () => selHtml('Font', 'Typography pairing', 'fontPair', 'studio', Object.entries(FONT_PAIRS).map(([k, v]) => [k, v.label])),
       density: () => selHtml('Density', 'Density', 'density', 'comfortable', [['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']]),
       radiusPreset: () => selHtml('Radius', 'Radius preset', 'radiusPreset', 'soft', [['sharp', 'Sharp'], ['refined', 'Refined'], ['soft', 'Soft'], ['pill', 'Pill']]),
       harmony: () => selHtml('Harmony', 'Color harmony', 'harmony', 'auto', HARMONIES.map((h) => [h, h[0].toUpperCase() + h.slice(1)]))
     }
     const promotedKeys = isStandard ? promote.filter((k) => stdControls[k]) : []
-    const tier2Keys = Object.keys(stdControls).filter((k) => !promotedKeys.includes(k))
     const promoHtml = promotedKeys.length ? `<div class="${promotedKeys.length > 1 ? 'grid-2 ' : ''}promo">${promotedKeys.map((k) => stdControls[k]()).join('')}</div>` : ''
     const presetsHtml = appPresets.length ? `<div class="presets" data-app-presets></div>` : ''
     const appSection = hasAppDefs ? `<section class="group app-group" data-tier="1"><h3>${esc(opts.appTitle || 'App')}</h3>${presetsHtml}${promoHtml}<div class="defs">${appDefs.map((d) => renderDef(d, true)).join('')}</div></section>` : ''
 
-    // Level 1: Empathetic Mood Cards + Brand Accent Quick-Row + Guided Freedom Drift Bar
+    // Level 1: Empathetic Mood Cards + Profile-Aligned Schemes + Saved Presets + Guided Freedom Drift Bar
     const MOOD_SWATCH = { balanced: 'linear-gradient(90deg,#f5f7fb 50%,#3b82f6 50%)', focused: 'linear-gradient(90deg,#1e293b 50%,#60a5fa 50%)', calm: 'linear-gradient(90deg,#f3efe8 50%,#7ca69c 50%)', editorial: 'linear-gradient(90deg,#faf6ee 50%,#b45309 50%)', clarity: 'linear-gradient(90deg,#ffffff 50%,#111111 50%)' }
-    const BRAND_QUICK = [['Blue', '#2563eb'], ['Indigo', '#6366f1'], ['Teal', '#0d9488'], ['Amber', '#d97706'], ['Rose', '#e11d48'], ['Ink', '#27272a']]
     const moodSection = isStandard ? `<section class="mood-sec" data-level="1" aria-label="Mood profiles">
       <div class="mood-grid" role="group" aria-label="Ergonomic mood">${Object.entries(PROFILES).map(([id, p]) =>
         `<button type="button" class="mood-btn" data-mood="${id}" title="${esc(p.desc)}" data-m-ex:.aria-pressed@${signal}="((val && val.profile) || 'balanced') === '${id}' ? 'true' : 'false'" data-m-ex:${signal}@.click="dmStyle.applyProfile(${sigJs}, '${id}')"><span class="mood-sw" style="background:${MOOD_SWATCH[id] || ''}"></span><span>${esc(p.label.replace('High-', ''))}</span></button>`
       ).join('')}</div>
-      <div class="brand-row"><span class="brand-lbl">Accent</span><div class="brand-dots">${BRAND_QUICK.map(([lbl, hex]) =>
-        `<button type="button" class="b-dot" style="background:${hex}" title="${lbl} (${hex})" aria-label="Set accent to ${lbl}" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { toneAccent: dmStyle.hexToOklch('${hex}') })"></button>`
-      ).join('')}<label class="sw-pick b-pick" title="Custom brand color" data-m-ex:.style.background-color@${signal}.tone-accent="${hexExpr}"><input type="color" aria-label="Custom brand color" data-m-ex:.value@${signal}.tone-accent="${hexExpr}" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { toneAccent: dmStyle.hexToOklch(val) })"></label></div></div>
-      <div class="drift-bar" hidden data-drift-bar data-m-sh^hidden@${signal}="((val && val.pinned && val.pinned.length > 0) || !dmStyle.diagnose(val).ok)">
-        <span data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); if (!d.ok) return d.issues[0].label; const n = (val && val.pinned && val.pinned.length) || 0; const p = (dmStyle.PROFILES[(val && val.profile) || 'balanced'] || dmStyle.PROFILES.balanced).label; return n ? p + ' · ' + n + ' custom' : p })()"></span>
-        <span class="drift-act"><button type="button" class="drift-btn pri" data-harmonize data-m-ex:${signal}@.click="dmStyle.diagnose(${sigJs}).ok ? dmStyle.applyProfile(${sigJs}, (${sigJs} && ${sigJs}.profile) || 'balanced') : dmStyle.harmonize(${sigJs})" data-m-ex:.@${signal}="dmStyle.diagnose(val).ok ? 'Harmonize' : 'Fix'">Fix</button><button type="button" class="drift-btn" data-undo hidden>Undo</button></span>
+      <div class="brand-row"><span class="brand-lbl">Palette</span><div class="brand-dots" data-scheme-dots><label class="sw-pick b-pick" title="Custom brand color (projected into active mood)" data-m-ex:.style.background-color@${signal}.tone-accent="${hexExpr}"><input type="color" aria-label="Custom brand color" data-m-ex:.value@${signal}.tone-accent="${hexExpr}" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { seed: dmStyle.hexToOklch(val), seedSource: 'custom', scheme: '' })"></label></div></div>
+      <div class="presets user-pre" data-user-presets hidden></div>
+      <form class="pre-form" data-pre-form hidden><input type="text" maxlength="32" aria-label="Preset name" placeholder="Preset name"><button type="submit" class="drift-btn pri" data-pre-submit>Save</button><button type="button" class="drift-btn" data-pre-cancel aria-label="Cancel">✕</button></form>
+      <div class="drift-bar" hidden data-drift-bar data-m-sh^hidden@${signal}="(() => { const d = dmStyle.diagnose(val); return (val && val.pinned && val.pinned.length > 0) || !d.ok || d.drift.length > 0 || dmStyle.diffProfile(val).count > 0 })()">
+        <span data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); if (!d.ok) return d.issues[0].label; const n = (val && val.pinned && val.pinned.length) || 0; const p = (dmStyle.PROFILES[(val && val.profile) || 'balanced'] || dmStyle.PROFILES.balanced).label; if (n) return p + ' · ' + n + ' custom'; if (d.drift.length) return d.drift[0].label; const df = dmStyle.diffProfile(val).count; return df ? p + ' · ' + df + ' tuned' : p })()"></span>
+        <span class="drift-act"><button type="button" class="drift-btn pri" data-harmonize data-m-ex:${signal}@.click="dmStyle.diagnose(${sigJs}).ok ? dmStyle.fitToProfile(${sigJs}) : dmStyle.harmonize(${sigJs})" data-m-ex:.@${signal}="dmStyle.diagnose(val).ok ? 'Fit' : 'Fix'">Fix</button><button type="button" class="drift-btn" data-undo hidden>Undo</button></span>
       </div>
     </section>` : ''
 
-    const feelSliders = `<div class="grid-2" style="margin-top:6px"><label class="ctl"><span class="ctl-row"><span>Energy</span><code data-m-ex:.@${signal}="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span><input type="range" min="0.4" max="1.35" step="0.05" aria-label="Color energy" data-m-ex:.value@${signal}="String((val && val.vividness) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { vividness: +val })"></label><label class="ctl"><span class="ctl-row"><span>Text size</span><code data-m-ex:.@${signal}="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span><input type="range" min="0.88" max="1.22" step="0.02" aria-label="Text size" data-m-ex:.value@${signal}="String((val && val.textScale) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { textScale: +val })"></label></div>`
+    // Level 2: 4+1 Coupled Mood-Spectrum Levers + 2 Discrete Character Pickers (Font, Harmony) + Image-to-Theme
+    const leverHtml = (key, label, aria, min, max, step, defValNum) => {
+      const dlId = `${esc(name)}-dl-${key}`
+      return `<label class="ctl"><span class="ctl-row"><span>${esc(label)}</span><code class="lever-val" data-m-ex:.@${signal}="dmStyle.leverLabel('${key}', val && val.${key} != null ? val.${key} : ${defValNum})"></code></span><input type="range" min="${min}" max="${max}" step="${step}" list="${dlId}" aria-label="${esc(aria)}" title="Double-click to snap to active mood default" data-lever="${key}" data-m-ex:.value@${signal}="String(val && val.${key} != null ? val.${key} : ${defValNum})" data-m-ex:.aria-valuetext@${signal}="dmStyle.leverLabel('${key}', val && val.${key} != null ? val.${key} : ${defValNum})" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { ${key}: +val })"><datalist id="${dlId}"><option value="${defValNum}"></option></datalist></label>`
+    }
+    const coupledLevers = `<div class="lever-box"><div class="grid-2">${leverHtml('warmth', 'Warmth', 'Neutral warmth spectrum', -1, 1, 0.05, 0)}${leverHtml('crispness', 'Crispness', 'Contrast crispness spectrum', 0, 1, 0.02, 0.5)}${leverHtml('energy', 'Energy', 'Chroma and motion energy', 0, 1, 0.02, 0.55)}${leverHtml('comfort', 'Comfort', 'Spacing and reading comfort', 0, 1, 0.02, 0.45)}</div>${leverHtml('softness', 'Softness', 'Corner radius and surface tactility', 0, 1, 0.02, 0.65)}</div>`
+    const charPickers = `<div class="grid-2" style="margin-top:8px">${!promotedKeys.includes('fontPair') ? stdControls.fontPair() : ''}${!promotedKeys.includes('harmony') ? stdControls.harmony() : ''}</div>`
     const chipsHtml = samples.length ? `<div class="sample-chips">${samples.map((s) => `<button type="button" class="chip-btn" data-sample="${esc(s.id)}" title="Derive theme from ${esc(s.name)}">${esc(s.name.split(' ')[0])}</button>`).join('')}</div>` : ''
-    const tier2 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="2"><summary><span>Tune feel</span><span class="scent">Contrast · Neutral · Motion · Image</span></summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div>${feelSliders}<div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
+    const tier2 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="2"><summary><span>Tune feel</span><span class="scent">Warmth · Crispness · Energy · Image</span></summary>${coupledLevers}${charPickers}<div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
+
+    // Level 3: Tools, Diagnostics, Axis Decouplers (with per-axis unpin), Raw Tones & Layout
     const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button>${isStandard ? '<button type="button" data-copy-dual title="Copy light-dark() dual CSS with OS empathy rules">dual css</button>' : ''}<button type="button" data-import-css>import</button><button type="button" data-reset data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
-    const diagLine = isStandard ? `<div class="diag-line" data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); return 'CVD ΔE ' + d.cvdDeutan + (d.glare ? ' · glare!' : '') + (d.ok ? ' · all checks ok' : ' · ' + d.issues.length + ' hint' + (d.issues.length > 1 ? 's' : '')) })()"></div>` : ''
-    const fineGrained = `${toolsBar}${diagLine}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
-    const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary><span>Tokens &amp; CSS</span><span class="scent">OKLCH · Scales · CVD · Export</span></summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
-    const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Cycle light, dark, or auto mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'auto' : (${sigJs} && ${sigJs}.mode === 'auto') ? 'light' : 'dark' })"></button>` : ''
+    const diagLine = isStandard ? `<div class="diag-line" data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); return 'CVD ΔE ' + d.cvdDeutan + (d.glare ? ' · glare!' : '') + (d.ok ? (d.drift.length ? ' · ' + d.drift[0].label : ' · all checks ok') : ' · ' + d.issues.length + ' hint' + (d.issues.length > 1 ? 's' : '')) })()"></div>` : ''
+    const textScaleDecouple = `<label class="ctl"><span class="ctl-row"><span>Text size</span><code data-m-ex:.@${signal}="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span><span class="decouple-row"><input type="range" min="0.88" max="1.22" step="0.02" aria-label="Text size" data-m-ex:.value@${signal}="String((val && val.textScale) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.setToken(dmStyle.patchMeta(${sigJs}, { textScale: +val }), 'textScale', +val)"><button type="button" class="unpin" title="Restore Text size to Comfort lever" aria-label="Reset Text size" hidden data-m-sh^hidden@${signal}="Array.isArray(val && val.pinned) && val.pinned.includes('textScale')" data-m-ex:${signal}@.click="dmStyle.unpinToken(${sigJs}, 'textScale')">↺</button></span></label>`
+    const decoupleSec = isStandard ? `<div class="sub-group"><h4>Decouple axes</h4><div class="grid-2">${stdControls.neutral()}${stdControls.surface()}${stdControls.motion()}${textScaleDecouple}</div></div>` : ''
+    const fineGrained = `${toolsBar}${diagLine}${decoupleSec}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
+    const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary><span>Tokens &amp; CSS</span><span class="scent">Overrides · OKLCH · CVD · Export</span></summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
+    const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Cycle light, dark, or auto mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:.title@${signal}="(val && val.mode === 'auto') ? ('Auto (currently ' + (dmStyle.valsToVars(val)['color-scheme'] === 'dark' ? 'dark' : 'light') + ') — click for Light') : (val && val.mode === 'dark') ? 'Dark mode — click for System Auto' : 'Light mode — click for Dark'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'auto' : (${sigJs} && ${sigJs}.mode === 'auto') ? 'light' : 'dark' })"></button>` : ''
+    const saveBtn = isStandard ? `<button type="button" class="save-btn" data-save-preset title="Save current look as a reusable preset">+ Save</button>` : ''
+    const headAct = isStandard ? `<span class="head-act">${saveBtn}${modeBtn}</span>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
     const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.title@${signal}="dmStyle.contrastHelp(val)"><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'text')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'text')"></span><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'accent')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'accent')"></span></div>` : ''
-    const headHtml = titleTxt ? `<div class="head"><h2>${esc(titleTxt)}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}`
+    const headHtml = titleTxt ? `<div class="head"><h2>${esc(titleTxt)}</h2>${headAct}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${headAct}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}`
     const icon = esc(opts.icon != null ? String(opts.icon) : '◐'), trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${esc(opts.triggerLabel)}</span>` : ''
 
     const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools on or off (off drops what they captured): requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
@@ -1215,7 +1602,13 @@
         const onResize = () => { if (drawer && drawer.open) syncPopover() }
         const announce = (msg) => { if (!liveEl) return; liveEl.textContent = ''; queueMicrotask(() => { if (liveEl.isConnected) liveEl.textContent = msg }) }
         const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; syncPopover(); if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
-        const onKey = (e) => { if (!e.isComposing && e.keyCode !== 229 && e.key === 'Escape' && !e.defaultPrevented && drawer && drawer.open && !dlg?.open) { e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.() } }
+        const preFormEl = root.querySelector('[data-pre-form]')
+        let cancelPreForm = null
+        const onKey = (e) => {
+          if (e.isComposing || e.keyCode === 229 || e.key !== 'Escape' || e.defaultPrevented || !drawer || !drawer.open || dlg?.open) return
+          if (preFormEl && !preFormEl.hidden && cancelPreForm) { e.preventDefault(); e._dmHandled = true; cancelPreForm(true); return }
+          e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.()
+        }
         const onOutside = (e) => {
           if (!drawer || !drawer.open || dlg?.open) return
           if (!isInline && !document.documentElement.classList.contains('dm-tools-3d')) return
@@ -1241,7 +1634,7 @@
           if (!btn) return
           let copyTimer = 0
           const onCopy = async () => {
-            const css = exportCss(readSig(signal) || initVals(allDefs), allDefs, dual ? { dual: true } : undefined)
+            const css = exportCss(readSig(signal) || initVals(allDefs), allDefs, dual ? { dual: true, recipe: true } : { recipe: true })
             let ok = false
             try { if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { await navigator.clipboard.writeText(css); ok = true } } catch (_) {}
             clearTimeout(copyTimer)
@@ -1255,30 +1648,270 @@
         wireCopy(root.querySelector('[data-copy-css]'), false, 'copy styles')
         wireCopy(root.querySelector('[data-copy-dual]'), true, 'dual css')
 
-        // 1-step Undo snapshot when user clicks Mood, Brand dot, Harmonize, or Reset
+        // Generalized 1-step Undo (Mood, Scheme, Preset apply/overwrite/delete, Fit/Fix, Reset)
         const undoBtn = root.querySelector('[data-undo]'), driftBar = root.querySelector('[data-drift-bar]')
+        let undoFn = null, undoMsg = 'Reverted previous style'
+        const armUndo = (fn, msg = 'Reverted previous style') => {
+          if (!undoBtn) return
+          undoFn = fn; undoMsg = msg
+          undoBtn.hidden = false
+          if (driftBar) driftBar.classList.add('has-undo')
+        }
         if (undoBtn) {
-          let prevSnap = null
           const onCap = (e) => {
-            const b = e.target && e.target.closest && e.target.closest('[data-mood],[data-harmonize],[data-reset],.b-dot')
+            const b = e.target && e.target.closest && e.target.closest('[data-mood],[data-harmonize],[data-reset],[data-scheme],[data-user-preset],.b-dot')
             if (!b) return
             const cur = readSig(signal)
             if (cur && typeof cur === 'object') {
-              prevSnap = { ...cur, pinned: Array.isArray(cur.pinned) ? [...cur.pinned] : undefined }
-              undoBtn.hidden = false
-              if (driftBar) driftBar.classList.add('has-undo')
+              const snap = { ...cur, pinned: Array.isArray(cur.pinned) ? [...cur.pinned] : undefined }
+              armUndo(() => typeof globalThis.dmSet === 'function' && globalThis.dmSet(sigKey, snap), 'Reverted previous style')
             }
           }
           const onUndo = () => {
-            if (!prevSnap || typeof globalThis.dmSet !== 'function') return
-            const snap = prevSnap; prevSnap = null; undoBtn.hidden = true
+            if (!undoFn) return
+            const fn = undoFn, msg = undoMsg; undoFn = null; undoBtn.hidden = true
             if (driftBar) driftBar.classList.remove('has-undo')
-            globalThis.dmSet(sigKey, snap)
-            announce('Reverted previous style')
+            fn(); announce(msg)
           }
           root.addEventListener('click', onCap, true)
           undoBtn.addEventListener('click', onUndo)
           cleanups.push(() => { root.removeEventListener('click', onCap, true); undoBtn.removeEventListener('click', onUndo) })
+        }
+
+        // Profile-aligned curated schemes + Saved user presets (semantic DNA, inline save/rename, cross-tab storage sync, focus-safe in-place updates)
+        if (isStandard) {
+          const schemeBox = root.querySelector('[data-scheme-dots]')
+          const customPick = schemeBox && schemeBox.querySelector('.b-pick')
+          const userPreBox = root.querySelector('[data-user-presets]')
+          const preForm = preFormEl
+          const preInp = preForm && preForm.querySelector('input')
+          const preSubmit = preForm && preForm.querySelector('[data-pre-submit]')
+          const preCancel = preForm && preForm.querySelector('[data-pre-cancel]')
+          const saveBtnEl = root.querySelector('[data-save-preset]')
+          const uKey = opts.presetsKey === false ? '' : (opts.presetsKey || (opts.persist ? `${opts.persist}.themes` : 'dm-style.presets'))
+          let userPresets = [], activeUserId = '', editingId = '', showAllPre = false, lastSchemeKey = '', lastPreKey = ''
+          const loadUserPresets = () => {
+            userPresets = []
+            if (!uKey) return
+            try { const raw = globalThis.localStorage && localStorage.getItem(uKey); if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) userPresets = arr.filter((p) => p && p.name && p.dna) } } catch (_) {}
+          }
+          const saveUserPresets = () => { if (uKey) try { globalThis.localStorage && localStorage.setItem(uKey, JSON.stringify(userPresets)) } catch (_) {} }
+          loadUserPresets()
+
+          const COMPARE_KEYS = ['profile', 'scheme', 'seed', 'harmony', 'neutral', 'contrast', 'surface', 'motion', 'density', 'radiusPreset', 'fontPair', 'vividness', 'textScale', 'warmth', 'crispness', 'energy', 'comfort', 'softness', 'secondaryHue', 'tertiaryHue']
+          const sameRecipe = (cur, p) => {
+            if (!cur || !p || !p.dna) return false
+            const rec = extractRecipe(cur, appDefs)
+            for (const k of COMPARE_KEYS) if ((rec.dna[k] ?? null) !== (p.dna[k] ?? null)) return false
+            return JSON.stringify(rec.overrides || {}) === JSON.stringify(p.overrides || {})
+              && JSON.stringify(rec.app || {}) === JSON.stringify(p.app || {})
+          }
+
+          const renderSchemes = (val) => {
+            if (!schemeBox) return
+            const cur = val || readSig(signal) || initVals(defs)
+            const prof = PROFILES[cur.profile] ? cur.profile : 'balanced', P = PROFILES[prof]
+            const dark = isDarkMode(cur.mode, parseOklch(cur.toneBg)?.L ?? 1)
+            const sKey = `${prof}|${dark ? 1 : 0}`
+            if (sKey !== lastSchemeKey) {
+              lastSchemeKey = sKey
+              const focusedScheme = root.activeElement?.dataset?.scheme || ''
+              const list = PROFILE_SCHEMES[prof] || []
+              for (const old of [...schemeBox.querySelectorAll('.b-dot')]) old.remove()
+              list.forEach((sc) => {
+                const scP = parseOklch(sc.seed)
+                const acc = solveAccent(scP, dark, P.vividness, scP.C < 0.015, P, true)
+                const accHex = oklchToHex(acc) || '#2563eb'
+                const nH = resolveNeutralHue(sc.neutral, scP.H, scP.C < 0.015, dark)
+                const bgHex = oklchToHex(formatGamutOklch(dark ? CONTRASTS[P.contrast].darkBg : CONTRASTS[P.contrast].lightBg, sc.neutral === 'pure' ? 0 : P.tint, nH)) || '#f8fafc'
+                const b = Object.assign(document.createElement('button'), { type: 'button', className: 'b-dot', title: `${sc.label} (${sc.harmony} · ${P.label} guardrails)` })
+                b.dataset.scheme = sc.id
+                b.style.background = `linear-gradient(135deg,${bgHex} 42%,${accHex} 42%)`
+                b.setAttribute('aria-label', `${sc.label} palette`)
+                b.addEventListener('click', () => {
+                  activeUserId = ''
+                  if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, applyScheme(readSig(signal) || initVals(defs), sc.id))
+                })
+                if (customPick) schemeBox.insertBefore(b, customPick)
+                else schemeBox.appendChild(b)
+              })
+              if (focusedScheme) schemeBox.querySelector(`[data-scheme="${focusedScheme}"]`)?.focus?.()
+              for (const k of LEVER_KEYS) {
+                const dl = root.getElementById(`${name}-dl-${k}`)
+                if (dl && dl.firstElementChild) dl.firstElementChild.value = String(P[k])
+              }
+            }
+            for (const b of schemeBox.querySelectorAll('.b-dot')) b.setAttribute('aria-pressed', String(cur.scheme === b.dataset.scheme))
+            if (customPick) customPick.dataset.active = String(!cur.scheme && (cur.seedSource === 'custom' || cur.seedSource === 'image'))
+          }
+
+          const closePreForm = (focusBack) => {
+            if (!preForm) return
+            preForm.hidden = true; editingId = ''
+            if (focusBack) saveBtnEl?.focus?.()
+          }
+          cancelPreForm = closePreForm
+          const openPreForm = (renamePreset) => {
+            if (!preForm || !preInp) return
+            const cur = readSig(signal) || initVals(defs)
+            editingId = renamePreset ? renamePreset.id : ''
+            preInp.value = renamePreset ? renamePreset.name : suggestPresetName(cur, userPresets.map((p) => p.name))
+            if (preSubmit) preSubmit.textContent = renamePreset ? 'Rename' : 'Save'
+            preForm.hidden = false
+            preInp.focus(); preInp.select?.()
+          }
+
+          const renderUserPresets = (val, force) => {
+            if (!userPreBox) return
+            const cur = val || readSig(signal) || initVals(defs)
+            const matched = userPresets.find((p) => sameRecipe(cur, p))
+            if (saveBtnEl) {
+              const canUpdate = !!(activeUserId && userPresets.some((p) => p.id === activeUserId) && !matched)
+              saveBtnEl.textContent = canUpdate ? 'Update' : '+ Save'
+              saveBtnEl.title = canUpdate ? 'Update active preset with current tweaks' : 'Save current look as a reusable preset'
+            }
+            const dark = isDarkMode(cur.mode, parseOklch(cur.toneBg)?.L ?? 1)
+            const pKey = `${dark ? 1 : 0}|${showAllPre ? 1 : 0}|${userPresets.map((p) => p.id + ':' + p.name + ':' + p.dna.seed + ':' + p.dna.profile).join(',')}`
+            if (force || pKey !== lastPreKey) {
+              lastPreKey = pKey
+              const focusedId = root.activeElement?.dataset?.userPreset || ''
+              userPreBox.replaceChildren()
+              if (!userPresets.length) { userPreBox.hidden = true; return }
+              userPreBox.hidden = false
+              const visible = showAllPre ? userPresets : userPresets.slice(0, 4)
+              visible.forEach((p) => {
+                const idx = userPresets.indexOf(p)
+                const P = PROFILES[p.dna.profile] || PROFILES.balanced
+                const accHex = oklchToHex(projectToProfile(p.dna.seed, p.dna.profile, dark ? 'dark' : 'light', { vividness: p.dna.vividness, hard: false })) || '#2563eb'
+                const bgHex = oklchToHex(formatGamutOklch(dark ? 0.17 : 0.97, P.tint, resolveNeutralHue(p.dna.neutral, parseOklch(p.dna.seed)?.H || 257, false, dark, p.dna.warmth))) || '#f8fafc'
+                const chip = Object.assign(document.createElement('span'), { className: 'pre-chip' })
+                const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn', title: `${p.name} (double-click or F2 to rename)` })
+                b.dataset.userPreset = p.id
+                const sw = Object.assign(document.createElement('span'), { className: 'pre-sw' })
+                sw.style.background = `linear-gradient(90deg,${bgHex} 50%,${accHex} 50%)`
+                b.append(sw, document.createTextNode(p.name))
+                b.addEventListener('click', () => {
+                  activeUserId = p.id
+                  if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, applyPreset(readSig(signal) || initVals(defs), p, { keepMode: true }))
+                })
+                b.addEventListener('dblclick', (e) => { e.preventDefault(); openPreForm(p) })
+                b.addEventListener('keydown', (e) => { if (e.key === 'F2') { e.preventDefault(); openPreForm(p) } })
+                const del = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-del', textContent: '×', title: `Remove ${p.name}` })
+                del.setAttribute('aria-label', `Remove ${p.name}`)
+                del.addEventListener('click', () => {
+                  const removed = userPresets.splice(idx, 1)[0]
+                  if (activeUserId === removed.id) activeUserId = ''
+                  saveUserPresets(); renderUserPresets(null, true)
+                  armUndo(() => { userPresets.splice(idx, 0, removed); saveUserPresets(); renderUserPresets(null, true) }, `Restored ${removed.name}`)
+                  ;(undoBtn || saveBtnEl)?.focus?.()
+                  announce(`Removed ${removed.name}`)
+                })
+                chip.append(b, del)
+                userPreBox.appendChild(chip)
+              })
+              if (userPresets.length > 4) {
+                const more = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn', textContent: showAllPre ? 'Less' : `+${userPresets.length - 4} more` })
+                more.addEventListener('click', () => { showAllPre = !showAllPre; renderUserPresets(null, true) })
+                userPreBox.appendChild(more)
+              }
+              if (focusedId) userPreBox.querySelector(`[data-user-preset="${focusedId}"]`)?.focus?.()
+            }
+            for (const b of userPreBox.querySelectorAll('[data-user-preset]')) {
+              const p = userPresets.find((x) => x.id === b.dataset.userPreset)
+              const active = !!(p && sameRecipe(cur, p))
+              b.classList.toggle('active', active)
+              b.setAttribute('aria-pressed', String(active))
+            }
+          }
+
+          // Clear activeUserId when switching Mood, Resetting, or picking a fresh custom color (prevents accidental preset overwrite)
+          const onResetActive = (e) => {
+            if (e.target && e.target.closest && e.target.closest('[data-mood],[data-reset]')) activeUserId = ''
+          }
+          const onCustomSeedInput = (e) => {
+            if (customPick && customPick.contains(e.target)) activeUserId = ''
+          }
+          // Double-click any Level-2 coupled lever slider to snap back to active profile default
+          const onLeverDblClick = (e) => {
+            const inp = e.target && e.target.closest && e.target.closest('input[data-lever]')
+            if (!inp || typeof globalThis.dmSet !== 'function') return
+            const cur = readSig(signal) || initVals(defs), P = PROFILES[cur.profile] || PROFILES.balanced, k = inp.dataset.lever
+            if (k in P) globalThis.dmSet(sigKey, patchMeta(cur, { [k]: P[k] }))
+          }
+          root.addEventListener('click', onResetActive, true)
+          root.addEventListener('input', onCustomSeedInput, true)
+          root.addEventListener('dblclick', onLeverDblClick)
+
+          if (saveBtnEl) {
+            saveBtnEl.addEventListener('click', () => {
+              const cur = readSig(signal) || initVals(defs)
+              const existingIdx = activeUserId ? userPresets.findIndex((p) => p.id === activeUserId) : -1
+              if (saveBtnEl.textContent === 'Update' && existingIdx >= 0) {
+                const prevItem = userPresets[existingIdx]
+                userPresets[existingIdx] = { ...prevItem, ...extractRecipe(cur, appDefs) }
+                saveUserPresets(); renderUserPresets(cur, true)
+                armUndo(() => { userPresets[existingIdx] = prevItem; saveUserPresets(); renderUserPresets(null, true) }, `Restored ${prevItem.name}`)
+                announce(`Updated ${prevItem.name}`)
+              } else {
+                openPreForm(null)
+              }
+            })
+          }
+          if (preInp) {
+            preInp.addEventListener('input', () => {
+              if (!preSubmit || editingId) return
+              const nm = preInp.value.trim().toLowerCase()
+              preSubmit.textContent = userPresets.some((p) => p.name.toLowerCase() === nm) ? 'Update' : 'Save'
+            })
+          }
+          if (preCancel) preCancel.addEventListener('click', () => closePreForm(true))
+          if (preForm) {
+            preForm.addEventListener('submit', (e) => {
+              e.preventDefault()
+              const nm = (preInp && preInp.value.trim()) || ''
+              if (!nm) return
+              const cur = readSig(signal) || initVals(defs)
+              if (editingId) {
+                const idx = userPresets.findIndex((p) => p.id === editingId)
+                if (idx >= 0) {
+                  const prevName = userPresets[idx].name
+                  userPresets[idx] = { ...userPresets[idx], name: nm }
+                  saveUserPresets(); renderUserPresets(cur, true)
+                  armUndo(() => { userPresets[idx] = { ...userPresets[idx], name: prevName }; saveUserPresets(); renderUserPresets(null, true) }, `Renamed back to ${prevName}`)
+                  announce(`Renamed preset to ${nm}`)
+                }
+              } else {
+                const matchIdx = userPresets.findIndex((p) => p.name.toLowerCase() === nm.toLowerCase())
+                const rec = extractRecipe(cur, appDefs)
+                if (matchIdx >= 0) {
+                  const prevItem = userPresets[matchIdx]
+                  userPresets[matchIdx] = { ...prevItem, name: nm, ...rec }
+                  activeUserId = prevItem.id
+                  armUndo(() => { userPresets[matchIdx] = prevItem; saveUserPresets(); renderUserPresets(null, true) }, `Restored ${prevItem.name}`)
+                  announce(`Updated ${nm}`)
+                } else {
+                  const id = 'u_' + Date.now().toString(36) + (userPresets.length)
+                  userPresets.push({ id, name: nm, ...rec })
+                  activeUserId = id
+                  announce(`Saved preset ${nm}`)
+                }
+                saveUserPresets(); renderUserPresets(cur, true)
+              }
+              closePreForm(false)
+              if (activeUserId) userPreBox?.querySelector(`[data-user-preset="${activeUserId}"]`)?.focus?.()
+            })
+          }
+          const onStorage = (e) => { if (uKey && e.key === uKey) { loadUserPresets(); renderUserPresets(null, true) } }
+          window.addEventListener('storage', onStorage)
+          const offStdSub = typeof globalThis.dmSub === 'function' ? globalThis.dmSub(host, signal, (v) => { renderSchemes(v); renderUserPresets(v) }) : null
+          renderSchemes(); renderUserPresets(null, true)
+          cleanups.push(() => {
+            root.removeEventListener('click', onResetActive, true)
+            root.removeEventListener('input', onCustomSeedInput, true)
+            root.removeEventListener('dblclick', onLeverDblClick)
+            window.removeEventListener('storage', onStorage)
+            offStdSub?.()
+          })
         }
 
         const impBtn = root.querySelector('[data-import-css]')
@@ -1499,11 +2132,12 @@
   }
 
   const dmStyle = globalThis.dmStyle = {
-    defs, panels: {}, FONT_PAIRS, HARMONIES, PROFILES, NEUTRALS, CONTRASTS, SURFACES, MOTIONS, sampleImages,
+    defs, panels: {}, FONT_PAIRS, HARMONIES, PROFILES, PROFILE_SCHEMES, NEUTRALS, CONTRASTS, SURFACES, MOTIONS, sampleImages,
     initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
     oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, clampChroma, parseOklch, formatOklch,
     apcaLc, wcagRatio, contrastInfo, bestOn, cvdDeltaE, contrastBadge, contrastPart, contrastLevel, contrastHelp,
-    deriveTheme, deriveSemanticVars, patchMeta, setToken, unpinToken, applyProfile, diagnose, harmonize,
+    deriveTheme, deriveSemanticVars, patchMeta, setToken, unpinToken, applyProfile, applyScheme, fitToProfile, projectToProfile,
+    extractRecipe, applyPreset, diffProfile, suggestPresetName, leverLabel, diagnose, harmonize,
     extractPaletteFromPixels, extractPaletteFromImage, themeFromPalette, loadImageSrc, loadImageFile,
     panel, pin
   }

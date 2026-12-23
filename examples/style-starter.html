@@ -92,6 +92,32 @@
     .profile-card strong { font-size: 12px; }
     .profile-card small { font-size: 10.5px; color: var(--ink-dim); line-height: 1.25; }
     .profile-card[aria-pressed='true'] small { color: inherit; opacity: .85; }
+    .scheme-strip { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .scheme-pill { display: inline-flex; align-items: center; gap: .4rem; min-block-size: 30px; padding: .26rem .6rem; border-radius: 999px; border: var(--line-1) solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 var(--text-xs)/1.2 var(--font-sans); cursor: pointer; }
+    .scheme-pill:hover { border-color: var(--accent); }
+    .scheme-pill[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-on); box-shadow: 0 0 0 1px var(--accent); }
+    .scheme-dot { inline-size: 14px; block-size: 14px; border-radius: 999px; border: 1px solid oklch(50% 0 0 / .22); flex: none; }
+    .mood-map { position: relative; block-size: 8.5rem; border-radius: var(--radius-2); border: var(--line-1) solid var(--line-strong); background: linear-gradient(90deg, color-mix(in oklab, oklch(62% .08 258) 18%, var(--surface-2)), var(--surface-1) 50%, color-mix(in oklab, oklch(72% .09 75) 22%, var(--surface-2))); cursor: crosshair; touch-action: none; overflow: hidden; user-select: none; }
+    .mood-map::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, color-mix(in oklab, var(--ink) 7%, transparent), transparent 60%); pointer-events: none; }
+    .map-lbl { position: absolute; font: 600 10px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); pointer-events: none; }
+    .map-lbl.w { left: 8px; top: 50%; transform: translateY(-50%); } .map-lbl.e { right: 8px; top: 50%; transform: translateY(-50%); }
+    .map-lbl.n { top: 6px; left: 50%; transform: translateX(-50%); } .map-lbl.s { bottom: 6px; left: 50%; transform: translateX(-50%); }
+    .map-pin { position: absolute; transform: translate(-50%, -50%); padding: 2px 6px; border-radius: 999px; border: 1px solid var(--line); background: color-mix(in oklab, var(--surface-1) 86%, transparent); font: 500 10px/1.2 var(--font-sans); color: var(--ink-dim); cursor: pointer; }
+    .map-pin:hover { border-color: var(--accent); color: var(--ink); }
+    .map-cursor { position: absolute; inline-size: 14px; block-size: 14px; border-radius: 999px; border: 2px solid var(--surface-1); background: var(--accent); box-shadow: 0 0 0 2px var(--accent); transform: translate(-50%, -50%); pointer-events: none; }
+    .mood-map:focus-visible { outline: var(--line-2) solid var(--accent); outline-offset: 2px; }
+    .adv-sec { interpolate-size: allow-keywords; border: var(--line-1) solid var(--line); border-radius: var(--radius-2); padding: var(--space-2) var(--space-3); background: var(--surface-2); }
+    .adv-sec > summary { list-style: none; cursor: pointer; font: 600 var(--text-xs)/1.3 var(--font-sans); color: var(--ink-dim); user-select: none; min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .adv-sec > summary::-webkit-details-marker { display: none; }
+    .adv-sec > summary::after { content: '▸'; font-size: 11px; flex: none; }
+    .adv-sec[open] > summary::after { transform: rotate(90deg); }
+    .adv-sec[open] > summary { margin-bottom: var(--space-3); color: var(--ink); }
+    .adv-sec::details-content { block-size: 0; overflow: clip; }
+    .adv-sec[open]::details-content { block-size: auto; }
+    @media (prefers-reduced-motion: no-preference) {
+      .adv-sec > summary::after { transition: transform var(--dur-fast) var(--ease-standard); }
+      .adv-sec::details-content { transition: block-size var(--dur-base) var(--ease-standard), content-visibility var(--dur-base); transition-behavior: allow-discrete; }
+    }
     @media (max-width: 44rem) { .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
     .seg-group { display: inline-grid; grid-auto-flow: column; gap: 3px; padding: 3px; border-radius: var(--radius-1); background: var(--surface-2); border: var(--line-1) solid var(--line); }
@@ -162,8 +188,8 @@
       .btn:active, .swatch-chip:hover, .sample-btn:hover, .ramp-cell:hover { transform: none; }
     }
     @media (forced-colors: active) {
-      .swatch-dot, .ramp-cell, .contrast-sample, .bar-fill, .brand-dot { forced-color-adjust: none; }
-      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'], .profile-card[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
+      .swatch-dot, .ramp-cell, .contrast-sample, .bar-fill, .brand-dot, .scheme-dot { forced-color-adjust: none; }
+      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'], .profile-card[aria-pressed='true'], .scheme-pill[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
     }
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
 
@@ -250,6 +276,72 @@
               </div>
             </div>
 
+            <div class="stack-2">
+              <span class="dim xs">Profile-aligned color schemes — each stays mathematically inside the active Mood's OKLCH/APCA guardrails:</span>
+              <div class="scheme-strip" id="profile-scheme-strip" role="group" aria-label="Profile-aligned color schemes"></div>
+            </div>
+
+            <div class="stack-2">
+              <div class="spread">
+                <span class="dim xs">2D Kobayashi Mood Map — drag across Warm ↔ Cool &amp; Soft ↔ Crisp (or click any profile anchor):</span>
+                <code class="xs" data-m-ex:.@style="dmStyle.leverLabel('warmth', (val && val.warmth) || 0) + ' · ' + dmStyle.leverLabel('crispness', val && val.crispness != null ? val.crispness : 0.5)"></code>
+              </div>
+              <div class="mood-map" id="kobayashi-mood-map" tabindex="0" role="group" aria-roledescription="2D mood pad" aria-label="2D Mood spectrum map — drag or use arrow keys for Warmth and Crispness, Home to reset">
+                <span class="map-lbl w">Cool</span><span class="map-lbl e">Warm</span>
+                <span class="map-lbl n">Crisp</span><span class="map-lbl s">Soft</span>
+                <div class="map-cursor" id="mood-map-cursor"></div>
+              </div>
+            </div>
+
+            <div class="control-grid">
+              <label class="field">
+                <span class="field-val"><span>Warmth</span><code data-m-ex:.@style="dmStyle.leverLabel('warmth', (val && val.warmth) || 0)"></code></span>
+                <input id="warmth-range" type="range" min="-1" max="1" step="0.05" data-m-ex:.value@style="String(val && val.warmth != null ? val.warmth : 0)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { warmth: +val })">
+              </label>
+              <label class="field">
+                <span class="field-val"><span>Crispness</span><code data-m-ex:.@style="dmStyle.leverLabel('crispness', val && val.crispness != null ? val.crispness : 0.5)"></code></span>
+                <input id="crispness-range" type="range" min="0" max="1" step="0.02" data-m-ex:.value@style="String(val && val.crispness != null ? val.crispness : 0.5)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { crispness: +val })">
+              </label>
+              <label class="field">
+                <span class="field-val"><span>Energy (Chroma + Motion)</span><code data-m-ex:.@style="dmStyle.leverLabel('energy', val && val.energy != null ? val.energy : 0.55)"></code></span>
+                <input id="energy-range" type="range" min="0" max="1" step="0.02" data-m-ex:.value@style="String(val && val.energy != null ? val.energy : 0.55)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { energy: +val })">
+              </label>
+              <label class="field">
+                <span class="field-val"><span>Comfort (Space + Type)</span><code data-m-ex:.@style="dmStyle.leverLabel('comfort', val && val.comfort != null ? val.comfort : 0.45)"></code></span>
+                <input id="comfort-range" type="range" min="0" max="1" step="0.02" data-m-ex:.value@style="String(val && val.comfort != null ? val.comfort : 0.45)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { comfort: +val })">
+              </label>
+              <label class="field">
+                <span class="field-val"><span>Softness (Radii + Surface)</span><code data-m-ex:.@style="dmStyle.leverLabel('softness', val && val.softness != null ? val.softness : 0.65)"></code></span>
+                <input id="softness-range" type="range" min="0" max="1" step="0.02" data-m-ex:.value@style="String(val && val.softness != null ? val.softness : 0.65)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { softness: +val })">
+              </label>
+              <div class="field"><span id="seed-label">Primary Accent Seed</span>
+                <div class="seed-row" role="group" aria-labelledby="seed-label">
+                  <input id="seed-color-picker" class="seed-swatch" type="color" aria-label="Primary seed color"
+                    data-m-ex:.value@style="dmStyle.oklchToHex(val && val.toneAccent) || '#3b82f6'"
+                    data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { seed: dmStyle.hexToOklch(val), seedSource: 'custom', scheme: '' })">
+                  <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style.tone-accent^else. data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { seed: val, seedSource: 'custom', scheme: '' })">
+                </div>
+              </div>
+              <label class="field"><span>Color Harmony</span>
+                <select id="harmony-select" data-m-ex:.value@style.harmony^else.auto data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { harmony: val })">
+                  <option value="auto">Auto (Image-guided)</option>
+                  <option value="analogous">Analogous (±32°)</option>
+                  <option value="complementary">Complementary (+180°)</option>
+                  <option value="split">Split-Complementary</option>
+                  <option value="triadic">Triadic (±120°)</option>
+                  <option value="mono">Monochromatic</option>
+                </select>
+              </label>
+              <label class="field"><span>Typography Pairing</span>
+                <select id="font-select" data-m-ex:.value@style.font-pair^else.studio data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { fontPair: val })">
+                  <option value="studio">Studio Sans</option>
+                  <option value="editorial">Editorial Serif</option>
+                  <option value="technical">Technical Mono</option>
+                  <option value="humanist">Humanist</option>
+                </select>
+              </label>
+            </div>
+
             <div class="spread">
               <div class="stack-2">
                 <span class="dim xs">Polarity</span>
@@ -269,91 +361,65 @@
               </div>
             </div>
 
-            <div class="control-grid">
-              <label class="field"><span>Contrast Comfort</span>
-                <select id="contrast-select" data-m-ex:.value@style.contrast^else.balanced data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { contrast: val })">
-                  <option value="soft">Soft (Glare-free)</option>
-                  <option value="balanced">Balanced (Standard)</option>
-                  <option value="high">High Clarity</option>
-                </select>
-              </label>
+            <details class="adv-sec">
+              <summary><span>Decouple individual axes (Contrast · Neutral · Surface · Motion · Radius · Text)</span></summary>
+              <div class="control-grid">
+                <label class="field"><span>Contrast Comfort</span>
+                  <select id="contrast-select" data-m-ex:.value@style.contrast^else.balanced data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { contrast: val })">
+                    <option value="soft">Soft (Glare-free)</option>
+                    <option value="balanced">Balanced (Standard)</option>
+                    <option value="high">High Clarity</option>
+                  </select>
+                </label>
 
-              <label class="field"><span>Neutral Atmosphere</span>
-                <select id="neutral-select" data-m-ex:.value@style.neutral^else.auto data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { neutral: val })">
-                  <option value="auto">Auto (Safe Radix Anchor)</option>
-                  <option value="warm">Warm Paper</option>
-                  <option value="cool">Cool Slate</option>
-                  <option value="pure">Pure Achromatic</option>
-                  <option value="brand">Raw Brand Hue</option>
-                </select>
-              </label>
+                <label class="field"><span>Neutral Atmosphere</span>
+                  <select id="neutral-select" data-m-ex:.value@style.neutral^else.auto data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { neutral: val })">
+                    <option value="auto">Auto (Safe Radix Anchor)</option>
+                    <option value="warm">Warm Paper</option>
+                    <option value="cool">Cool Slate</option>
+                    <option value="pure">Pure Achromatic</option>
+                    <option value="brand">Raw Brand Hue</option>
+                  </select>
+                </label>
 
-              <label class="field"><span>Surface Materiality</span>
-                <select id="surface-select" data-m-ex:.value@style.surface^else.elevated data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { surface: val })">
-                  <option value="flat">Flat (Crisp Hairlines)</option>
-                  <option value="layered">Layered (Soft Tonal)</option>
-                  <option value="elevated">Elevated (Shadows)</option>
-                  <option value="frosted">Frosted (Glass)</option>
-                </select>
-              </label>
+                <label class="field"><span>Surface Materiality</span>
+                  <select id="surface-select" data-m-ex:.value@style.surface^else.elevated data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { surface: val })">
+                    <option value="flat">Flat (Crisp Hairlines)</option>
+                    <option value="layered">Layered (Soft Tonal)</option>
+                    <option value="elevated">Elevated (Shadows)</option>
+                    <option value="frosted">Frosted (Glass)</option>
+                  </select>
+                </label>
 
-              <label class="field"><span>Motion Temperament</span>
-                <select id="motion-select" data-m-ex:.value@style.motion^else.balanced data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { motion: val })">
-                  <option value="snappy">Snappy (0.65×)</option>
-                  <option value="balanced">Balanced (1.0×)</option>
-                  <option value="serene">Serene (1.5×)</option>
-                  <option value="still">Still (0ms)</option>
-                </select>
-              </label>
+                <label class="field"><span>Motion Temperament</span>
+                  <select id="motion-select" data-m-ex:.value@style.motion^else.balanced data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { motion: val })">
+                    <option value="snappy">Snappy (0.65×)</option>
+                    <option value="balanced">Balanced (1.0×)</option>
+                    <option value="serene">Serene (1.5×)</option>
+                    <option value="still">Still (0ms)</option>
+                  </select>
+                </label>
 
-              <label class="field"><span>Color Harmony</span>
-                <select id="harmony-select" data-m-ex:.value@style.harmony^else.auto data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { harmony: val })">
-                  <option value="auto">Auto (Image-guided)</option>
-                  <option value="analogous">Analogous (±32°)</option>
-                  <option value="complementary">Complementary (+180°)</option>
-                  <option value="split">Split-Complementary</option>
-                  <option value="triadic">Triadic (±120°)</option>
-                  <option value="mono">Monochromatic</option>
-                </select>
-              </label>
+                <label class="field"><span>Corner Geometry</span>
+                  <select id="radius-select" data-m-ex:.value@style.radius-preset^else.soft data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { radiusPreset: val })">
+                    <option value="sharp">Sharp (0rem)</option>
+                    <option value="refined">Refined (0.375–0.9rem)</option>
+                    <option value="soft">Soft (0.5–1.25rem)</option>
+                    <option value="pill">Generous (0.75–1.8rem)</option>
+                  </select>
+                </label>
 
-              <label class="field"><span>Typography Pairing</span>
-                <select id="font-select" data-m-ex:.value@style.font-pair^else.studio data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { fontPair: val })">
-                  <option value="studio">Studio Sans</option>
-                  <option value="editorial">Editorial Serif</option>
-                  <option value="technical">Technical Mono</option>
-                  <option value="humanist">Humanist</option>
-                </select>
-              </label>
+                <label class="field">
+                  <span class="field-val"><span>Raw Vividness</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
+                  <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style.vividness^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
+                </label>
 
-              <label class="field">
-                <span class="field-val"><span>Color Energy</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
-                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style.vividness^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
-              </label>
-
-              <label class="field">
-                <span class="field-val"><span>Text Size</span><code data-m-ex:.@style="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span>
-                <input id="scale-range" type="range" min="0.88" max="1.22" step="0.02" data-m-ex:.value@style.text-scale^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { textScale: +val })">
-              </label>
-
-              <label class="field"><span>Corner Geometry</span>
-                <select id="radius-select" data-m-ex:.value@style.radius-preset^else.soft data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { radiusPreset: val })">
-                  <option value="sharp">Sharp (0rem)</option>
-                  <option value="refined">Refined (0.375–0.9rem)</option>
-                  <option value="soft">Soft (0.5–1.25rem)</option>
-                  <option value="pill">Generous (0.75–1.8rem)</option>
-                </select>
-              </label>
-
-              <div class="field"><span id="seed-label">Primary Accent Seed</span>
-                <div class="seed-row" role="group" aria-labelledby="seed-label">
-                  <input id="seed-color-picker" class="seed-swatch" type="color" aria-label="Primary seed color"
-                    data-m-ex:.value@style="dmStyle.oklchToHex(val && val.toneAccent) || '#3b82f6'"
-                    data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { toneAccent: dmStyle.hexToOklch(val) })">
-                  <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style.tone-accent^else. data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
-                </div>
+                <label class="field">
+                  <span class="field-val"><span>Text Size</span><code data-m-ex:.@style="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span>
+                  <input id="scale-range" type="range" min="0.88" max="1.22" step="0.02" data-m-ex:.value@style.text-scale^else.1^str data-m-ex:style@.input^raf="dmStyle.setToken(dmStyle.patchMeta(dm.style, { textScale: +val }), 'textScale', +val)">
+                </label>
               </div>
-            </div>
+            </details>
 
             <div class="stack-2">
               <span class="dim xs">Live APCA Lc, Anti-Halation &amp; Machado CVD Verification</span>
@@ -670,6 +736,56 @@
         }
       }
 
+      const schemeStrip = $('profile-scheme-strip'), moodMap = $('kobayashi-mood-map'), mapCursor = $('mood-map-cursor')
+      if (moodMap) {
+        Object.entries(dmStyle.PROFILES).forEach(([id, p]) => {
+          const pin = mkBtn('map-pin', p.label.replace('High-', ''), (e) => { e.stopPropagation(); dmSet('style', dmStyle.applyProfile(dm.style, id)) })
+          pin.style.left = `${Math.round(((p.warmth + 1) / 2) * 82 + 9)}%`
+          pin.style.top = `${Math.round((1 - p.crispness) * 76 + 12)}%`
+          moodMap.appendChild(pin)
+        })
+        const setFromPointer = (e) => {
+          const r = moodMap.getBoundingClientRect()
+          const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)))
+          const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)))
+          dmSet('style', dmStyle.patchMeta(dm.style, { warmth: +(nx * 2 - 1).toFixed(2), crispness: +(1 - ny).toFixed(2) }))
+        }
+        let draggingMap = false
+        moodMap.addEventListener('pointerdown', (e) => { if (e.target.closest('.map-pin')) return; draggingMap = true; moodMap.setPointerCapture?.(e.pointerId); setFromPointer(e) })
+        moodMap.addEventListener('pointermove', (e) => { if (draggingMap) setFromPointer(e) })
+        moodMap.addEventListener('pointerup', () => { draggingMap = false })
+        moodMap.addEventListener('pointercancel', () => { draggingMap = false })
+        moodMap.addEventListener('keydown', (e) => {
+          if (e.target !== moodMap) return
+          const w = dm.style?.warmth ?? 0, c = dm.style?.crispness ?? 0.5
+          if (e.key === 'ArrowRight') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { warmth: Math.min(1, +(w + 0.1).toFixed(2)) })) }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { warmth: Math.max(-1, +(w - 0.1).toFixed(2)) })) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { crispness: Math.min(1, +(c + 0.05).toFixed(2)) })) }
+          else if (e.key === 'ArrowDown') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { crispness: Math.max(0, +(c - 0.05).toFixed(2)) })) }
+          else if (e.key === 'Home') { e.preventDefault(); const P = dmStyle.PROFILES[dm.style?.profile] || dmStyle.PROFILES.balanced; dmSet('style', dmStyle.patchMeta(dm.style, { warmth: P.warmth, crispness: P.crispness })) }
+        })
+      }
+      const renderWorkbenchSchemes = (vals) => {
+        if (!vals) return
+        if (mapCursor) {
+          const w = vals.warmth != null ? vals.warmth : 0, c = vals.crispness != null ? vals.crispness : 0.5
+          mapCursor.style.left = `${Math.round(((w + 1) / 2) * 82 + 9)}%`
+          mapCursor.style.top = `${Math.round((1 - c) * 76 + 12)}%`
+        }
+        if (!schemeStrip) return
+        const prof = dmStyle.PROFILES[vals.profile] ? vals.profile : 'balanced'
+        const list = dmStyle.PROFILE_SCHEMES[prof] || []
+        const mode = vals.mode === 'dark' ? 'dark' : 'light'
+        schemeStrip.replaceChildren()
+        list.forEach((sc) => {
+          const hex = dmStyle.oklchToHex(dmStyle.projectToProfile(sc.seed, prof, mode)) || '#2563eb'
+          const b = mkBtn('scheme-pill', `<span class="scheme-dot" style="background:${hex}"></span><span>${sc.label}</span>`, () => dmSet('style', dmStyle.applyScheme(dm.style, sc.id)))
+          b.setAttribute('aria-pressed', String(vals.scheme === sc.id))
+          b.title = `${sc.label} (${sc.harmony} · ${dmStyle.PROFILES[prof].label} guardrails)`
+          schemeStrip.appendChild(b)
+        })
+      }
+
       const savedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
       const initMode = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       dmSet('style', initMode === 'dark' ? dmStyle.deriveTheme({ mode: 'dark' }) : dmStyle.initVals())
@@ -677,6 +793,7 @@
         target: document.documentElement, samples: STUDIO_SAMPLES,
         onChange: (vals, vars) => {
           updateDynamicMetrics(vars)
+          renderWorkbenchSchemes(vals)
           if (vals && (vals.mode === 'light' || vals.mode === 'dark')) { try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {} }
         }
       })

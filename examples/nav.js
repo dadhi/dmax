@@ -144,7 +144,10 @@
       const dark = m === 'dark' || (m !== 'light' && sysDark())
       themeBtn.textContent = dark ? '☾' : '☀'
       themeBtn.setAttribute('aria-pressed', String(dark))
-      const lbl = dark ? 'Dark theme active — switch to light' : 'Light theme active — switch to dark'
+      const viaSys = m !== 'dark' && m !== 'light'
+      const lbl = dark
+        ? (viaSys ? 'Dark theme (system) — switch to light' : 'Dark theme — switch to light')
+        : (viaSys ? 'Light theme (system) — switch to dark' : 'Light theme — switch to dark')
       themeBtn.setAttribute('aria-label', lbl); themeBtn.title = lbl
     }
     let saved = ''
@@ -207,15 +210,18 @@
       let saved = null
       try { saved = JSON.parse(sessionStorage.getItem(STYLE_STATE) || 'null') } catch (_) {}
       const savedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
-      const initMode = saved && saved.mode ? saved.mode : (savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
-      const initVals = saved && typeof saved === 'object' ? ds.deriveTheme({ ...saved, mode: initMode }) : (initMode === 'dark' ? ds.deriveTheme({ mode: 'dark' }) : ds.initVals())
+      const savedMode = saved && (saved.dna ? saved.dna.mode : saved.mode)
+      const initMode = savedMode || (savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+      const initVals = saved && typeof saved === 'object'
+        ? (saved.dna ? ds.applyPreset(ds.initVals(), saved, { keepMode: false }) : ds.deriveTheme({ ...saved, mode: initMode }))
+        : (initMode === 'dark' ? ds.deriveTheme({ mode: 'dark' }) : ds.initVals())
+      if (saved && saved.dna && initVals.mode !== initMode) Object.assign(initVals, ds.patchMeta(initVals, { mode: initMode }))
       globalThis.dmSet('ex.style', initVals)
       ds.pin(host, {
         target: root, signal: 'ex.style', open: 'ex.style-panel.open', help: 'ex.oklch-help', anchor: 'inline', dock: 'right',
         onChange: (vals) => {
           if (!vals) return
-          const snap = { profile: vals.profile, seed: vals.seed, mode: vals.mode, contrast: vals.contrast, neutral: vals.neutral, surface: vals.surface, motion: vals.motion, density: vals.density, radiusPreset: vals.radiusPreset, fontPair: vals.fontPair, vividness: vals.vividness, textScale: vals.textScale, harmony: vals.harmony }
-          try { sessionStorage.setItem(STYLE_STATE, JSON.stringify(snap)) } catch (_) {}
+          try { sessionStorage.setItem(STYLE_STATE, JSON.stringify(ds.extractRecipe(vals))) } catch (_) {}
           if (vals.mode === 'dark' || vals.mode === 'light') {
             try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {}
             applyTheme(vals.mode)
