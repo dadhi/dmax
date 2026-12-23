@@ -61,7 +61,7 @@ When building or embedding a theme/settings UI (via `<dm-style-panel>` or a cust
 > **Prerequisite:** Load `dmax.js` before `dm-style.js` (`dm-style.js` mounts its inspector via `dmWc`).
 
 1. **Zero-JS Static Consumer Page (98% case):**
-   - Generate a static dual-mode stylesheet once via `dmStyle.exportCss(dmStyle.initVals(), dmStyle.defs, { dual: true, scope, empathy })` — emits `light-dark()` color tokens, `@media (prefers-color-scheme: dark)` non-color overrides (shadows/leading/tracking/measure), and 4 OS empathy `@media` blocks (optional `scope: '.app'` wraps in `@scope` without touching `:root`).
+   - Generate a static dual-mode stylesheet once via `dmStyle.exportCss(dmStyle.initVals(), dmStyle.defs, { dual: true, scope, layer, empathy, recipe })` — emits `light-dark()` color tokens (including APCA-calibrated `--syn-cmt`, `--syn-kw`, `--syn-str`, `--syn-num`, `--syn-fn`, `--syn-op` code-syntax tokens), `@media (prefers-color-scheme: dark)` non-color overrides (shadows/leading/tracking/measure), and 4 OS empathy `@media` blocks (optional `scope: '.app'` wraps in `@scope`; `layer: 'tokens'` wraps in `@layer tokens`; `recipe: true` appends a lossless `/* dm-style:{...} */` comment).
    - If offering a manual Light/Dark toggle, pair `[data-theme="light"|"dark"]` + `localStorage` with updating `<meta name="color-scheme" content="light|dark|light dark">`, and mirror the dark non-color overrides under `:root[data-theme="dark"]` (see `examples/theme.css`).
 2. **Live Drop-In Studio (`dmStyle.pin`):**
    - `dmStyle.pin(root, { target: document.documentElement, persist: 'app.style', presetsKey: 'dm-style.presets', appDefs, appPresets, promote, anchor: 'inline'|'floating', dock: 'right', mount, onChange })`

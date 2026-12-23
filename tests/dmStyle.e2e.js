@@ -700,6 +700,23 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   undoBtn.click()
   await waitFor(() => findAllInPanel('[data-user-preset]').length === 1)
 
+  // 8) Code-syntax palette (--syn-*) APCA compliance across all 5 profiles x light/dark + @layer CSS export
+  for (const prof of ['balanced', 'focused', 'calm', 'editorial', 'clarity']) {
+    const minSyn = prof === 'clarity' ? 75 : 62
+    for (const mode of ['light', 'dark']) {
+      const sv = window.dmStyle.valsToVars(window.dmStyle.deriveTheme({ profile: prof, mode }))
+      for (const k of ['--syn-cmt', '--syn-kw', '--syn-str', '--syn-num', '--syn-fn', '--syn-op']) {
+        assert(sv[k], `${prof}/${mode} emits ${k}`)
+        const lc = window.dmStyle.contrastInfo(sv[k], sv['--surface-1']).absLc
+        assert(lc >= minSyn, `${prof}/${mode} ${k} clears APCA >= ${minSyn} on --surface-1 (got ${lc})`)
+      }
+    }
+  }
+  const layeredCss = window.dmStyle.exportCss(tuned, window.dmStyle.defs, { dual: true, layer: 'dm.tokens', scope: '.app', recipe: true })
+  assert(layeredCss.startsWith('@layer dm.tokens {\n  @scope (.app) {'), 'exportCss wraps @layer around @scope cleanly')
+  assert(layeredCss.includes('--syn-kw: light-dark(') && layeredCss.includes('--syn-str: light-dark('), 'dual export emits light-dark() pairs for --syn-* tokens')
+  assert(layeredCss.trim().endsWith('*/'), 'layered dual export preserves trailing semantic recipe comment')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

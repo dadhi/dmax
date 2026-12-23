@@ -627,6 +627,18 @@
       const chartC = clamp(0.135 * vivid * (dark ? 0.85 : 1), 0.075, 0.165)
       for (let i = 0; i < 6; i++) colorVars[`--chart-${i + 1}`] = formatGamutOklch(chartLs[i], chartC, chartHues[i])
 
+      // APCA-calibrated code-syntax palette on s1 (harmonized with brand hue & CVD-distinct)
+      const synC = clamp(0.14 * vivid * (dark ? 0.88 : 1), 0.08, 0.175), synMin = contrast === 'high' ? 75 : 62
+      const synKwH = isMono ? 257 : h, synFnH = isMono ? 295 : (harmony === 'mono' ? wrapHue(h + 48) : secH)
+      Object.assign(colorVars, {
+        '--syn-cmt': inkDim,
+        '--syn-kw': solveOnSurface(s1, dark ? 0.78 : 0.46, synC, synKwH, dark, synMin),
+        '--syn-str': solveOnSurface(s1, dark ? 0.80 : 0.45, synC, 152, dark, synMin),
+        '--syn-num': solveOnSurface(s1, dark ? 0.82 : 0.48, synC, 55, dark, synMin),
+        '--syn-fn': solveOnSurface(s1, dark ? 0.80 : 0.47, synC, synFnH, dark, synMin),
+        '--syn-op': solveOnSurface(s1, dark ? 0.77 : 0.47, synC, 345, dark, synMin)
+      })
+
       Object.assign(colorVars, {
         '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
         '--ink': formatGamutOklch(inkParsed.L, inkParsed.C, inkParsed.H),
@@ -873,7 +885,13 @@
 
   const exportCss = (vals, list = dmStyle.defs, opts) => {
     const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
-    const wrapScope = (css) => scopeSel ? `@scope (${scopeSel}) {\n${css.split('\n').map((l) => '  ' + l).join('\n')}\n}` : css
+    const layerName = opts && opts.layer ? String(opts.layer).trim() : ''
+    const indent = (css) => css.split('\n').map((l) => '  ' + l).join('\n')
+    const wrap = (css) => {
+      let out = scopeSel ? `@scope (${scopeSel}) {\n${indent(css)}\n}` : css
+      if (layerName) out = `@layer ${layerName} {\n${indent(out)}\n}`
+      return out
+    }
     const trail = opts && opts.recipe && hasStd(list) ? `\n/* dm-style:${JSON.stringify(extractRecipe(vals))} */` : ''
     if (opts && opts.dual && hasStd(list)) {
       const { rootVars, darkOnly } = buildDualVars(vals, list)
@@ -882,10 +900,10 @@
       const body = `${sel} {\n${rootLines.join('\n')}\n}`
         + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
         + (opts.empathy !== false ? empathyMediaCss(sel) : '')
-      return wrapScope(body) + trail
+      return wrap(body) + trail
     }
     const vars = valsToVars(vals, list)
-    return wrapScope(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}') + trail
+    return wrap(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}') + trail
   }
 
   const asFiniteNum = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : null }
