@@ -1,0 +1,60 @@
+name: Cross-Browser & Mobile
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      capture_screenshots:
+        description: 'Upload visual screenshots across engines'
+        type: boolean
+        default: true
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Cross-Browser (Chromium · Firefox · WebKit · iPhone · Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npx playwright-core install --with-deps chromium firefox webkit
+      - run: node tests/usability.crossbrowser.js --screenshots=test-screenshots ${{ inputs.capture_screenshots && '--capture-all' || '' }}
+      - if: failure() || inputs.capture_screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: test-screenshots
+          if-no-files-found: ignore
+
+  # GitHub's free macOS arm64 pool can time out acquiring a runner; run on main pushes & manual dispatch so it never blocks PRs.
+  macos:
+    name: macOS (Real macOS WebKit · iPhone 15 Touch)
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npx playwright-core install webkit
+      - run: node tests/usability.crossbrowser.js --engines=webkit,iphone --screenshots=test-screenshots ${{ inputs.capture_screenshots && '--capture-all' || '' }}
+      - if: failure() || inputs.capture_screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-macos
+          path: test-screenshots
+          if-no-files-found: ignore

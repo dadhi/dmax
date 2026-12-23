@@ -37,5 +37,6 @@ npm-debug.log*
 # Optional: ignore test artifacts created at runtime
 tmp/
 temp/
+test-screenshots/
 
 .edge-dom.txt
