@@ -1355,6 +1355,7 @@
     .panel[popover]:popover-open{position:fixed;top:var(--dm-style-pop-top,3.5rem);right:var(--dm-style-pop-right,14px);left:auto;bottom:auto}
     .panel[popover].in3d:popover-open{position:fixed;top:48px;right:14px;left:auto;bottom:auto;position-anchor:none;position-area:none}
     .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .head-act{display:inline-flex;align-items:center;gap:4px;flex:none}
     h2,h3,h4,p{margin:0}
     h2{font-size:13px;font-weight:650;letter-spacing:-.01em}
     .note{margin-top:4px;font-size:11px;color:var(--_dim)}
@@ -1369,8 +1370,8 @@
     .c-pill[data-level="bad"]{color:var(--bad,#b91c1c);background:var(--_bg2);background:color-mix(in oklab,var(--bad,#b91c1c) 15%,var(--_bg));border-color:var(--bad,#b91c1c);border-color:color-mix(in oklab,var(--bad,#b91c1c) 55%,var(--_ln));font-weight:650}
     .c-pill[data-level="bad"]::before{content:"✕"}
     .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
-    .tools button,.mode-btn,.chip-btn,.pre-btn,.drift-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
-    .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover,.drift-btn:hover{border-color:var(--_ac)}
+    .tools button,.mode-btn,.save-btn,.chip-btn,.pre-btn,.drift-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
+    .tools button:hover,.mode-btn:hover,.save-btn:hover,.chip-btn:hover,.pre-btn:hover,.drift-btn:hover{border-color:var(--_ac)}
     .mood-sec{margin-top:9px;padding-top:8px;border-top:1px solid var(--_ln);display:grid;gap:7px}
     .mood-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
     .mood-btn{display:grid;gap:3px;justify-items:center;padding:5px 2px;border:1px solid var(--_ln);border-radius:7px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:10px;font-weight:550;line-height:1.1;text-align:center}
@@ -1384,6 +1385,7 @@
     .b-dot:hover{transform:scale(1.1)}
     .b-dot[aria-pressed='true']{box-shadow:0 0 0 2px var(--_ac)}
     .b-pick{inline-size:24px;block-size:24px;border-radius:999px}
+    .b-pick[data-active='true']{box-shadow:0 0 0 2px var(--_ac)}
     .user-pre{margin-bottom:0}
     .user-pre[hidden]{display:none}
     .pre-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center}
@@ -1538,14 +1540,14 @@
       <form class="pre-form" data-pre-form hidden><input type="text" maxlength="32" aria-label="Preset name" placeholder="Preset name"><button type="submit" class="drift-btn pri" data-pre-submit>Save</button><button type="button" class="drift-btn" data-pre-cancel aria-label="Cancel">✕</button></form>
       <div class="drift-bar" hidden data-drift-bar data-m-sh^hidden@${signal}="(() => { const d = dmStyle.diagnose(val); return (val && val.pinned && val.pinned.length > 0) || !d.ok || d.drift.length > 0 || dmStyle.diffProfile(val).count > 0 })()">
         <span data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); if (!d.ok) return d.issues[0].label; const n = (val && val.pinned && val.pinned.length) || 0; const p = (dmStyle.PROFILES[(val && val.profile) || 'balanced'] || dmStyle.PROFILES.balanced).label; if (n) return p + ' · ' + n + ' custom'; if (d.drift.length) return d.drift[0].label; const df = dmStyle.diffProfile(val).count; return df ? p + ' · ' + df + ' tuned' : p })()"></span>
-        <span class="drift-act"><button type="button" class="drift-btn" data-drift-save title="Save current look as a reusable preset">Save</button><button type="button" class="drift-btn pri" data-harmonize data-m-ex:${signal}@.click="dmStyle.diagnose(${sigJs}).ok ? dmStyle.fitToProfile(${sigJs}) : dmStyle.harmonize(${sigJs})" data-m-ex:.@${signal}="dmStyle.diagnose(val).ok ? 'Fit' : 'Fix'">Fix</button><button type="button" class="drift-btn" data-undo hidden>Undo</button></span>
+        <span class="drift-act"><button type="button" class="drift-btn pri" data-harmonize data-m-ex:${signal}@.click="dmStyle.diagnose(${sigJs}).ok ? dmStyle.fitToProfile(${sigJs}) : dmStyle.harmonize(${sigJs})" data-m-ex:.@${signal}="dmStyle.diagnose(val).ok ? 'Fit' : 'Fix'">Fix</button><button type="button" class="drift-btn" data-undo hidden>Undo</button></span>
       </div>
     </section>` : ''
 
     // Level 2: 4+1 Coupled Mood-Spectrum Levers + 2 Discrete Character Pickers (Font, Harmony) + Image-to-Theme
     const leverHtml = (key, label, aria, min, max, step, defValNum) => {
       const dlId = `${esc(name)}-dl-${key}`
-      return `<label class="ctl"><span class="ctl-row"><span>${esc(label)}</span><code class="lever-val" data-m-ex:.@${signal}="dmStyle.leverLabel('${key}', val && val.${key} != null ? val.${key} : ${defValNum})"></code></span><input type="range" min="${min}" max="${max}" step="${step}" list="${dlId}" aria-label="${esc(aria)}" data-lever="${key}" data-m-ex:.value@${signal}="String(val && val.${key} != null ? val.${key} : ${defValNum})" data-m-ex:.aria-valuetext@${signal}="dmStyle.leverLabel('${key}', val && val.${key} != null ? val.${key} : ${defValNum})" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { ${key}: +val })"><datalist id="${dlId}"><option value="${defValNum}"></option></datalist></label>`
+      return `<label class="ctl"><span class="ctl-row"><span>${esc(label)}</span><code class="lever-val" data-m-ex:.@${signal}="dmStyle.leverLabel('${key}', val && val.${key} != null ? val.${key} : ${defValNum})"></code></span><input type="range" min="${min}" max="${max}" step="${step}" list="${dlId}" aria-label="${esc(aria)}" title="Double-click to snap to active mood default" data-lever="${key}" data-m-ex:.value@${signal}="String(val && val.${key} != null ? val.${key} : ${defValNum})" data-m-ex:.aria-valuetext@${signal}="dmStyle.leverLabel('${key}', val && val.${key} != null ? val.${key} : ${defValNum})" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { ${key}: +val })"><datalist id="${dlId}"><option value="${defValNum}"></option></datalist></label>`
     }
     const coupledLevers = `<div class="lever-box"><div class="grid-2">${leverHtml('warmth', 'Warmth', 'Neutral warmth spectrum', -1, 1, 0.05, 0)}${leverHtml('crispness', 'Crispness', 'Contrast crispness spectrum', 0, 1, 0.02, 0.5)}${leverHtml('energy', 'Energy', 'Chroma and motion energy', 0, 1, 0.02, 0.55)}${leverHtml('comfort', 'Comfort', 'Spacing and reading comfort', 0, 1, 0.02, 0.45)}</div>${leverHtml('softness', 'Softness', 'Corner radius and surface tactility', 0, 1, 0.02, 0.65)}</div>`
     const charPickers = `<div class="grid-2" style="margin-top:8px">${!promotedKeys.includes('fontPair') ? stdControls.fontPair() : ''}${!promotedKeys.includes('harmony') ? stdControls.harmony() : ''}</div>`
@@ -1560,10 +1562,12 @@
     const fineGrained = `${toolsBar}${diagLine}${decoupleSec}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
     const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary><span>Tokens &amp; CSS</span><span class="scent">Overrides · OKLCH · CVD · Export</span></summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
     const modeBtn = isStandard ? `<button type="button" class="mode-btn" aria-label="Cycle light, dark, or auto mode" data-m-ex:.@${signal}="(val && val.mode === 'dark') ? '☾ Dark' : (val && val.mode === 'auto') ? '◑ Auto' : '☀ Light'" data-m-ex:${signal}@.click="dmStyle.patchMeta(${sigJs}, { mode: (${sigJs} && ${sigJs}.mode === 'dark') ? 'auto' : (${sigJs} && ${sigJs}.mode === 'auto') ? 'light' : 'dark' })"></button>` : ''
+    const saveBtn = isStandard ? `<button type="button" class="save-btn" data-save-preset title="Save current look as a reusable preset">+ Save</button>` : ''
+    const headAct = isStandard ? `<span class="head-act">${saveBtn}${modeBtn}</span>` : ''
     const titleTxt = opts.title !== undefined ? String(opts.title) : (isInline && opts.triggerLabel ? '' : 'Style studio')
     const noteTxt = opts.note !== undefined ? String(opts.note) : ''
     const contrastHtml = isStandard ? `<div class="contrast-bar${titleTxt ? ' sub' : ''}" data-m-ex:.title@${signal}="dmStyle.contrastHelp(val)"><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'text')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'text')"></span><span class="c-pill" data-m-ex:.@${signal}="dmStyle.contrastPart(val, 'accent')" data-m-ex:.dataset.level@${signal}="dmStyle.contrastLevel(val, 'accent')"></span></div>` : ''
-    const headHtml = titleTxt ? `<div class="head"><h2>${esc(titleTxt)}</h2>${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${modeBtn}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}`
+    const headHtml = titleTxt ? `<div class="head"><h2>${esc(titleTxt)}</h2>${headAct}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}${contrastHtml}` : `<div class="head">${contrastHtml}${headAct}</div>${noteTxt ? `<p class="note">${esc(noteTxt)}</p>` : ''}`
     const icon = esc(opts.icon != null ? String(opts.icon) : '◐'), trigLbl = opts.triggerLabel ? `<span class="fab-lbl">${esc(opts.triggerLabel)}</span>` : ''
 
     const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools on or off (off drops what they captured): requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
@@ -1598,7 +1602,13 @@
         const onResize = () => { if (drawer && drawer.open) syncPopover() }
         const announce = (msg) => { if (!liveEl) return; liveEl.textContent = ''; queueMicrotask(() => { if (liveEl.isConnected) liveEl.textContent = msg }) }
         const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; syncPopover(); if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
-        const onKey = (e) => { if (!e.isComposing && e.keyCode !== 229 && e.key === 'Escape' && !e.defaultPrevented && drawer && drawer.open && !dlg?.open) { e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.() } }
+        const preFormEl = root.querySelector('[data-pre-form]')
+        let cancelPreForm = null
+        const onKey = (e) => {
+          if (e.isComposing || e.keyCode === 229 || e.key !== 'Escape' || e.defaultPrevented || !drawer || !drawer.open || dlg?.open) return
+          if (preFormEl && !preFormEl.hidden && cancelPreForm) { e.preventDefault(); e._dmHandled = true; cancelPreForm(true); return }
+          e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.()
+        }
         const onOutside = (e) => {
           if (!drawer || !drawer.open || dlg?.open) return
           if (!isInline && !document.documentElement.classList.contains('dm-tools-3d')) return
@@ -1668,18 +1678,18 @@
           cleanups.push(() => { root.removeEventListener('click', onCap, true); undoBtn.removeEventListener('click', onUndo) })
         }
 
-        // Profile-aligned curated schemes + Saved user presets (semantic DNA, inline save/rename, cross-tab storage sync)
+        // Profile-aligned curated schemes + Saved user presets (semantic DNA, inline save/rename, cross-tab storage sync, focus-safe in-place updates)
         if (isStandard) {
           const schemeBox = root.querySelector('[data-scheme-dots]')
           const customPick = schemeBox && schemeBox.querySelector('.b-pick')
           const userPreBox = root.querySelector('[data-user-presets]')
-          const preForm = root.querySelector('[data-pre-form]')
+          const preForm = preFormEl
           const preInp = preForm && preForm.querySelector('input')
           const preSubmit = preForm && preForm.querySelector('[data-pre-submit]')
           const preCancel = preForm && preForm.querySelector('[data-pre-cancel]')
-          const driftSaveBtn = root.querySelector('[data-drift-save]')
+          const saveBtnEl = root.querySelector('[data-save-preset]')
           const uKey = opts.presetsKey === false ? '' : (opts.presetsKey || (opts.persist ? `${opts.persist}.themes` : 'dm-style.presets'))
-          let userPresets = [], activeUserId = '', editingId = '', showAllPre = false
+          let userPresets = [], activeUserId = '', editingId = '', showAllPre = false, lastSchemeKey = '', lastPreKey = ''
           const loadUserPresets = () => {
             userPresets = []
             if (!uKey) return
@@ -1688,13 +1698,13 @@
           const saveUserPresets = () => { if (uKey) try { globalThis.localStorage && localStorage.setItem(uKey, JSON.stringify(userPresets)) } catch (_) {} }
           loadUserPresets()
 
+          const COMPARE_KEYS = ['profile', 'scheme', 'seed', 'harmony', 'neutral', 'contrast', 'surface', 'motion', 'density', 'radiusPreset', 'fontPair', 'vividness', 'textScale', 'warmth', 'crispness', 'energy', 'comfort', 'softness', 'secondaryHue', 'tertiaryHue']
           const sameRecipe = (cur, p) => {
             if (!cur || !p || !p.dna) return false
             const rec = extractRecipe(cur, appDefs)
-            return rec.dna.profile === p.dna.profile && rec.dna.seed === p.dna.seed && rec.dna.harmony === p.dna.harmony
-              && rec.dna.warmth === p.dna.warmth && rec.dna.crispness === p.dna.crispness && rec.dna.energy === p.dna.energy
-              && rec.dna.comfort === p.dna.comfort && rec.dna.softness === p.dna.softness && rec.dna.fontPair === p.dna.fontPair
-              && JSON.stringify(rec.overrides || {}) === JSON.stringify(p.overrides || {})
+            for (const k of COMPARE_KEYS) if ((rec.dna[k] ?? null) !== (p.dna[k] ?? null)) return false
+            return JSON.stringify(rec.overrides || {}) === JSON.stringify(p.overrides || {})
+              && JSON.stringify(rec.app || {}) === JSON.stringify(p.app || {})
           }
 
           const renderSchemes = (val) => {
@@ -1702,37 +1712,45 @@
             const cur = val || readSig(signal) || initVals(defs)
             const prof = PROFILES[cur.profile] ? cur.profile : 'balanced', P = PROFILES[prof]
             const dark = isDarkMode(cur.mode, parseOklch(cur.toneBg)?.L ?? 1)
-            const list = PROFILE_SCHEMES[prof] || []
-            for (const old of [...schemeBox.querySelectorAll('.b-dot')]) old.remove()
-            list.forEach((sc) => {
-              const acc = solveAccent(parseOklch(sc.seed), dark, P.vividness, parseOklch(sc.seed).C < 0.015, P, true)
-              const accHex = oklchToHex(acc) || '#2563eb'
-              const nH = resolveNeutralHue(sc.neutral, parseOklch(sc.seed).H, parseOklch(sc.seed).C < 0.015, dark)
-              const bgHex = oklchToHex(formatGamutOklch(dark ? CONTRASTS[P.contrast].darkBg : CONTRASTS[P.contrast].lightBg, sc.neutral === 'pure' ? 0 : P.tint, nH)) || '#f8fafc'
-              const b = Object.assign(document.createElement('button'), { type: 'button', className: 'b-dot', title: `${sc.label} (${sc.harmony} · ${P.label} guardrails)` })
-              b.dataset.scheme = sc.id
-              b.style.background = `linear-gradient(135deg,${bgHex} 42%,${accHex} 42%)`
-              b.setAttribute('aria-label', `${sc.label} palette`)
-              b.setAttribute('aria-pressed', String(cur.scheme === sc.id))
-              b.addEventListener('click', () => {
-                activeUserId = ''
-                if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, applyScheme(readSig(signal) || initVals(defs), sc.id))
+            const sKey = `${prof}|${dark ? 1 : 0}`
+            if (sKey !== lastSchemeKey) {
+              lastSchemeKey = sKey
+              const focusedScheme = root.activeElement?.dataset?.scheme || ''
+              const list = PROFILE_SCHEMES[prof] || []
+              for (const old of [...schemeBox.querySelectorAll('.b-dot')]) old.remove()
+              list.forEach((sc) => {
+                const scP = parseOklch(sc.seed)
+                const acc = solveAccent(scP, dark, P.vividness, scP.C < 0.015, P, true)
+                const accHex = oklchToHex(acc) || '#2563eb'
+                const nH = resolveNeutralHue(sc.neutral, scP.H, scP.C < 0.015, dark)
+                const bgHex = oklchToHex(formatGamutOklch(dark ? CONTRASTS[P.contrast].darkBg : CONTRASTS[P.contrast].lightBg, sc.neutral === 'pure' ? 0 : P.tint, nH)) || '#f8fafc'
+                const b = Object.assign(document.createElement('button'), { type: 'button', className: 'b-dot', title: `${sc.label} (${sc.harmony} · ${P.label} guardrails)` })
+                b.dataset.scheme = sc.id
+                b.style.background = `linear-gradient(135deg,${bgHex} 42%,${accHex} 42%)`
+                b.setAttribute('aria-label', `${sc.label} palette`)
+                b.addEventListener('click', () => {
+                  activeUserId = ''
+                  if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, applyScheme(readSig(signal) || initVals(defs), sc.id))
+                })
+                if (customPick) schemeBox.insertBefore(b, customPick)
+                else schemeBox.appendChild(b)
               })
-              if (customPick) schemeBox.insertBefore(b, customPick)
-              else schemeBox.appendChild(b)
-            })
-            // Sync lever <datalist> detents to active profile defaults
-            for (const k of LEVER_KEYS) {
-              const dl = root.getElementById(`${name}-dl-${k}`)
-              if (dl && dl.firstElementChild) dl.firstElementChild.value = String(P[k])
+              if (focusedScheme) schemeBox.querySelector(`[data-scheme="${focusedScheme}"]`)?.focus?.()
+              for (const k of LEVER_KEYS) {
+                const dl = root.getElementById(`${name}-dl-${k}`)
+                if (dl && dl.firstElementChild) dl.firstElementChild.value = String(P[k])
+              }
             }
+            for (const b of schemeBox.querySelectorAll('.b-dot')) b.setAttribute('aria-pressed', String(cur.scheme === b.dataset.scheme))
+            if (customPick) customPick.dataset.active = String(!cur.scheme && (cur.seedSource === 'custom' || cur.seedSource === 'image'))
           }
 
           const closePreForm = (focusBack) => {
             if (!preForm) return
             preForm.hidden = true; editingId = ''
-            if (focusBack) driftSaveBtn?.focus?.()
+            if (focusBack) saveBtnEl?.focus?.()
           }
+          cancelPreForm = closePreForm
           const openPreForm = (renamePreset) => {
             if (!preForm || !preInp) return
             const cur = readSig(signal) || initVals(defs)
@@ -1743,70 +1761,96 @@
             preInp.focus(); preInp.select?.()
           }
 
-          const renderUserPresets = (val) => {
+          const renderUserPresets = (val, force) => {
             if (!userPreBox) return
             const cur = val || readSig(signal) || initVals(defs)
             const matched = userPresets.find((p) => sameRecipe(cur, p))
-            if (driftSaveBtn) {
+            if (saveBtnEl) {
               const canUpdate = !!(activeUserId && userPresets.some((p) => p.id === activeUserId) && !matched)
-              driftSaveBtn.textContent = canUpdate ? 'Update' : 'Save'
+              saveBtnEl.textContent = canUpdate ? 'Update' : '+ Save'
+              saveBtnEl.title = canUpdate ? 'Update active preset with current tweaks' : 'Save current look as a reusable preset'
             }
-            userPreBox.replaceChildren()
-            if (!userPresets.length) { userPreBox.hidden = true; return }
-            userPreBox.hidden = false
             const dark = isDarkMode(cur.mode, parseOklch(cur.toneBg)?.L ?? 1)
-            const visible = showAllPre ? userPresets : userPresets.slice(0, 4)
-            visible.forEach((p) => {
-              const idx = userPresets.indexOf(p)
-              const active = sameRecipe(cur, p)
-              const P = PROFILES[p.dna.profile] || PROFILES.balanced
-              const accHex = oklchToHex(projectToProfile(p.dna.seed, p.dna.profile, dark ? 'dark' : 'light', { vividness: p.dna.vividness, hard: false })) || '#2563eb'
-              const bgHex = oklchToHex(formatGamutOklch(dark ? 0.17 : 0.97, P.tint, resolveNeutralHue(p.dna.neutral, parseOklch(p.dna.seed)?.H || 257, false, dark, p.dna.warmth))) || '#f8fafc'
-              const chip = Object.assign(document.createElement('span'), { className: 'pre-chip' })
-              const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn' + (active ? ' active' : ''), title: `${p.name} (double-click or F2 to rename)` })
-              b.dataset.userPreset = p.id
-              b.setAttribute('aria-pressed', String(active))
-              const sw = Object.assign(document.createElement('span'), { className: 'pre-sw' })
-              sw.style.background = `linear-gradient(90deg,${bgHex} 50%,${accHex} 50%)`
-              b.append(sw, document.createTextNode(p.name))
-              b.addEventListener('click', () => {
-                activeUserId = p.id
-                if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, applyPreset(readSig(signal) || initVals(defs), p, { keepMode: true }))
+            const pKey = `${dark ? 1 : 0}|${showAllPre ? 1 : 0}|${userPresets.map((p) => p.id + ':' + p.name + ':' + p.dna.seed + ':' + p.dna.profile).join(',')}`
+            if (force || pKey !== lastPreKey) {
+              lastPreKey = pKey
+              const focusedId = root.activeElement?.dataset?.userPreset || ''
+              userPreBox.replaceChildren()
+              if (!userPresets.length) { userPreBox.hidden = true; return }
+              userPreBox.hidden = false
+              const visible = showAllPre ? userPresets : userPresets.slice(0, 4)
+              visible.forEach((p) => {
+                const idx = userPresets.indexOf(p)
+                const P = PROFILES[p.dna.profile] || PROFILES.balanced
+                const accHex = oklchToHex(projectToProfile(p.dna.seed, p.dna.profile, dark ? 'dark' : 'light', { vividness: p.dna.vividness, hard: false })) || '#2563eb'
+                const bgHex = oklchToHex(formatGamutOklch(dark ? 0.17 : 0.97, P.tint, resolveNeutralHue(p.dna.neutral, parseOklch(p.dna.seed)?.H || 257, false, dark, p.dna.warmth))) || '#f8fafc'
+                const chip = Object.assign(document.createElement('span'), { className: 'pre-chip' })
+                const b = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn', title: `${p.name} (double-click or F2 to rename)` })
+                b.dataset.userPreset = p.id
+                const sw = Object.assign(document.createElement('span'), { className: 'pre-sw' })
+                sw.style.background = `linear-gradient(90deg,${bgHex} 50%,${accHex} 50%)`
+                b.append(sw, document.createTextNode(p.name))
+                b.addEventListener('click', () => {
+                  activeUserId = p.id
+                  if (typeof globalThis.dmSet === 'function') globalThis.dmSet(sigKey, applyPreset(readSig(signal) || initVals(defs), p, { keepMode: true }))
+                })
+                b.addEventListener('dblclick', (e) => { e.preventDefault(); openPreForm(p) })
+                b.addEventListener('keydown', (e) => { if (e.key === 'F2') { e.preventDefault(); openPreForm(p) } })
+                const del = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-del', textContent: '×', title: `Remove ${p.name}` })
+                del.setAttribute('aria-label', `Remove ${p.name}`)
+                del.addEventListener('click', () => {
+                  const removed = userPresets.splice(idx, 1)[0]
+                  if (activeUserId === removed.id) activeUserId = ''
+                  saveUserPresets(); renderUserPresets(null, true)
+                  armUndo(() => { userPresets.splice(idx, 0, removed); saveUserPresets(); renderUserPresets(null, true) }, `Restored ${removed.name}`)
+                  ;(undoBtn || saveBtnEl)?.focus?.()
+                  announce(`Removed ${removed.name}`)
+                })
+                chip.append(b, del)
+                userPreBox.appendChild(chip)
               })
-              b.addEventListener('dblclick', (e) => { e.preventDefault(); openPreForm(p) })
-              b.addEventListener('keydown', (e) => { if (e.key === 'F2') { e.preventDefault(); openPreForm(p) } })
-              const del = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-del', textContent: '×', title: `Remove ${p.name}` })
-              del.setAttribute('aria-label', `Remove ${p.name}`)
-              del.addEventListener('click', () => {
-                const removed = userPresets.splice(idx, 1)[0]
-                if (activeUserId === removed.id) activeUserId = ''
-                saveUserPresets(); renderUserPresets()
-                armUndo(() => { userPresets.splice(idx, 0, removed); saveUserPresets(); renderUserPresets() }, `Restored ${removed.name}`)
-                announce(`Removed ${removed.name}`)
-              })
-              chip.append(b, del)
-              userPreBox.appendChild(chip)
-            })
-            if (userPresets.length > 4) {
-              const more = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn', textContent: showAllPre ? 'Less' : `+${userPresets.length - 4} more` })
-              more.addEventListener('click', () => { showAllPre = !showAllPre; renderUserPresets() })
-              userPreBox.appendChild(more)
+              if (userPresets.length > 4) {
+                const more = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn', textContent: showAllPre ? 'Less' : `+${userPresets.length - 4} more` })
+                more.addEventListener('click', () => { showAllPre = !showAllPre; renderUserPresets(null, true) })
+                userPreBox.appendChild(more)
+              }
+              if (focusedId) userPreBox.querySelector(`[data-user-preset="${focusedId}"]`)?.focus?.()
             }
-            const add = Object.assign(document.createElement('button'), { type: 'button', className: 'pre-btn pre-add', textContent: '+ Save', title: 'Save current look as a preset' })
-            add.dataset.savePreset = ''
-            add.addEventListener('click', () => openPreForm(null))
-            userPreBox.appendChild(add)
+            for (const b of userPreBox.querySelectorAll('[data-user-preset]')) {
+              const p = userPresets.find((x) => x.id === b.dataset.userPreset)
+              const active = !!(p && sameRecipe(cur, p))
+              b.classList.toggle('active', active)
+              b.setAttribute('aria-pressed', String(active))
+            }
           }
 
-          if (driftSaveBtn) {
-            driftSaveBtn.addEventListener('click', () => {
+          // Clear activeUserId when switching Mood, Resetting, or picking a fresh custom color (prevents accidental preset overwrite)
+          const onResetActive = (e) => {
+            if (e.target && e.target.closest && e.target.closest('[data-mood],[data-reset]')) activeUserId = ''
+          }
+          const onCustomSeedInput = (e) => {
+            if (customPick && customPick.contains(e.target)) activeUserId = ''
+          }
+          // Double-click any Level-2 coupled lever slider to snap back to active profile default
+          const onLeverDblClick = (e) => {
+            const inp = e.target && e.target.closest && e.target.closest('input[data-lever]')
+            if (!inp || typeof globalThis.dmSet !== 'function') return
+            const cur = readSig(signal) || initVals(defs), P = PROFILES[cur.profile] || PROFILES.balanced, k = inp.dataset.lever
+            if (k in P) globalThis.dmSet(sigKey, patchMeta(cur, { [k]: P[k] }))
+          }
+          root.addEventListener('click', onResetActive, true)
+          root.addEventListener('input', onCustomSeedInput, true)
+          root.addEventListener('dblclick', onLeverDblClick)
+
+          if (saveBtnEl) {
+            saveBtnEl.addEventListener('click', () => {
               const cur = readSig(signal) || initVals(defs)
               const existingIdx = activeUserId ? userPresets.findIndex((p) => p.id === activeUserId) : -1
-              if (driftSaveBtn.textContent === 'Update' && existingIdx >= 0) {
+              if (saveBtnEl.textContent === 'Update' && existingIdx >= 0) {
                 const prevItem = userPresets[existingIdx]
                 userPresets[existingIdx] = { ...prevItem, ...extractRecipe(cur, appDefs) }
-                saveUserPresets(); renderUserPresets(cur)
-                armUndo(() => { userPresets[existingIdx] = prevItem; saveUserPresets(); renderUserPresets() }, `Restored ${prevItem.name}`)
+                saveUserPresets(); renderUserPresets(cur, true)
+                armUndo(() => { userPresets[existingIdx] = prevItem; saveUserPresets(); renderUserPresets(null, true) }, `Restored ${prevItem.name}`)
                 announce(`Updated ${prevItem.name}`)
               } else {
                 openPreForm(null)
@@ -1818,9 +1862,6 @@
               if (!preSubmit || editingId) return
               const nm = preInp.value.trim().toLowerCase()
               preSubmit.textContent = userPresets.some((p) => p.name.toLowerCase() === nm) ? 'Update' : 'Save'
-            })
-            preInp.addEventListener('keydown', (e) => {
-              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePreForm(true) }
             })
           }
           if (preCancel) preCancel.addEventListener('click', () => closePreForm(true))
@@ -1835,8 +1876,8 @@
                 if (idx >= 0) {
                   const prevName = userPresets[idx].name
                   userPresets[idx] = { ...userPresets[idx], name: nm }
-                  saveUserPresets(); renderUserPresets(cur)
-                  armUndo(() => { userPresets[idx] = { ...userPresets[idx], name: prevName }; saveUserPresets(); renderUserPresets() }, `Renamed back to ${prevName}`)
+                  saveUserPresets(); renderUserPresets(cur, true)
+                  armUndo(() => { userPresets[idx] = { ...userPresets[idx], name: prevName }; saveUserPresets(); renderUserPresets(null, true) }, `Renamed back to ${prevName}`)
                   announce(`Renamed preset to ${nm}`)
                 }
               } else {
@@ -1846,7 +1887,7 @@
                   const prevItem = userPresets[matchIdx]
                   userPresets[matchIdx] = { ...prevItem, name: nm, ...rec }
                   activeUserId = prevItem.id
-                  armUndo(() => { userPresets[matchIdx] = prevItem; saveUserPresets(); renderUserPresets() }, `Restored ${prevItem.name}`)
+                  armUndo(() => { userPresets[matchIdx] = prevItem; saveUserPresets(); renderUserPresets(null, true) }, `Restored ${prevItem.name}`)
                   announce(`Updated ${nm}`)
                 } else {
                   const id = 'u_' + Date.now().toString(36) + (userPresets.length)
@@ -1854,16 +1895,23 @@
                   activeUserId = id
                   announce(`Saved preset ${nm}`)
                 }
-                saveUserPresets(); renderUserPresets(cur)
+                saveUserPresets(); renderUserPresets(cur, true)
               }
               closePreForm(false)
+              if (activeUserId) userPreBox?.querySelector(`[data-user-preset="${activeUserId}"]`)?.focus?.()
             })
           }
-          const onStorage = (e) => { if (uKey && e.key === uKey) { loadUserPresets(); renderUserPresets() } }
+          const onStorage = (e) => { if (uKey && e.key === uKey) { loadUserPresets(); renderUserPresets(null, true) } }
           window.addEventListener('storage', onStorage)
           const offStdSub = typeof globalThis.dmSub === 'function' ? globalThis.dmSub(host, signal, (v) => { renderSchemes(v); renderUserPresets(v) }) : null
-          renderSchemes(); renderUserPresets()
-          cleanups.push(() => { window.removeEventListener('storage', onStorage); offStdSub?.() })
+          renderSchemes(); renderUserPresets(null, true)
+          cleanups.push(() => {
+            root.removeEventListener('click', onResetActive, true)
+            root.removeEventListener('input', onCustomSeedInput, true)
+            root.removeEventListener('dblclick', onLeverDblClick)
+            window.removeEventListener('storage', onStorage)
+            offStdSub?.()
+          })
         }
 
         const impBtn = root.querySelector('[data-import-css]')

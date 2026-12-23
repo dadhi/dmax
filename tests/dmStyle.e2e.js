@@ -11,7 +11,7 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
         const value = conditionFn()
         if (value) return resolve(value)
       } catch (err) { return reject(err) }
-      if (Date.now() - start > timeout) return reject(new Error('timeout'))
+      if (Date.now() - start > timeout) return reject(new Error('timeout: ' + String(conditionFn)))
       setTimeout(poll, interval)
     })()
   })
@@ -679,20 +679,39 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.strictEqual(rehydrated.scheme, 'terracotta-linen', 'importVals hydrates trailing /* dm-style:... */ recipe comment')
   assert.strictEqual(rehydrated.radius2, 0.375, 'importVals restores pinned overrides from recipe comment')
 
-  // Panel UI: profile-aligned scheme dots + inline Save preset + Rename + Delete + 1-step Undo
-  window.dmSet('style', tuned)
+  // Panel UI: always-visible header + Save button, focus-safe scheme dots, Escape cancels inline form without closing drawer, Reset clears Update, double-click lever snap, Delete + Undo
+  window.dmSet('style', window.dmStyle.applyProfile(window.dmStyle.initVals(), 'calm'))
   await waitFor(() => findAllInPanel('[data-scheme]').length === 5)
-  const driftSave = findInPanel('[data-drift-save]')
-  assert(driftSave, 'Drift Bar renders Save button')
-  driftSave.click()
+  const saveHdr = findInPanel('[data-save-preset]')
+  assert(saveHdr && !saveHdr.hidden && saveHdr.textContent === '+ Save', 'header + Save button is always discoverable even with 0 presets & 0 drift')
+  const drPanel = findInPanel('details.drawer')
+  drPanel.open = true
+  saveHdr.click()
   const preForm = findInPanel('[data-pre-form]')
   const preInp = preForm.querySelector('input')
-  assert.strictEqual(preForm.hidden, false, 'clicking Save reveals inline preset form')
+  assert.strictEqual(preForm.hidden, false, 'clicking + Save reveals inline preset form')
   assert(preInp.value.length > 0, 'inline save form pre-fills evocative suggested preset name')
+  // Pressing Escape while inline form is open cancels the form WITHOUT closing the drawer!
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  assert.strictEqual(preForm.hidden, true, 'Escape cancels inline preset form')
+  assert.strictEqual(drPanel.open, true, 'Escape canceling inline form keeps Style Studio drawer open')
+  // Save tuned preset -> tweak Level-3 decoupled motion -> header switches to Update -> Reset clears Update back to + Save
+  window.dmSet('style', tuned)
+  saveHdr.click()
   preInp.value = 'My Terracotta'
   preForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
   await waitFor(() => findAllInPanel('[data-user-preset]').length === 1)
   assert.strictEqual(findInPanel('[data-user-preset]').textContent, 'My Terracotta', 'saved preset chip renders in Level 1')
+  window.dmSet('style', window.dmStyle.setToken(window.dmStyle.patchMeta(window.dm.style, { motion: 'still' }), 'motion', 'still'))
+  await waitFor(() => saveHdr.textContent === 'Update')
+  findInPanel('[data-reset]').click()
+  await waitFor(() => saveHdr.textContent === '+ Save')
+  // Double-clicking a Level-2 lever snaps back to active profile default
+  window.dmSet('style', window.dmStyle.patchMeta(window.dmStyle.applyProfile(window.dmStyle.initVals(), 'calm'), { warmth: -0.9 }))
+  await waitFor(() => window.dm.style.warmth === -0.9)
+  findInPanel('input[data-lever="warmth"]').dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }))
+  await waitFor(() => window.dm.style.warmth === 0.85)
+  // Delete saved preset -> Undo restores it
   const delUserPre = findInPanel('[data-user-presets] .pre-del')
   delUserPre.click()
   await waitFor(() => findAllInPanel('[data-user-preset]').length === 0)

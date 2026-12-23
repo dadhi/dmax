@@ -207,7 +207,8 @@
       let saved = null
       try { saved = JSON.parse(sessionStorage.getItem(STYLE_STATE) || 'null') } catch (_) {}
       const savedTheme = (() => { try { return localStorage.getItem('dmax.ex.theme') } catch (_) { return null } })()
-      const initMode = saved && saved.mode ? saved.mode : (savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+      const savedMode = saved && (saved.dna ? saved.dna.mode : saved.mode)
+      const initMode = savedMode || (savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : (globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
       const initVals = saved && typeof saved === 'object'
         ? (saved.dna ? ds.applyPreset(ds.initVals(), saved, { keepMode: false }) : ds.deriveTheme({ ...saved, mode: initMode }))
         : (initMode === 'dark' ? ds.deriveTheme({ mode: 'dark' }) : ds.initVals())

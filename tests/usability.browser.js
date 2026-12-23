@@ -308,6 +308,7 @@ async function testPage(browser, base, file, idx) {
           await wait(15);
         }
         window.dmTools?.close();
+        document.querySelectorAll('dialog[open]').forEach((d) => d.close());
         return { hosts: document.querySelectorAll('dm-tools-host').length };
       })()`)
       assert(fuzzRes.hosts <= 1, `${file}: duplicate dm-tools-host after browser fuzz`)
@@ -348,6 +349,101 @@ async function testPage(browser, base, file, idx) {
     assert(mob.styleClearMob, `${file}: mobile Style Studio overlapped its ◐ trigger (fabBottom=${mob.fabBottom}, panelTop=${mob.panelTop})`)
     assert(mob.styleFitsMob, `${file}: mobile Style Studio clipped outside 390px viewport`)
     assert(mob.menuFitsMob, `${file}: mobile Examples ▾ dropdown clipped outside 390px viewport`)
+
+    // Deep real-Chrome ergonomics verification for Style Studio schemes, presets, focus preservation, Escape cascade & 2D Mood Map
+    if (file === 'contact-edit.html') {
+      await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+      const ergo = await tab.evalJs(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        localStorage.removeItem('dm-style.presets');
+        const sp = document.querySelector('dm-style-panel');
+        const sr = sp.shadowRoot;
+        const dr = sr.querySelector('details.drawer');
+        if (!dr.open) { sr.querySelector('summary.fab').click(); await wait(60); }
+        const saveBtn = sr.querySelector('[data-save-preset]');
+        const saveAlwaysVisible = !!(saveBtn && saveBtn.getBoundingClientRect().width > 20 && saveBtn.textContent === '+ Save');
+        // Click 2nd curated scheme dot while focused -> real Chrome focus MUST stay on that exact button (no DOM destroy)!
+        const dot2 = sr.querySelectorAll('[data-scheme]')[1];
+        dot2.focus(); const focusedBefore = sr.activeElement === dot2;
+        dot2.click(); await wait(50);
+        const focusKeptScheme = sr.activeElement === dot2 && dot2.getAttribute('aria-pressed') === 'true';
+        const dbg = { focusedBefore, activeTag: sr.activeElement?.tagName, activeScheme: sr.activeElement?.dataset?.scheme, pressed: dot2.getAttribute('aria-pressed'), curScheme: window.dm?.ex?.style?.scheme, connected: dot2.isConnected };
+        // Open inline Save form -> Escape cancels form WITHOUT closing drawer
+        saveBtn.click(); await wait(30);
+        const preForm = sr.querySelector('[data-pre-form]');
+        const formOpened = !preForm.hidden;
+        return { saveAlwaysVisible, focusKeptScheme, formOpened, dbg };
+      })()`)
+      assert(ergo.saveAlwaysVisible, `${file}: header + Save button must be visible even with 0 presets`)
+      assert(ergo.focusKeptScheme, `${file}: clicking a scheme dot must preserve keyboard focus in real Chrome (${JSON.stringify(ergo.dbg)})`)
+      assert(ergo.formOpened, `${file}: clicking + Save must reveal inline preset form`)
+      await tab.pressEscape()
+      const afterFormEsc = await tab.evalJs(`(() => {
+        const sr = document.querySelector('dm-style-panel').shadowRoot;
+        return { formHidden: sr.querySelector('[data-pre-form]').hidden, drawerOpen: sr.querySelector('details.drawer').open };
+      })()`)
+      assert.strictEqual(afterFormEsc.formHidden, true, `${file}: real Escape cancels inline preset form`)
+      assert.strictEqual(afterFormEsc.drawerOpen, true, `${file}: real Escape on inline form keeps Style Studio open`)
+      const presetFlow = await tab.evalJs(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const sr = document.querySelector('dm-style-panel').shadowRoot;
+        const saveBtn = sr.querySelector('[data-save-preset]');
+        saveBtn.click(); await wait(20);
+        const inp = sr.querySelector('[data-pre-form] input');
+        inp.value = 'Chrome Calm';
+        sr.querySelector('[data-pre-form]').requestSubmit();
+        await wait(50);
+        const chip = sr.querySelector('[data-user-preset]');
+        const savedOk = !!(chip && chip.textContent === 'Chrome Calm' && chip.getAttribute('aria-pressed') === 'true');
+        // Drag lever -> header switches to Update; Reset switches back to + Save (never accidental overwrite)
+        const warm = sr.querySelector('input[data-lever="warmth"]');
+        warm.value = '0.9'; warm.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(80);
+        const becameUpdate = saveBtn.textContent === 'Update';
+        // Double-click warmth lever snaps back to balanced default (0)
+        warm.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        await wait(50);
+        const dblResetOk = window.dm.ex.style.warmth === 0;
+        // Re-dirty & Reset -> Update must clear back to + Save
+        warm.value = '-0.8'; warm.dispatchEvent(new Event('input', { bubbles: true })); await wait(60);
+        sr.querySelector('[data-reset]').click(); await wait(50);
+        const resetClearsUpdate = saveBtn.textContent === '+ Save';
+        // Switch mode to auto -> verify sessionStorage saved full DNA with mode:'auto'
+        window.dmSet('ex.style', window.dmStyle.patchMeta(window.dm.ex.style, { mode: 'auto' }));
+        await wait(60);
+        const sess = JSON.parse(sessionStorage.getItem('dm-style.state') || '{}');
+        const sessAutoOk = !!(sess.dna && sess.dna.mode === 'auto');
+        // Cleanup
+        sr.querySelector('[data-user-presets] .pre-del')?.click();
+        localStorage.removeItem('dm-style.presets');
+        sessionStorage.removeItem('dm-style.state');
+        return { savedOk, becameUpdate, dblResetOk, resetClearsUpdate, sessAutoOk };
+      })()`)
+      assert(presetFlow.savedOk, `${file}: inline preset save rendered active chip in real Chrome`)
+      assert(presetFlow.becameUpdate, `${file}: modifying active preset flipped header button to Update`)
+      assert(presetFlow.dblResetOk, `${file}: double-clicking lever slider snapped to active mood default`)
+      assert(presetFlow.resetClearsUpdate, `${file}: Reset cleared Update back to + Save`)
+      assert(presetFlow.sessAutoOk, `${file}: sessionStorage persisted full DNA including mode:'auto'`)
+    }
+    if (file === 'style-starter.html') {
+      await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+      const mapRes = await tab.evalJs(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const pills = document.querySelectorAll('#profile-scheme-strip .scheme-pill');
+        const schemesOk = pills.length === 5;
+        pills[2]?.click(); await wait(50);
+        const schemeApplied = !!window.dm.style.scheme;
+        const map = document.getElementById('kobayashi-mood-map');
+        const beforeW = window.dm.style.warmth;
+        map.focus();
+        map.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        await wait(50);
+        const mapKeyMoved = window.dm.style.warmth !== beforeW;
+        return { schemesOk, schemeApplied, mapKeyMoved };
+      })()`)
+      assert(mapRes.schemesOk && mapRes.schemeApplied, `${file}: 5 profile scheme pills rendered and applied cleanly`)
+      assert(mapRes.mapKeyMoved, `${file}: 2D Kobayashi Mood Map responds to keyboard ArrowRight`)
+    }
 
     assert.deepStrictEqual(tab.pageErrors, [], `${file}: browser console/page/network errors: ${tab.pageErrors.join(' | ')}`)
   } finally {
