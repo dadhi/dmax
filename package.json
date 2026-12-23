@@ -26,6 +26,8 @@
     "test:tools": "node tests/dmTools.e2e.js",
     "test:usability": "node tests/usability.fuzz.e2e.js",
     "test:browser": "node tests/usability.browser.js",
+    "test:crossbrowser": "node tests/usability.crossbrowser.js",
+    "test:crossbrowser:install": "npx playwright-core install chromium firefox webkit",
     "test:regress": "node --test \"tests/regress/*.test.js\"",
     "test": "npm run test:actions && npm run test:fuzz && npm run test:headless && npm run test:size && npm run test:naming && npm run test:notebook && npm run test:wc && npm run test:host-scope && npm run test:auto-scan && npm run test:m-ex-cel && npm run test:examples && npm run test:style && npm run test:tools && npm run test:usability && npm run test:regress",
     "serve": "npx http-server -c-1 -p 8080"
@@ -50,6 +52,7 @@
   },
   "homepage": "https://github.com/dadhi/dmax#readme",
   "devDependencies": {
-    "oxc-minify": "^0.161.0"
+    "oxc-minify": "^0.161.0",
+    "playwright-core": "^1.66.1"
   }
 }

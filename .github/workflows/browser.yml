@@ -1,0 +1,61 @@
+name: Cross-Browser & Mobile
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      capture_screenshots:
+        description: 'Upload visual screenshots across engines'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux-browsers:
+    name: Linux (Chromium · Firefox · WebKit · Android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install
+      - name: Install Playwright browsers (Chromium, Firefox, WebKit)
+        run: npx playwright-core install --with-deps chromium firefox webkit
+      - name: Run cross-browser & Android touch usability suite
+        run: node tests/usability.crossbrowser.js --engines=chromium,firefox,webkit,android --screenshots=test-screenshots ${{ inputs.capture_screenshots && '--capture-all' || '' }}
+      - name: Upload screenshots
+        if: failure() || inputs.capture_screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: test-screenshots
+          if-no-files-found: ignore
+
+  macos-safari:
+    name: macOS (Real macOS WebKit · iPhone 15 Touch)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install
+      - name: Install macOS WebKit
+        run: npx playwright-core install webkit
+      - name: Run macOS WebKit & iPhone 15 touch usability suite
+        run: node tests/usability.crossbrowser.js --engines=webkit,iphone --screenshots=test-screenshots ${{ inputs.capture_screenshots && '--capture-all' || '' }}
+      - name: Upload screenshots
+        if: failure() || inputs.capture_screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-macos
+          path: test-screenshots
+          if-no-files-found: ignore
