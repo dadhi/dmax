@@ -166,6 +166,9 @@ Read mods compose left-to-right. The first selector picks a value source; transf
 | `^sel-all.x` | DOM query, all matches (array) |
 | `^attrs.prefix` | attribute list (array; with `^sel-all`, array of arrays) |
 | `^const.X` | constant: `^const.42`=42, `^const.hello`="hello", `^const.true`=true |
+| `^is.X` / `^!is.X` | equality transform to boolean (`val == X` / `val != X`) |
+| `^if.T` / `^!if.T` | truthy projection (`val ? T : null` / `!val ? T : null`) — composes as `^is.all^if.page` |
+| `^else.F` | null/empty fallback (`val == null \|\| val === '' ? F : val`) — composes as `^if.yes^else.no` |
 | `^null` / `^true` / `^false` / `^undefined` | shorthand constants |
 
 Coercion mods (applied after pipeline): `^num`, `^str`, `^bool`, `^jsos`.
@@ -283,7 +286,7 @@ Response handling:
 - `^merge` -- merge (objects merge, arrays/strings concat)
 - `^append` / `^prepend` -- append/prepend to signal value
 - `^inc` / `^dec` -- increment/decrement numeric by `1`, or by an optional numeric/signal step (`^inc.5`, `^dec.0.5`, `^inc.step`, `^inc._wc.step`)
-- `^toggle` -- flip a boolean target value (`!prev`) without an expression
+- `^toggle` / `^toggle.a.b[.c...]` -- flip a boolean target value (`!prev`), or cycle typed values (`^toggle.10.30`, `^toggle.compact.comfortable`) without an expression
 
 Headers:
 - `^h.<name>` -- set header from named signal (kebab to header-canonical)

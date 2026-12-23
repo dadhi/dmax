@@ -260,7 +260,7 @@
           <input type="range" min="250" max="1600" step="50" data-m-ex@.input^num^rw@mx.speed-ms>
         </label>
         <label class="field">Cell size (rem)
-          <input type="range" min="3" max="7" step=".125" data-m-ex:.value@mx.style.size-cell="String(val)" data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'sizeCell', +val)">
+          <input type="range" min="3" max="7" step=".125" data-m-ex:.value@mx.style.size-cell^str data-m-ex:mx.style@.input="dmStyle.setToken(dm.mx.style, 'sizeCell', +val)">
         </label>
         <div class="field field-accent"><span id="mx-accent-lbl">Accent</span>
           <div role="group" aria-labelledby="mx-accent-lbl">
@@ -271,7 +271,7 @@
       </div>
       <dl class="stats">
         <div><dt>Status</dt><dd data-m-ex:.@mx.status></dd></div>
-        <div><dt>Feed open</dt><dd data-m-ex:.@mx.feed.open="val ? 'yes' : 'no'"></dd></div>
+        <div><dt>Feed open</dt><dd data-m-ex:.@mx.feed.open^if.yes^else.no></dd></div>
         <div><dt>Updates</dt><dd data-m-ex:.@mx.updates></dd></div>
         <div><dt>Selected</dt><dd data-m-ex:.@mx.selected-label></dd></div>
         <div><dt>Value</dt><dd data-m-ex:.@mx.selected-value></dd></div>

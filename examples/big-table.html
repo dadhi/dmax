@@ -84,11 +84,11 @@
       <div class="hud-grp">
         <span class="hud-pill" data-m-cl+live@!paused data-m-ex:.@paused@rate="dm.paused ? '⏸ Paused' : '● Live ' + dm.rate + ' Hz'">● Live</span>
         <span>Server rows: <strong data-m-ex:.@perf.matched@perf.total="(dm.perf.matched || 0).toLocaleString() + ' / ' + (dm.perf.total || 10000).toLocaleString()">10,000 / 10,000</strong></span>
-        <span>DOM <code>&lt;tr&gt;</code>: <strong data-m-ex:.="dm.perf.domRows">50</strong></span>
+        <span>DOM <code>&lt;tr&gt;</code>: <strong data-m-ex:.@perf.dom-rows>50</strong></span>
       </div>
       <div class="hud-grp">
-        <span>Morph: <strong data-m-ex:.="dm.perf.morphMs + ' ms'">0.0 ms</strong></span>
-        <span>Last tick: <strong data-m-ex:.="dm.perf.wireB + ' B'">0 B</strong></span>
+        <span>Morph: <strong><span data-m-ex:.@perf.morph-ms>0.0</span> ms</strong></span>
+        <span>Last tick: <strong><span data-m-ex:.@perf.wire-b>0</span> B</strong></span>
         <span>Ticks: <strong data-m-ex:.@perf.ticks>0</strong></span>
       </div>
     </div>
@@ -108,7 +108,7 @@
       </select>
       <button type="button" id="watch-btn" data-m-ex:.aria-pressed@watched^str data-m-ex:watched^toggle@.click data-m-ex:offset@.click^const.0 data-m-ex:.@watched="dm.watched ? '★ Watchlist' : '☆ Watchlist'">☆ Watchlist</button>
       <button type="button" id="pause-btn" data-m-ex:.aria-pressed@paused^str data-m-ex:paused^toggle@.click data-m-ex:.@paused="dm.paused ? '▶ Resume' : '⏸ Pause'">⏸ Pause</button>
-      <button type="button" id="rate-btn" data-m-ex:rate@.click="dm.rate === 10 ? 30 : 10" data-m-ex:.@rate="'Rate: ' + dm.rate + ' Hz'">Rate: 10 Hz</button>
+      <button type="button" id="rate-btn" data-m-ex:rate^toggle.10.30@.click>Rate: <span data-m-ex:.@rate>10</span> Hz</button>
       <button type="button" id="reset-filters" data-m-ex@.click="dmSet({ q: '', sector: 'all', watched: false, offset: 0 })">Reset</button>
     </div>
 
