@@ -66,7 +66,8 @@ try {
     run('dmWc.e2e', ['tests/dmWc.e2e.js']) &&
     run('dmHostScope.e2e', ['tests/dmHostScope.e2e.js']) &&
     run('dmStyle.e2e', ['tests/dmStyle.e2e.js']) &&
-    run('dmTools.e2e', ['tests/dmTools.e2e.js'])
+    run('dmTools.e2e', ['tests/dmTools.e2e.js']) &&
+    run('usability.fuzz.e2e', ['tests/usability.fuzz.e2e.js'])
 
   if (ok) console.log('All minified bundle suites passed.')
 } finally {

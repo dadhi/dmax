@@ -992,6 +992,9 @@
     details.drawer[open] .fab,.fab.tg[aria-pressed='true']{background:var(--_ac);color:var(--_acon);border-color:transparent}
     details.drawer[open] .fab .fab-ico{transform:rotate(-90deg)}
     .panel{position:absolute;top:calc(100% + 8px);right:0;inline-size:min(22.5rem,calc(100vw - 24px));max-block-size:min(82vh,46rem);max-block-size:min(82dvh,46rem);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:var(--_lns) transparent;scrollbar-width:thin;padding:12px;border:1px solid var(--_ln);border-radius:14px;background:var(--_bg);background:color-mix(in oklab,var(--_bg) 95%,transparent);color:var(--_ink);box-shadow:var(--shadow-3,0 20px 48px #0003);backdrop-filter:blur(18px)}
+    .panel[popover]{margin:0;inset:auto}
+    .panel[popover]:popover-open{position:fixed;top:var(--dm-style-pop-top,3.5rem);right:var(--dm-style-pop-right,14px);left:auto;bottom:auto}
+    .panel[popover].in3d:popover-open{position:fixed;top:48px;right:14px;left:auto;bottom:auto;position-anchor:none;position-area:none}
     .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
     h2,h3,h4,p{margin:0}
     h2{font-size:13px;font-weight:650;letter-spacing:-.01em}
@@ -1009,7 +1012,7 @@
     .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
     .tools button,.mode-btn,.chip-btn,.pre-btn,.fix-btn,.drift-btn{min-block-size:24px;padding:4px 8px;border:1px solid var(--_ln);border-radius:6px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:11px;font-weight:500}
     .tools button:hover,.mode-btn:hover,.chip-btn:hover,.pre-btn:hover,.fix-btn:hover,.drift-btn:hover{border-color:var(--_ac)}
-    .fix-btn{background:var(--_ac);color:var(--_acon);border-color:transparent;padding:2px 7px;min-block-size:22px;font-size:10.5px;font-weight:600}
+    .fix-btn{background:var(--_ac);color:var(--_acon);border-color:transparent;padding:2px 8px;min-block-size:24px;font-size:10.5px;font-weight:600}
     .mood-sec{margin-top:9px;padding-top:8px;border-top:1px solid var(--_ln);display:grid;gap:7px}
     .mood-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
     .mood-btn{display:grid;gap:3px;justify-items:center;padding:5px 2px;border:1px solid var(--_ln);border-radius:7px;background:var(--_bg2);color:var(--_ink);cursor:pointer;font-size:10px;font-weight:550;line-height:1.1;text-align:center}
@@ -1019,16 +1022,17 @@
     .brand-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
     .brand-dots{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
     .brand-lbl{font-size:10.5px;color:var(--_dim);font-weight:550}
-    .b-dot{inline-size:18px;block-size:18px;border-radius:999px;border:1.5px solid var(--_bg);box-shadow:0 0 0 1px var(--_lns);cursor:pointer;padding:0;flex:none}
-    .b-dot:hover{transform:scale(1.12)}
-    .b-pick{inline-size:20px;block-size:20px;border-radius:999px}
+    .b-dot{inline-size:24px;block-size:24px;border-radius:999px;border:2px solid var(--_bg);box-shadow:0 0 0 1px var(--_lns);cursor:pointer;padding:0;flex:none}
+    .b-dot:hover{transform:scale(1.1)}
+    .b-pick{inline-size:24px;block-size:24px;border-radius:999px}
     .drift-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:7px;border:1px solid var(--_ln);background:var(--_bg2);font-size:10.5px;color:var(--_dim)}
     .drift-bar[hidden]{display:none}
+    .drift-bar.has-undo{display:flex}
     .drift-act{display:inline-flex;gap:4px;flex:none}
-    .drift-btn{min-block-size:22px;padding:2px 7px;font-size:10.5px}
+    .drift-btn{min-block-size:24px;padding:2px 8px;font-size:10.5px}
     .drift-btn.pri{background:var(--_ac);color:var(--_acon);border-color:transparent}
     .scent{font-size:9.5px;font-weight:450;text-transform:none;letter-spacing:0;color:var(--_dim);margin-inline-start:auto;margin-inline-end:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .unpin{display:inline-grid;place-items:center;min-inline-size:20px;min-block-size:20px;padding:0;border:1px solid var(--_ln);border-radius:4px;background:var(--_bg2);color:var(--_dim);font-size:11px;cursor:pointer;flex:none}
+    .unpin{display:inline-grid;place-items:center;min-inline-size:24px;min-block-size:24px;padding:0;border:1px solid var(--_ln);border-radius:4px;background:var(--_bg2);color:var(--_dim);font-size:11px;cursor:pointer;flex:none}
     .unpin:hover{border-color:var(--_ac);color:var(--_ink)}
     .unpin[hidden]{display:none}
     .diag-line{font:500 10.5px/1.3 var(--font-mono,ui-monospace,monospace);color:var(--_dim);margin-bottom:8px;padding:5px 7px;border-radius:6px;background:var(--_bg2);border:1px solid var(--_ln)}
@@ -1085,11 +1089,11 @@
     dialog.imp-dlg .dlg-act{display:flex;justify-content:flex-end;gap:6px}
     details.sec::details-content{block-size:0;overflow:clip}
     details.sec[open]::details-content{block-size:auto}
-    @supports (anchor-name: --a){:host([anchor='inline']) .fab{anchor-name:--dm-style-fab}:host([anchor='inline']) .panel{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
-    @media (prefers-reduced-motion:no-preference){.fab{transition:transform 120ms ease,background 120ms ease,border-color 120ms ease}.fab-ico{transition:transform 180ms ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color 120ms ease}details.sec>summary::after{transition:transform 140ms ease}details.sec::details-content{transition:block-size 160ms ease,content-visibility 160ms;transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel{transition:opacity 140ms ease,transform 140ms ease}@starting-style{details.drawer[open] .panel{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow 120ms ease}}
+    @supports (anchor-name: --a){.fab{anchor-name:--dm-style-fab}.panel:not(.in3d){position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
+    @media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) ease,background var(--dur-fast,120ms) ease,border-color var(--dur-fast,120ms) ease}.fab-ico{transition:transform var(--dur-base,180ms) ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color var(--dur-fast,120ms) ease}details.sec>summary::after{transition:transform var(--dur-fast,140ms) ease}details.sec::details-content{transition:block-size var(--dur-base,160ms) ease,content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fast,140ms) ease,overlay var(--dur-fast,140ms),display var(--dur-fast,140ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transition:opacity var(--dur-fast,140ms) ease,transform var(--dur-fast,140ms) ease}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) ease}}
     @media (prefers-reduced-transparency:reduce){.fab,.panel{background:var(--_bg);backdrop-filter:none}}
     @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}.pre-btn.active,.mood-btn[aria-pressed='true']{outline:2px solid Highlight;outline-offset:1px}}
-    @media(max-width:40rem){:host(:not([anchor='inline'])){top:10px;right:10px}.panel{position:fixed;top:58px;right:10px;left:10px;inline-size:auto;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
+    @media(max-width:40rem){:host(:not([anchor='inline'])){top:var(--dm-style-top,10px);right:10px}.panel:not(.in3d){position:fixed;top:calc(var(--dm-style-top,50px) + 8px);right:10px;left:10px;inline-size:auto;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
   `
 
   const panel = (name = defaults.panelName, list = dmStyle.defs, opts = {}) => {
@@ -1166,7 +1170,7 @@
     const feelSliders = `<div class="grid-2" style="margin-top:6px"><label class="ctl"><span class="ctl-row"><span>Energy</span><code data-m-ex:.@${signal}="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span><input type="range" min="0.4" max="1.35" step="0.05" aria-label="Color energy" data-m-ex:.value@${signal}="String((val && val.vividness) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { vividness: +val })"></label><label class="ctl"><span class="ctl-row"><span>Text size</span><code data-m-ex:.@${signal}="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span><input type="range" min="0.88" max="1.22" step="0.02" aria-label="Text size" data-m-ex:.value@${signal}="String((val && val.textScale) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.patchMeta(${sigJs}, { textScale: +val })"></label></div>`
     const chipsHtml = samples.length ? `<div class="sample-chips">${samples.map((s) => `<button type="button" class="chip-btn" data-sample="${esc(s.id)}" title="Derive theme from ${esc(s.name)}">${esc(s.name.split(' ')[0])}</button>`).join('')}</div>` : ''
     const tier2 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="2"><summary><span>Tune feel</span><span class="scent">Contrast · Neutral · Motion · Image</span></summary><div class="grid-2">${tier2Keys.map((k) => stdControls[k]()).join('')}</div>${feelSliders}<div class="img-row"><label class="img-drop"><span>Extract palette from image…</span><input type="file" accept="image/*" aria-label="Extract palette from image"></label>${chipsHtml}</div><div class="swatches" data-swatches></div></details>` : ''
-    const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button>${isStandard ? '<button type="button" data-copy-dual title="Copy light-dark() dual CSS with OS empathy rules">dual css</button>' : ''}<button type="button" data-import-css>import</button><button type="button" data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
+    const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button>${isStandard ? '<button type="button" data-copy-dual title="Copy light-dark() dual CSS with OS empathy rules">dual css</button>' : ''}<button type="button" data-import-css>import</button><button type="button" data-reset data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
     const diagLine = isStandard ? `<div class="diag-line" data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); return 'CVD ΔE ' + d.cvdDeutan + (d.glare ? ' · glare!' : '') + (d.ok ? ' · all checks ok' : ' · ' + d.issues.length + ' hint' + (d.issues.length > 1 ? 's' : '')) })()"></div>` : ''
     const fineGrained = `${toolsBar}${diagLine}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
     const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary><span>Tokens &amp; CSS</span><span class="scent">OKLCH · Scales · CVD · Export</span></summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`
@@ -1180,19 +1184,51 @@
     const toolsBtn = opts.tools ? `<button type="button" class="fab tg${isInline ? ' inline' : ''} icon-only" aria-pressed="false" aria-label="dmax DevTools" title="dmax DevTools on or off (off drops what they captured): requests, streams, morphs, signals and the 3D X-ray (Alt+Shift+D drawer, Alt+Shift+3 X-ray). Kept on for this tab"><span class="fab-ico" aria-hidden="true">⚡</span></button>` : ''
 
     const impDlg = `<dialog class="imp-dlg" closedby="any" aria-label="Import styles"><form method="dialog"><h3>Import JSON or :root CSS</h3><textarea name="raw" placeholder="Paste JSON or :root { --vars }"></textarea><div class="dlg-act"><button type="submit" value="cancel">Cancel</button><button type="submit" value="apply">Apply</button></div></form></dialog>`
-    return dmWc(name, `<style>${panelShadowCss()}</style><span class="sr-only" role="status" aria-live="polite" data-live></span>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel">${headHtml}${appSection}${moodSection}${tier2}${tier3}</section></details>${impDlg}`, {
+    return dmWc(name, `<style>${panelShadowCss()}</style><span class="sr-only" role="status" aria-live="polite" data-live></span>${toolsBtn}<details class="drawer" data-m-ex@.^rw@${open}><summary class="fab${isInline ? ' inline' : ''}${isInline && !trigLbl ? ' icon-only' : ''}" aria-label="Toggle style inspector" aria-controls="${esc(name)}-panel" title="${esc(titleTxt || opts.triggerLabel || 'Style')}"><span class="fab-ico" aria-hidden="true">${icon}</span>${trigLbl}</summary><section class="panel" id="${esc(name)}-panel" popover="manual">${headHtml}${appSection}${moodSection}${tier2}${tier3}</section></details>${impDlg}`, {
       mode: 'open',
       ignoreChildren: true,
       setup(host, { root }) {
         if (isInline && !host.hasAttribute('anchor')) host.setAttribute('anchor', 'inline')
-        const drawer = root.querySelector('details.drawer'), liveEl = root.querySelector('[data-live]'), openKey = pathCamel(open.toLowerCase()), sigKey = pathCamel(signal.toLowerCase())
+        const drawer = root.querySelector('details.drawer'), panelEl = root.querySelector('.panel'), fabEl = root.querySelector('summary.fab'), dlg = root.querySelector('dialog.imp-dlg'), liveEl = root.querySelector('[data-live]'), openKey = pathCamel(open.toLowerCase()), sigKey = pathCamel(signal.toLowerCase())
+        const hasPop = !!(panelEl && typeof panelEl.showPopover === 'function')
+        const hasAnchor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('anchor-name', '--a')
+        const syncPopover = () => {
+          if (!panelEl) return
+          const in3d = document.documentElement.classList.contains('dm-tools-3d')
+          panelEl.classList.toggle('in3d', in3d)
+          if (!hasPop) return
+          if (drawer && drawer.open) {
+            if (!in3d && !hasAnchor && fabEl) {
+              const r = fabEl.getBoundingClientRect()
+              panelEl.style.setProperty('--dm-style-pop-top', `${Math.max(8, Math.round(r.bottom + 8))}px`)
+              panelEl.style.setProperty('--dm-style-pop-right', `${Math.max(8, Math.round((window.innerWidth || 1280) - r.right))}px`)
+            }
+            try { if (!panelEl.matches(':popover-open')) panelEl.showPopover() } catch (_) {}
+          } else {
+            try { if (panelEl.matches(':popover-open')) panelEl.hidePopover() } catch (_) {}
+          }
+        }
         const announce = (msg) => { if (!liveEl) return; liveEl.textContent = ''; queueMicrotask(() => { if (liveEl.isConnected) liveEl.textContent = msg }) }
-        const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
-        const onKey = (e) => { if (e.key === 'Escape' && drawer && drawer.open) { e.stopPropagation(); closeDrawer() } }
-        const onOutside = (e) => { if (isInline && drawer && drawer.open && !(e.composedPath ? e.composedPath().includes(host) : host.contains(e.target))) closeDrawer() }
+        const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; syncPopover(); if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
+        const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && drawer && drawer.open && !dlg?.open) { e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.() } }
+        const onOutside = (e) => {
+          if (!drawer || !drawer.open || dlg?.open) return
+          if (!isInline && !document.documentElement.classList.contains('dm-tools-3d')) return
+          const p = e.composedPath ? e.composedPath() : []
+          if (p.length ? (p.includes(host) || p.includes(panelEl)) : host.contains(e.target)) return
+          closeDrawer()
+        }
+        if (drawer) drawer.addEventListener('toggle', syncPopover)
+        document.addEventListener('dm-tools:state', syncPopover)
         document.addEventListener('keydown', onKey)
-        if (isInline) document.addEventListener('pointerdown', onOutside)
-        const cleanups = [() => { document.removeEventListener('keydown', onKey); if (isInline) document.removeEventListener('pointerdown', onOutside) }]
+        document.addEventListener('pointerdown', onOutside)
+        const cleanups = [() => {
+          if (drawer) drawer.removeEventListener('toggle', syncPopover)
+          document.removeEventListener('dm-tools:state', syncPopover)
+          document.removeEventListener('keydown', onKey)
+          document.removeEventListener('pointerdown', onOutside)
+          try { if (hasPop && panelEl?.matches(':popover-open')) panelEl.hidePopover() } catch (_) {}
+        }]
 
         const wireCopy = (btn, dual, label) => {
           if (!btn) return
@@ -1213,18 +1249,23 @@
         wireCopy(root.querySelector('[data-copy-dual]'), true, 'dual css')
 
         // 1-step Undo snapshot when user clicks Mood, Brand dot, Harmonize, or Reset
-        const undoBtn = root.querySelector('[data-undo]')
+        const undoBtn = root.querySelector('[data-undo]'), driftBar = root.querySelector('[data-drift-bar]')
         if (undoBtn) {
           let prevSnap = null
           const onCap = (e) => {
-            const b = e.target && e.target.closest && e.target.closest('[data-mood],[data-harmonize],.b-dot')
+            const b = e.target && e.target.closest && e.target.closest('[data-mood],[data-harmonize],[data-reset],.b-dot')
             if (!b) return
             const cur = readSig(signal)
-            if (cur && typeof cur === 'object') { prevSnap = { ...cur, pinned: Array.isArray(cur.pinned) ? [...cur.pinned] : undefined }; undoBtn.hidden = false }
+            if (cur && typeof cur === 'object') {
+              prevSnap = { ...cur, pinned: Array.isArray(cur.pinned) ? [...cur.pinned] : undefined }
+              undoBtn.hidden = false
+              if (driftBar) driftBar.classList.add('has-undo')
+            }
           }
           const onUndo = () => {
             if (!prevSnap || typeof globalThis.dmSet !== 'function') return
             const snap = prevSnap; prevSnap = null; undoBtn.hidden = true
+            if (driftBar) driftBar.classList.remove('has-undo')
             globalThis.dmSet(sigKey, snap)
             announce('Reverted previous style')
           }
@@ -1233,7 +1274,7 @@
           cleanups.push(() => { root.removeEventListener('click', onCap, true); undoBtn.removeEventListener('click', onUndo) })
         }
 
-        const impBtn = root.querySelector('[data-import-css]'), dlg = root.querySelector('dialog.imp-dlg')
+        const impBtn = root.querySelector('[data-import-css]')
         if (impBtn) {
           const applyImp = (txt) => {
             if (!txt || typeof globalThis.dmSet !== 'function') return

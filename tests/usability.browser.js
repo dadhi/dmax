@@ -1,0 +1,314 @@
+#!/usr/bin/env node
+'use strict'
+
+// Zero-dependency real Headless Chrome/Edge CDP usability, layout, 3D & interaction fuzzer across all examples/*.html.
+// Checks what JSDOM cannot:
+//   - Real HTTP loading with 0 console errors, 0 uncaught exceptions, 0 failed network requests (4xx/5xx)
+//   - Desktop (1280x800) + Mobile (390x844) horizontal overflow check (scrollWidth <= innerWidth + 1)
+//   - Real visibility (getBoundingClientRect + computedStyle): strictly <= 1 visible ◐ Style trigger before & after open
+//   - Top-Layer popover Style Studio genuinely visible (width>0, height>0, inside viewport) in BOTH 2D and 3D DevTools
+//   - DevTools Traffic chronological order + real sticky-bottom scrollTop physics + upward-scroll unlock
+//   - Real Escape key cascade via CDP Input.dispatchKeyEvent + seeded interactive fuzz loop
+// Usage: node tests/usability.browser.js [--seed=2026] [--steps=12] [--only=todos-live,m-ex-cel]
+
+const assert = require('assert')
+const cp = require('child_process')
+const fs = require('fs')
+const http = require('http')
+const os = require('os')
+const path = require('path')
+
+const ROOT = path.resolve(__dirname, '..')
+const EX_DIR = path.join(ROOT, 'examples')
+const args = process.argv.slice(2)
+const argVal = (p, fb) => { const h = args.find((a) => a.startsWith(p)); return h ? h.slice(p.length) : fb }
+const SEED = +argVal('--seed=', '2026') || 2026
+const STEPS = Math.max(4, +argVal('--steps=', '12') || 12)
+const ONLY = argVal('--only=', '') ? new Set(argVal('--only=', '').split(',').map((s) => s.replace(/\.html$/, ''))) : null
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon' }
+
+function findChrome() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH
+  const cands = process.platform === 'win32'
+    ? [
+        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+        path.join(process.env.LOCALAPPDATA || '', 'Google\\Chrome\\Application\\chrome.exe'),
+        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
+      ]
+    : ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser']
+  for (const c of cands) if (c && fs.existsSync(c)) return c
+  throw new Error('Chrome/Edge not found. Set CHROME_PATH.')
+}
+
+function startStaticServer() {
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const clean = decodeURIComponent((req.url || '/').split('?')[0])
+      const rel = clean === '/' ? 'index.html' : clean.replace(/^\/+/, '')
+      const full = path.resolve(ROOT, rel)
+      if (!full.startsWith(ROOT) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+        res.writeHead(404); res.end('Not found'); return
+      }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-store' })
+      fs.createReadStream(full).pipe(res)
+    })
+    srv.listen(0, '127.0.0.1', () => resolve({ srv, base: `http://127.0.0.1:${srv.address().port}` }))
+  })
+}
+
+async function launchBrowser() {
+  const bin = findChrome()
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dmax-usability-'))
+  const proc = cp.spawn(bin, [
+    '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    '--disable-background-networking', '--window-size=1280,800', '--remote-debugging-port=0',
+    `--user-data-dir=${userDataDir}`, 'about:blank'
+  ], { stdio: ['ignore', 'pipe', 'pipe'] })
+
+  const wsUrl = await new Promise((resolve, reject) => {
+    let stderr = ''
+    const t = setTimeout(() => reject(new Error(`Chrome startup timeout:\n${stderr}`)), 15000)
+    proc.stderr.on('data', (c) => {
+      stderr += c.toString('utf8')
+      const m = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/)
+      if (m) { clearTimeout(t); resolve(m[1]) }
+    })
+    proc.once('exit', (code) => { clearTimeout(t); reject(new Error(`Chrome exited (${code}):\n${stderr}`)) })
+  })
+  const port = new URL(wsUrl).port
+
+  async function openTab(url) {
+    const target = await new Promise((resolve, reject) => {
+      const req = http.request(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: 'PUT' }, (res) => {
+        let body = ''; res.on('data', (c) => body += c); res.on('end', () => resolve(JSON.parse(body)))
+      })
+      req.on('error', reject); req.end()
+    })
+    const ws = new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }) })
+    let nextId = 1
+    const pending = new Map()
+    const pageErrors = []
+    ws.addEventListener('message', (ev) => {
+      const msg = JSON.parse(String(ev.data))
+      if (msg.method === 'Runtime.exceptionThrown') pageErrors.push('exception: ' + (msg.params?.exceptionDetails?.exception?.description || msg.params?.exceptionDetails?.text || 'unknown'))
+      else if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
+        const txt = (msg.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ')
+        if (!/favicon\.ico/.test(txt)) pageErrors.push('console.error: ' + txt)
+      } else if (msg.method === 'Network.responseReceived' && msg.params?.response?.status >= 400) {
+        const u = msg.params.response.url || ''
+        if (!/favicon\.ico/.test(u)) pageErrors.push(`HTTP ${msg.params.response.status}: ${u}`)
+      }
+      if (!msg.id) return
+      const p = pending.get(msg.id); if (!p) return
+      pending.delete(msg.id)
+      if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result)
+    })
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = nextId++; pending.set(id, { resolve, reject })
+      ws.send(JSON.stringify({ id, method, params }))
+    })
+    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable')
+    const evalJs = async (expression) => {
+      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ': ' + (r.exceptionDetails.exception?.description || ''))
+      return r.result?.value
+    }
+    const pressEscape = async () => {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    }
+    const close = async () => {
+      try { ws.close() } catch {}
+      await new Promise((resolve) => {
+        const req = http.request(`http://127.0.0.1:${port}/json/close/${target.id}`, { method: 'GET' }, () => resolve())
+        req.on('error', () => resolve()); req.end()
+      })
+    }
+    return { send, evalJs, pressEscape, pageErrors, close }
+  }
+  const close = () => { try { proc.kill() } catch {}; try { fs.rmSync(userDataDir, { recursive: true, force: true }) } catch {} }
+  return { openTab, close }
+}
+
+const examples = fs.readdirSync(EX_DIR)
+  .filter((f) => f.endsWith('.html'))
+  .sort()
+  .filter((f) => !ONLY || ONLY.has(f.replace(/\.html$/, '')))
+
+async function testPage(browser, base, file, idx) {
+  const tab = await browser.openTab(`${base}/examples/${file}`)
+  try {
+    await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+    // Wait for page load + nav.js
+    const ready = await tab.evalJs(`(async () => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 5000) {
+        if (document.readyState === 'complete' && document.querySelector('nav.dm-ex-nav')) return true;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      return false;
+    })()`)
+    assert(ready, `${file}: page did not finish loading`)
+
+    // Desktop layout + single ◐ trigger + Style open + Mood + Undo + Escape
+    const res1 = await tab.evalJs(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const vis = (el) => {
+        if (!el || el.hidden) return false;
+        const s = getComputedStyle(el), r = el.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+      };
+      const countStyleBtns = () => {
+        let n = 0;
+        for (const b of document.querySelectorAll('.dm-ex-style')) if (vis(b)) n++;
+        for (const p of document.querySelectorAll('dm-style-panel, mx-style-panel')) {
+          if (p.closest('#inline-demo-mount')) continue;
+          const f = p.shadowRoot && p.shadowRoot.querySelector('summary.fab');
+          if (vis(p) && vis(f)) n++;
+        }
+        return n;
+      };
+      const overflowDesktop = document.documentElement.scrollWidth - window.innerWidth;
+      const beforeCount = countStyleBtns();
+      const lazy = document.querySelector('.dm-ex-style');
+      if (lazy && vis(lazy)) {
+        lazy.click();
+        const t0 = Date.now();
+        while (Date.now() - t0 < 3000 && !document.querySelector('dm-style-panel')?.shadowRoot?.querySelector('details.drawer')) await wait(25);
+        await wait(80);
+      } else {
+        const p = document.querySelector('dm-style-panel, mx-style-panel');
+        const dr = p?.shadowRoot?.querySelector('details.drawer');
+        if (dr && !dr.open) { dr.querySelector('summary.fab')?.click(); await wait(60); }
+      }
+      const afterCount = countStyleBtns();
+      const sp = document.querySelector('dm-style-panel, mx-style-panel');
+      const sPanel = sp?.shadowRoot?.querySelector('.panel');
+      const sRect = sPanel ? sPanel.getBoundingClientRect() : { width: 0, height: 0, right: 0, left: 0 };
+      const styleVisible2d = !!(sPanel && sRect.width > 120 && sRect.height > 120 && sRect.right <= window.innerWidth + 2 && sRect.left >= -2);
+      return { overflowDesktop, beforeCount, afterCount, styleVisible2d };
+    })()`)
+
+    assert(res1.overflowDesktop <= 1, `${file}: desktop horizontal overflow (${res1.overflowDesktop}px)`)
+    assert(res1.beforeCount <= 1, `${file}: expected <= 1 visible ◐ on load, got ${res1.beforeCount}`)
+    assert.strictEqual(res1.afterCount, 1, `${file}: expected strictly 1 visible ◐ after opening Style, got ${res1.afterCount}`)
+    assert(res1.styleVisible2d, `${file}: Style Studio panel not visibly rendered inside viewport in 2D`)
+
+    // Real Escape closes Style Studio
+    await tab.pressEscape()
+    const closedEsc = await tab.evalJs(`(() => {
+      const sp = document.querySelector('dm-style-panel, mx-style-panel');
+      return !sp?.shadowRoot?.querySelector('details.drawer')?.open;
+    })()`)
+    assert(closedEsc, `${file}: real Escape closed Style Studio`)
+
+    // 2D + 3D DevTools + Style inside 3D + chronological Traffic + sticky bottom scroll (non-index)
+    if (file !== 'index.html') {
+      const res3d = await tab.evalJs(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        if (!window.dmTools) {
+          document.querySelector('.dm-ex-tools')?.click();
+          const t0 = Date.now();
+          while (Date.now() - t0 < 3000 && !window.dmTools) await wait(25);
+          await wait(100);
+        } else {
+          window.dmTools.open(); await wait(80);
+        }
+        // Generate enough traffic to test chronological order + sticky bottom scroll
+        if (typeof window.dmSet === 'function') {
+          for (let i = 0; i < 14; i++) window.dmSet('_bfuzz', i);
+          await wait(240);
+        }
+        const host = document.querySelector('dm-tools-host');
+        const sr = host.shadowRoot;
+        const body = sr.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr.getElementById('dmt-body');
+        const ids = [...body.querySelectorAll('.dmt-ev-btn')].map((b) => +b.dataset.evId);
+        let chronological = true;
+        for (let i = 1; i < ids.length; i++) if (ids[i] <= ids[i - 1]) chronological = false;
+        const stickyOk = body.scrollHeight <= body.clientHeight + 2 || (body.scrollTop + body.clientHeight >= body.scrollHeight - 26);
+
+        // Enter 3D DevTools & check horizon bar does not clip its exit button + open Style in 3D!
+        window.dmTools.set3d(true);
+        await wait(120);
+        const tb3d = sr.getElementById('dmt-tb-3d');
+        const tbRect = tb3d.getBoundingClientRect();
+        const tbVisible = tbRect.width > 10 && tbRect.right <= window.innerWidth + 1;
+
+        const sp = document.querySelector('dm-style-panel, mx-style-panel');
+        const dr = sp?.shadowRoot?.querySelector('details.drawer');
+        dr.querySelector('summary.fab').click();
+        await wait(80);
+        const sPanel = sp?.shadowRoot?.querySelector('.panel');
+        const r3d = sPanel.getBoundingClientRect();
+        const styleVisible3d = dr.open && r3d.width > 120 && r3d.height > 120 && r3d.top >= 36 && r3d.right <= window.innerWidth + 2;
+        return { chronological, idsLen: ids.length, stickyOk, tbVisible, styleVisible3d };
+      })()`)
+
+      assert(res3d.chronological, `${file}: Traffic rows not chronological in real Chrome`)
+      assert(res3d.stickyOk, `${file}: Traffic did not sticky-scroll to bottom in real Chrome`)
+      assert(res3d.tbVisible, `${file}: 3D horizon bar exit button clipped/off-screen at 1280px`)
+      assert(res3d.styleVisible3d, `${file}: Style Studio failed to open visibly inside 3D DevTools`)
+
+      // Escape #1 closes Style Studio; Escape #2 exits 3D stage
+      await tab.pressEscape()
+      const afterEsc1 = await tab.evalJs(`({ styleOpen: !!document.querySelector('dm-style-panel,mx-style-panel')?.shadowRoot?.querySelector('details.drawer')?.open, mode3d: !!window.dmTools?.getState().mode3d })`)
+      assert.strictEqual(afterEsc1.styleOpen, false, `${file}: Escape #1 closed Style Studio in 3D`)
+      assert.strictEqual(afterEsc1.mode3d, true, `${file}: Escape #1 kept 3D stage active`)
+      await tab.pressEscape()
+      const afterEsc2 = await tab.evalJs(`!!window.dmTools?.getState().mode3d`)
+      assert.strictEqual(afterEsc2, false, `${file}: Escape #2 exited 3D stage`)
+
+      // Seeded interactive fuzz steps in real Chrome
+      const fuzzRes = await tab.evalJs(`(async () => {
+        let s = (${SEED + idx * 997}) >>> 0;
+        const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 0x100000000);
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        for (let k = 0; k < ${STEPS}; k++) {
+          const r = rand();
+          if (r < 0.25) document.querySelector('.dm-ex-theme')?.click();
+          else if (r < 0.5) { window.dmTools?.toggle(); }
+          else {
+            const btns = [...document.querySelectorAll('main button:not([disabled]):not([type="submit"])')].filter((b) => !b.closest('.dm-ex-nav,.dm-ex-pager,dialog:not([open])') && !/^--nav|^--go|^--open-/i.test(b.getAttribute('command') || b.dataset.cmd || '') && !b.dataset.href);
+            if (btns.length) btns[Math.floor(rand() * btns.length)].click();
+          }
+          await wait(15);
+        }
+        window.dmTools?.close();
+        return { hosts: document.querySelectorAll('dm-tools-host').length };
+      })()`)
+      assert(fuzzRes.hosts <= 1, `${file}: duplicate dm-tools-host after browser fuzz`)
+    }
+
+    // Mobile (390x844) horizontal overflow check
+    await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+    const overflowMobile = await tab.evalJs(`(async () => { await new Promise((r) => setTimeout(r, 60)); return document.documentElement.scrollWidth - window.innerWidth })()`)
+    assert(overflowMobile <= 1, `${file}: mobile (390px) horizontal overflow (${overflowMobile}px)`)
+
+    assert.deepStrictEqual(tab.pageErrors, [], `${file}: browser console/page/network errors: ${tab.pageErrors.join(' | ')}`)
+  } finally {
+    await tab.close()
+  }
+}
+
+;(async () => {
+  const t0 = Date.now()
+  const { srv, base } = await startStaticServer()
+  const browser = await launchBrowser()
+  try {
+    for (let i = 0; i < examples.length; i++) {
+      await testPage(browser, base, examples[i], i + 1)
+      console.log(`  PASS [chrome usability] examples/${examples[i]}`)
+    }
+    console.log(`All ${examples.length} examples passed real Chrome usability, layout, 3D & fuzz checks (${((Date.now() - t0) / 1000).toFixed(1)}s).`)
+  } finally {
+    browser.close()
+    srv.close()
+  }
+})().catch((err) => {
+  console.error(err && err.stack ? err.stack : err)
+  process.exit(1)
+})

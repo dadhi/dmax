@@ -40,7 +40,8 @@
     .copy-btn { padding: .18rem .5rem; font-size: var(--text-xs); min-block-size: max(24px, calc(var(--hit-min, 34px) - 8px)) }
     .turn-foot { font: 500 11px/1.2 var(--font-mono); color: var(--ink-muted); font-variant-numeric: tabular-nums }
 
-    .jump-btn { position: absolute; right: 1rem; bottom: 5.5rem; z-index: 5; font-size: var(--text-xs); box-shadow: var(--shadow-2); background: var(--surface-1) }
+    .transcript-wrap { position: relative; min-height: 0; display: grid }
+    .jump-btn { position: absolute; right: 1rem; bottom: .75rem; z-index: 5; font-size: var(--text-xs); box-shadow: var(--shadow-2); background: var(--surface-1) }
     .jump-btn[hidden] { display: none }
 
     .composer { display: grid; gap: .5rem; padding: .75rem .9rem; border-top: var(--line-1, 1px) solid var(--line); background: var(--surface-2) }
@@ -66,20 +67,22 @@
     </div>
 
     <section class="chat-shell" aria-label="AI chat">
-      <div id="transcript" class="transcript" role="log" aria-live="polite" aria-relevant="additions text">
-        <article class="msg asst">
-          <span class="msg-role">Assistant</span>
-          <div class="bubble">Ask anything about <code>dmax</code> — pick a starter prompt below or type your own. Watch the tool call resolve, tokens append in place, and hit <strong>Stop</strong> mid-stream to abort the server generator immediately.</div>
-        </article>
-      </div>
+      <div class="transcript-wrap">
+        <div id="transcript" class="transcript" role="log" aria-live="polite" aria-relevant="additions text">
+          <article class="msg asst">
+            <span class="msg-role">Assistant</span>
+            <div class="bubble">Ask anything about <code>dmax</code> — pick a starter prompt below or type your own. Watch the tool call resolve, tokens append in place, and hit <strong>Stop</strong> mid-stream to abort the server generator immediately.</div>
+          </article>
+        </div>
 
-      <button type="button" id="jump-latest" class="jump-btn" hidden>↓ Jump to latest</button>
+        <button type="button" id="jump-latest" class="jump-btn" hidden>↓ Jump to latest</button>
+      </div>
 
       <form id="chat-form" class="composer" data-m-post^form^stat._gen@.submit^prevent="/api/chat">
         <div class="prompts" aria-label="Starter prompts">
-          <button type="button" class="prompt-chip" data-pick="Explain how dmax morphing avoids full DOM re-renders">Explain morphing</button>
-          <button type="button" class="prompt-chip" data-pick="Compare dmax wire bytes vs a JSON SPA">Compare wire bytes</button>
-          <button type="button" class="prompt-chip" data-pick="Show a 10-line dmax Web Component snippet">Show WC snippet</button>
+          <button type="button" class="prompt-chip" data-m-ex:.disabled@_gen.busy data-pick="Explain how dmax morphing avoids full DOM re-renders">Explain morphing</button>
+          <button type="button" class="prompt-chip" data-m-ex:.disabled@_gen.busy data-pick="Compare dmax wire bytes vs a JSON SPA">Compare wire bytes</button>
+          <button type="button" class="prompt-chip" data-m-ex:.disabled@_gen.busy data-pick="Show a 10-line dmax Web Component snippet">Show WC snippet</button>
         </div>
         <div class="input-row">
           <textarea id="prompt-inp" name="prompt" rows="1" placeholder="Ask a question… (Enter to send, Shift+Enter for newline)" aria-label="Message"
