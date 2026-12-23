@@ -76,3 +76,21 @@ test('interned single-root inferred triggers stay isolated from multi-signal exp
   assert.equal(s3.textContent, '7');
   assert.equal(window.__s1Calls, 2);
 });
+
+test('tryFastFn handles trig.*, el.*, unary, binary, and ternary expressions (incl. minified bundle)', async () => {
+  const { window, document } = await page(`
+    <div data-m-si='{"count":4,"flag":false}'></div>
+    <span id="tr" data-m-ex:.@count="trig.root"></span>
+    <span id="el" data-m-ex:.@count="el.id"></span>
+    <span id="un" data-m-ex:.@flag="!dm.flag"></span>
+    <span id="te" data-m-ex:.@count="dm.count > 5 ? 'hi' : 'lo'"></span>
+  `);
+  assert.equal(document.getElementById('tr').textContent, 'count');
+  assert.equal(document.getElementById('el').textContent, 'el');
+  assert.equal(document.getElementById('un').textContent, 'true');
+  assert.equal(document.getElementById('te').textContent, 'lo');
+  window.dmSet({ count: 9, flag: true });
+  assert.equal(document.getElementById('tr').textContent, 'count');
+  assert.equal(document.getElementById('un').textContent, 'false');
+  assert.equal(document.getElementById('te').textContent, 'hi');
+});
