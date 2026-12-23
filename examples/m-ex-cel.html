@@ -361,7 +361,7 @@
     if (mxNavBtn) mxNavBtn.hidden = true
     dmStyle.pin(document.getElementById('m-ex-cel'), {
       target: document.documentElement, signal: 'mx.style', open: 'mx.style-panel.open', help: 'mx.oklch-help', panelName: 'mx-style-panel',
-      anchor: mxNavSlot ? 'inline' : 'floating', mount: mxNavSlot || null,
+      anchor: mxNavSlot ? 'inline' : 'floating', dock: mxNavSlot ? 'right' : '', mount: mxNavSlot || null,
       onChange: (vals) => { if (vals && (vals.mode === 'light' || vals.mode === 'dark')) { try { localStorage.setItem('dmax.ex.theme', vals.mode) } catch (_) {} } }
     })
   </script>

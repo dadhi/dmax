@@ -173,6 +173,28 @@ async function testPage(browser, base, file, idx) {
         return n;
       };
       const overflowDesktop = document.documentElement.scrollWidth - window.innerWidth;
+      const actNodes = [...document.querySelectorAll('.dm-ex-actions > *')].filter((el) => el.id !== 'dm-ex-drop' && vis(el));
+      const navOrder = actNodes.map((el) => {
+        if (el.matches('.dm-ex-menu-btn, .dm-ex-menu')) return 'menu';
+        if (el.matches('a.dm-ex-btn[aria-label*="previous" i]')) return 'prev';
+        if (el.matches('a.dm-ex-btn[aria-label*="next" i]')) return 'next';
+        if (el.matches('.dm-ex-tools')) return 'tools';
+        if (el.matches('.dm-ex-theme')) return 'theme';
+        if (el.matches('.dm-ex-style-slot')) return 'style';
+        return 'other';
+      });
+      const navXs = actNodes.map((el) => el.getBoundingClientRect().left);
+      const navMonotonic = navXs.every((x, i) => i === 0 || x >= navXs[i - 1] - 1);
+      const menuBtn = document.querySelector('.dm-ex-menu-btn');
+      let menuFits = true;
+      if (menuBtn) {
+        menuBtn.click(); await wait(50);
+        const drop = document.getElementById('dm-ex-drop');
+        const dr = drop ? drop.getBoundingClientRect() : { width: 0, left: -10, right: 99999 };
+        menuFits = dr.width > 120 && dr.left >= -2 && dr.right <= window.innerWidth + 2;
+        if (drop?.matches(':popover-open')) drop.hidePopover();
+        await wait(30);
+      }
       const beforeCount = countStyleBtns();
       const lazy = document.querySelector('.dm-ex-style');
       if (lazy && vis(lazy)) {
@@ -189,14 +211,21 @@ async function testPage(browser, base, file, idx) {
       const sp = document.querySelector('dm-style-panel, mx-style-panel');
       const sPanel = sp?.shadowRoot?.querySelector('.panel');
       const sRect = sPanel ? sPanel.getBoundingClientRect() : { width: 0, height: 0, right: 0, left: 0 };
-      const styleVisible2d = !!(sPanel && sRect.width > 120 && sRect.height > 120 && sRect.right <= window.innerWidth + 2 && sRect.left >= -2);
-      return { overflowDesktop, beforeCount, afterCount, styleVisible2d };
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const styleVisible2d = !!(sPanel && sRect.width > 120 && sRect.height > 120 && sRect.right <= vw + 2 && sRect.left >= -2);
+      const styleDockedRight2d = !!(sPanel && sRect.right >= vw - 24 && sRect.right <= vw + 2);
+      return { overflowDesktop, navOrder, navMonotonic, menuFits, beforeCount, afterCount, styleVisible2d, styleDockedRight2d, rightGap2d: Math.round(vw - sRect.right) };
     })()`)
 
     assert(res1.overflowDesktop <= 1, `${file}: desktop horizontal overflow (${res1.overflowDesktop}px)`)
+    const expectedOrder = ['menu', 'prev', 'next', 'tools', 'theme', 'style'].filter((k) => res1.navOrder.includes(k))
+    assert.deepStrictEqual(res1.navOrder, expectedOrder, `${file}: unexpected .dm-ex-actions order: ${res1.navOrder.join(',')}`)
+    assert(res1.navMonotonic, `${file}: .dm-ex-actions controls not laid out left-to-right`)
+    assert(res1.menuFits, `${file}: Examples ▾ dropdown clipped outside viewport`)
     assert(res1.beforeCount <= 1, `${file}: expected <= 1 visible ◐ on load, got ${res1.beforeCount}`)
     assert.strictEqual(res1.afterCount, 1, `${file}: expected strictly 1 visible ◐ after opening Style, got ${res1.afterCount}`)
     assert(res1.styleVisible2d, `${file}: Style Studio panel not visibly rendered inside viewport in 2D`)
+    assert(res1.styleDockedRight2d, `${file}: Style Studio panel not docked to right edge in 2D (right gap: ${res1.rightGap2d}px)`)
 
     // Real Escape closes Style Studio
     await tab.pressEscape()
@@ -244,7 +273,8 @@ async function testPage(browser, base, file, idx) {
         await wait(80);
         const sPanel = sp?.shadowRoot?.querySelector('.panel');
         const r3d = sPanel.getBoundingClientRect();
-        const styleVisible3d = dr.open && r3d.width > 120 && r3d.height > 120 && r3d.top >= 36 && r3d.right <= window.innerWidth + 2;
+        const vw3d = document.documentElement.clientWidth || window.innerWidth;
+        const styleVisible3d = dr.open && r3d.width > 120 && r3d.height > 120 && r3d.top >= 36 && r3d.right >= vw3d - 24 && r3d.right <= vw3d + 2;
         return { chronological, idsLen: ids.length, stickyOk, tbVisible, styleVisible3d };
       })()`)
 
@@ -283,10 +313,41 @@ async function testPage(browser, base, file, idx) {
       assert(fuzzRes.hosts <= 1, `${file}: duplicate dm-tools-host after browser fuzz`)
     }
 
-    // Mobile (390x844) horizontal overflow check
+    // Mobile (390x844): horizontal overflow + Style Studio clears wrapped navbar/FAB + Examples dropdown fits
     await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
-    const overflowMobile = await tab.evalJs(`(async () => { await new Promise((r) => setTimeout(r, 60)); return document.documentElement.scrollWidth - window.innerWidth })()`)
-    assert(overflowMobile <= 1, `${file}: mobile (390px) horizontal overflow (${overflowMobile}px)`)
+    const mob = await tab.evalJs(`(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(60);
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const overflowMobile = document.documentElement.scrollWidth - window.innerWidth;
+      const sp = document.querySelector('dm-style-panel, mx-style-panel');
+      const dr = sp?.shadowRoot?.querySelector('details.drawer');
+      const fab = sp?.shadowRoot?.querySelector('summary.fab');
+      let styleClearMob = true, styleFitsMob = true, fabBottom = 0, panelTop = 0;
+      if (dr && fab) {
+        if (!dr.open) { fab.click(); await wait(70); }
+        const fRect = fab.getBoundingClientRect();
+        const sRect = sp.shadowRoot.querySelector('.panel').getBoundingClientRect();
+        fabBottom = Math.round(fRect.bottom); panelTop = Math.round(sRect.top);
+        styleClearMob = sRect.top >= fRect.bottom - 1;
+        styleFitsMob = sRect.width > 120 && sRect.left >= -2 && sRect.right <= vw + 2;
+        if (dr.open) { fab.click(); await wait(40); }
+      }
+      const menuBtn = document.querySelector('.dm-ex-menu-btn');
+      let menuFitsMob = true;
+      if (menuBtn) {
+        menuBtn.click(); await wait(50);
+        const drop = document.getElementById('dm-ex-drop');
+        const drRect = drop ? drop.getBoundingClientRect() : { width: 0, left: -10, right: 99999 };
+        menuFitsMob = drRect.width > 120 && drRect.left >= -2 && drRect.right <= vw + 2;
+        if (drop?.matches(':popover-open')) drop.hidePopover();
+      }
+      return { overflowMobile, styleClearMob, styleFitsMob, menuFitsMob, fabBottom, panelTop };
+    })()`)
+    assert(mob.overflowMobile <= 1, `${file}: mobile (390px) horizontal overflow (${mob.overflowMobile}px)`)
+    assert(mob.styleClearMob, `${file}: mobile Style Studio overlapped its ◐ trigger (fabBottom=${mob.fabBottom}, panelTop=${mob.panelTop})`)
+    assert(mob.styleFitsMob, `${file}: mobile Style Studio clipped outside 390px viewport`)
+    assert(mob.menuFitsMob, `${file}: mobile Examples ▾ dropdown clipped outside 390px viewport`)
 
     assert.deepStrictEqual(tab.pageErrors, [], `${file}: browser console/page/network errors: ${tab.pageErrors.join(' | ')}`)
   } finally {
