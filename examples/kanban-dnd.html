@@ -50,7 +50,7 @@
     .kcard summary { cursor: pointer; font-weight: 550; color: var(--ink-dim) }
     .kcard details ul { margin: .3rem 0 0; padding-left: 1.1rem; display: grid; gap: .15rem }
 
-    .drag-handle { display: inline-grid; place-items: center; align-self: start; inline-size: 28px; block-size: 28px; padding: 0; border-radius: calc(var(--radius-1) * .75); border: var(--line-1, 1px) solid transparent; background: transparent; color: var(--ink-muted); font-size: 15px; line-height: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: .72 }
+    .drag-handle { display: inline-grid; place-items: center; align-self: start; min-inline-size: max(28px, calc(var(--hit-min, 34px) - 6px)); min-block-size: max(28px, calc(var(--hit-min, 34px) - 6px)); padding: 0; border-radius: calc(var(--radius-1) * .75); border: var(--line-1, 1px) solid transparent; background: transparent; color: var(--ink-muted); font-size: var(--text-base); line-height: 1; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; opacity: .72 }
     .drag-handle:is(:hover, :focus-visible) { background: var(--surface-2); color: var(--ink); opacity: 1; outline: none }
     .drag-handle[aria-pressed='true'], .drag-handle[aria-pressed='true']:hover { background: var(--accent); color: var(--accent-on); opacity: 1 }
 

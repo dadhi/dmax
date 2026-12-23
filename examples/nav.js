@@ -62,6 +62,7 @@
       .dm-ex-nav.has-fab .dm-ex-nav-in{padding-inline-end:4rem}
       .dm-ex-crumb{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;flex:1 1 auto;min-inline-size:0}
       .dm-ex-nav a{color:var(--ink,#1e293b);text-decoration:none}
+      .dm-ex-crumb a{display:inline-flex;align-items:center;min-block-size:24px}
       .dm-ex-nav a:hover{color:var(--accent-ink,var(--accent,#2563eb))}
       .dm-ex-brand{font-weight:700;letter-spacing:-.01em}
       .dm-ex-sep,.dm-ex-grp{color:var(--ink-dim,var(--muted,#64748b))}
@@ -89,7 +90,7 @@
       .dm-ex-drop li a:hover{background:var(--surface-2,rgba(37,99,235,.08))}
       .dm-ex-drop li a[aria-current='page']{background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--accent-ink,var(--accent,#2563eb)));font-weight:600}
       .dm-ex-pager{inline-size:100%;max-inline-size:var(--size-wrap,72rem);margin:1.75rem auto 3.75rem;padding:.85rem 0 0;border-block-start:var(--line-1,1px) solid var(--line,#e2e8f0);display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;font:13.5px/1.4 var(--font-sans,system-ui,sans-serif)}
-      .dm-ex-pager a{color:var(--accent-ink,var(--accent,#2563eb));text-decoration:none}
+      .dm-ex-pager a{display:inline-flex;align-items:center;min-block-size:24px;color:var(--accent-ink,var(--accent,#2563eb));text-decoration:none}
       .dm-ex-pager a:hover{text-decoration:underline}
       dm-style-panel,mx-style-panel{--dm-style-top:3.5rem}
       html.dm-tools-3d dm-style-panel,html.dm-tools-3d mx-style-panel{display:none!important}

@@ -6,13 +6,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="./theme.css">
   <style>
-    main { display: grid; gap: .9rem }
+    main { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem }
     .toolbar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between }
     search, form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: 0 }
     fieldset { display: contents }
     output, #bulk-status { color: var(--ink-dim); font-size: var(--text-sm); font-variant-numeric: tabular-nums }
     #bulk-status { min-height: 1.3em; margin: 0 }
-    .chk-hit { display: inline-grid; place-items: center; min-inline-size: 28px; min-block-size: 28px; cursor: pointer }
+    .chk-hit { display: inline-grid; place-items: center; min-inline-size: max(28px, calc(var(--hit-min, 34px) - 6px)); min-block-size: max(28px, calc(var(--hit-min, 34px) - 6px)); cursor: pointer }
     .chk-hit input { margin: 0; inline-size: 16px; block-size: 16px; accent-color: var(--accent) }
   </style>
 </head>
@@ -42,7 +42,7 @@
     </div>
     <p id="bulk-status" role="status"></p>
 
-    <div class="card" style="padding:.25rem .75rem">
+    <div class="card table-wrap" style="padding:.25rem .75rem">
       <table>
         <caption>Contacts</caption>
         <thead><tr><th scope="col">Select</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th></tr></thead>
