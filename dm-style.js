@@ -962,6 +962,7 @@
     appPresets: Array.isArray(opts.appPresets) ? opts.appPresets : [],
     promote: Array.isArray(opts.promote) ? opts.promote : [],
     anchor: opts.anchor === 'inline' ? 'inline' : 'floating',
+    dock: opts.dock === 'right' ? 'right' : '',
     triggerLabel: opts.triggerLabel != null ? String(opts.triggerLabel) : '',
     icon: opts.icon != null ? String(opts.icon) : '◐',
     mount: opts.mount || null,
@@ -1089,11 +1090,12 @@
     dialog.imp-dlg .dlg-act{display:flex;justify-content:flex-end;gap:6px}
     details.sec::details-content{block-size:0;overflow:clip}
     details.sec[open]::details-content{block-size:auto}
-    @supports (anchor-name: --a){.fab{anchor-name:--dm-style-fab}.panel:not(.in3d){position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
-    @media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) ease,background var(--dur-fast,120ms) ease,border-color var(--dur-fast,120ms) ease}.fab-ico{transition:transform var(--dur-base,180ms) ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color var(--dur-fast,120ms) ease}details.sec>summary::after{transition:transform var(--dur-fast,140ms) ease}details.sec::details-content{transition:block-size var(--dur-base,160ms) ease,content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fast,140ms) ease,overlay var(--dur-fast,140ms),display var(--dur-fast,140ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transition:opacity var(--dur-fast,140ms) ease,transform var(--dur-fast,140ms) ease}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(-4px)}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) ease}}
+    @supports (anchor-name: --a){.fab{anchor-name:--dm-style-fab}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}
+    :host([dock='right']) .panel[popover]:not(.in3d):popover-open{position:fixed;top:var(--dm-style-pop-top,var(--dm-style-top,3.5rem));right:var(--dm-style-right,14px);left:auto;bottom:auto;position-anchor:none;position-area:none;margin:0}
+    @media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) ease,background var(--dur-fast,120ms) ease,border-color var(--dur-fast,120ms) ease}.fab-ico{transition:transform var(--dur-base,180ms) ease}.tools button,.mode-btn,.chip-btn,.pre-btn{transition:border-color var(--dur-fast,120ms) ease,transform var(--dur-fast,120ms) ease}.tools button:active,.mode-btn:active,.chip-btn:active,.pre-btn:active{transform:scale(.97)}details.sec>summary::after{transition:transform var(--dur-fast,140ms) ease}details.sec::details-content{transition:block-size var(--dur-base,160ms) ease,content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fast,140ms) ease,overlay var(--dur-fast,140ms),display var(--dur-fast,140ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transform-origin:top right;transition:opacity var(--dur-fast,140ms) ease,transform var(--dur-fast,140ms) ease}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) ease}}
     @media (prefers-reduced-transparency:reduce){.fab,.panel{background:var(--_bg);backdrop-filter:none}}
     @media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}.pre-btn.active,.mood-btn[aria-pressed='true']{outline:2px solid Highlight;outline-offset:1px}}
-    @media(max-width:40rem){:host(:not([anchor='inline'])){top:var(--dm-style-top,10px);right:10px}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open{position:fixed;top:calc(var(--dm-style-top,50px) + 8px);right:10px;left:10px;inline-size:auto;position-anchor:none;position-area:none;margin:0;max-block-size:calc(100vh - 72px);max-block-size:calc(100dvh - 72px)}}
+    @media(max-width:40rem){:host(:not([anchor='inline'])){top:var(--dm-style-top,10px);right:10px}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open,:host([dock='right']) .panel[popover]:not(.in3d):popover-open{position:fixed;top:var(--dm-style-pop-top,calc(var(--dm-style-top,50px) + 8px));right:10px;left:10px;inline-size:auto;position-anchor:none;position-area:none;margin:0;max-block-size:calc(100vh - var(--dm-style-pop-top,58px) - 14px);max-block-size:calc(100dvh - var(--dm-style-pop-top,58px) - 14px)}}
   `
 
   const panel = (name = defaults.panelName, list = dmStyle.defs, opts = {}) => {
@@ -1189,28 +1191,31 @@
       ignoreChildren: true,
       setup(host, { root }) {
         if (isInline && !host.hasAttribute('anchor')) host.setAttribute('anchor', 'inline')
+        if (opts.dock === 'right' && !host.hasAttribute('dock')) host.setAttribute('dock', 'right')
         const drawer = root.querySelector('details.drawer'), panelEl = root.querySelector('.panel'), fabEl = root.querySelector('summary.fab'), dlg = root.querySelector('dialog.imp-dlg'), liveEl = root.querySelector('[data-live]'), openKey = pathCamel(open.toLowerCase()), sigKey = pathCamel(signal.toLowerCase())
         const hasPop = !!(panelEl && typeof panelEl.showPopover === 'function')
-        const hasAnchor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('anchor-name', '--a')
+        const hasAnchor = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('anchor-name', '--a') && CSS.supports('position-area', 'block-end')
         const syncPopover = () => {
           if (!panelEl) return
           const in3d = document.documentElement.classList.contains('dm-tools-3d')
           panelEl.classList.toggle('in3d', in3d)
           if (!hasPop) return
           if (drawer && drawer.open) {
-            if (!in3d && !hasAnchor && fabEl) {
+            const docked = host.getAttribute('dock') === 'right', narrow = (window.innerWidth || 1280) <= 640
+            if (!in3d && fabEl && (docked || narrow || !hasAnchor)) {
               const r = fabEl.getBoundingClientRect()
-              panelEl.style.setProperty('--dm-style-pop-top', `${Math.max(8, Math.round(r.bottom + 8))}px`)
-              panelEl.style.setProperty('--dm-style-pop-right', `${Math.max(8, Math.round((window.innerWidth || 1280) - r.right))}px`)
+              if (r.height > 0) panelEl.style.setProperty('--dm-style-pop-top', `${Math.max(44, Math.min(180, Math.round(r.bottom + 8)))}px`)
+              if (!docked && !hasAnchor) panelEl.style.setProperty('--dm-style-pop-right', `${Math.max(8, Math.round((window.innerWidth || 1280) - r.right))}px`)
             }
             try { if (!panelEl.matches(':popover-open')) panelEl.showPopover() } catch (_) {}
           } else {
             try { if (panelEl.matches(':popover-open')) panelEl.hidePopover() } catch (_) {}
           }
         }
+        const onResize = () => { if (drawer && drawer.open) syncPopover() }
         const announce = (msg) => { if (!liveEl) return; liveEl.textContent = ''; queueMicrotask(() => { if (liveEl.isConnected) liveEl.textContent = msg }) }
         const closeDrawer = () => { if (drawer && drawer.open) { drawer.open = false; syncPopover(); if (typeof globalThis.dmSet === 'function') globalThis.dmSet(openKey, false) } }
-        const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented && drawer && drawer.open && !dlg?.open) { e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.() } }
+        const onKey = (e) => { if (!e.isComposing && e.keyCode !== 229 && e.key === 'Escape' && !e.defaultPrevented && drawer && drawer.open && !dlg?.open) { e.preventDefault(); e._dmHandled = true; closeDrawer(); fabEl?.focus?.() } }
         const onOutside = (e) => {
           if (!drawer || !drawer.open || dlg?.open) return
           if (!isInline && !document.documentElement.classList.contains('dm-tools-3d')) return
@@ -1222,11 +1227,13 @@
         document.addEventListener('dm-tools:state', syncPopover)
         document.addEventListener('keydown', onKey)
         document.addEventListener('pointerdown', onOutside)
+        window.addEventListener('resize', onResize)
         const cleanups = [() => {
           if (drawer) drawer.removeEventListener('toggle', syncPopover)
           document.removeEventListener('dm-tools:state', syncPopover)
           document.removeEventListener('keydown', onKey)
           document.removeEventListener('pointerdown', onOutside)
+          window.removeEventListener('resize', onResize)
           try { if (hasPop && panelEl?.matches(':popover-open')) panelEl.hidePopover() } catch (_) {}
         }]
 
@@ -1428,6 +1435,7 @@
     const created = !panelEl
     if (!panelEl) panelEl = hostContainer.appendChild(document.createElement(panelName))
     if (anchor === 'inline') panelEl.setAttribute('anchor', 'inline')
+    if (conf.dock) panelEl.setAttribute('dock', conf.dock)
 
     let stored = null
     if (persist) try { const raw = globalThis.localStorage && localStorage.getItem(persist); if (raw) stored = importVals({}, raw, activeDefs) } catch (_) {}

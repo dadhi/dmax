@@ -75,14 +75,14 @@
       .dm-ex-menu{position:relative}
       .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
       .dm-ex-menu>summary::-webkit-details-marker{display:none}
-      .dm-ex-drop{position:absolute;right:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:var(--line-1,1px) solid var(--line,#cbd5e1);border-radius:var(--radius-2,10px);background:var(--surface-1,var(--panel,#fff));box-shadow:var(--shadow-2,0 12px 32px rgba(15,23,42,.16));display:grid;gap:.65rem;z-index:120}
+      .dm-ex-drop{position:absolute;left:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:var(--line-1,1px) solid var(--line,#cbd5e1);border-radius:var(--radius-2,10px);background:var(--surface-1,var(--panel,#fff));box-shadow:var(--shadow-2,0 12px 32px rgba(15,23,42,.16));display:grid;gap:.65rem;z-index:120}
       .dm-ex-drop[popover]{position:fixed;inset:3.1rem 1rem auto auto;margin:0;color:var(--ink,#1e293b);opacity:0;transition:opacity var(--dur-fast,120ms),transform var(--dur-fast,120ms),overlay var(--dur-fast,120ms),display var(--dur-fast,120ms);transition-behavior:allow-discrete}
       .dm-ex-drop[popover]:not(:popover-open){display:none}
       .dm-ex-drop[popover]:popover-open{opacity:1;transform:none}
-      @media (prefers-reduced-motion:no-preference){.dm-ex-drop[popover]{transform:translateY(-4px)}@starting-style{.dm-ex-drop[popover]:popover-open{opacity:0;transform:translateY(-4px)}}}
+      @media (prefers-reduced-motion:no-preference){.dm-ex-btn{transition:border-color var(--dur-fast,120ms),transform var(--dur-fast,120ms)}.dm-ex-btn:active{transform:scale(.97)}.dm-ex-drop[popover]{transform-origin:top left;transform:translateY(-4px) scale(.98)}@starting-style{.dm-ex-drop[popover]:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}}
       @media (prefers-reduced-motion:reduce){.dm-ex-nav::after,.dm-ex-drop[popover]{transition:none}}
       @media (forced-colors:active){.dm-ex-drop li a[aria-current='page']{outline:2px solid Highlight;outline-offset:-1px}}
-      @supports (position-area: block-end span-inline-start){.dm-ex-menu-btn{anchor-name:--dm-ex-menu}.dm-ex-drop[popover]{inset:auto;position-anchor:--dm-ex-menu;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:6px}}
+      @supports (position-area: block-end span-inline-end){.dm-ex-menu-btn{anchor-name:--dm-ex-menu}.dm-ex-drop[popover]{inset:auto;position-anchor:--dm-ex-menu;position-area:block-end span-inline-end;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:6px}}
       .dm-ex-nav.has-fab .dm-ex-drop{inline-size:min(20rem,calc(100vw - 5.75rem))}
       .dm-ex-drop h4{margin:0 0 .25rem;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-dim,var(--muted,#64748b))}
       .dm-ex-drop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
@@ -117,13 +117,13 @@
       ${cur ? `<span class="dm-ex-sep" aria-hidden="true">/</span><span class="dm-ex-grp">${esc(cur.group)}</span><span class="dm-ex-sep" aria-hidden="true">/</span><span class="dm-ex-cur">${esc(cur.title)}</span>` : ''}
     </div>
     <div class="dm-ex-actions">
-      ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Toggle dmax DevTools and 3D X-Ray" aria-pressed="false" title="Launch dmax DevTools &amp; 3D X-Ray (Shift+click to unload)"><span aria-hidden="true">⚡</span></button>`}
-      ${hasFab ? '' : `<span class="dm-ex-style-slot"><button type="button" class="dm-ex-btn dm-ex-style" aria-label="Launch dm-style live studio" aria-pressed="false" title="Try empathetic Mood profiles &amp; live dm-style studio (Shift+click to reset)"><span aria-hidden="true">◐</span></button></span><button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button>`}
-      ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` aria-label="Previous example: ${esc(prev.title)}" title="Previous: ${esc(prev.title)}"` : ' aria-label="No previous example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">←</span></a>
-      <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` aria-label="Next example: ${esc(next.title)}" title="Next: ${esc(next.title)}"` : ' aria-label="No next example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">→</span></a>` : ''}
       ${hasPop
         ? `<button type="button" class="dm-ex-btn dm-ex-menu-btn" popovertarget="dm-ex-drop">Examples ▾</button><div id="dm-ex-drop" class="dm-ex-drop" popover="auto">${menuHtml}</div>`
         : `<details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>`}
+      ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` aria-label="Previous example: ${esc(prev.title)}" title="Previous: ${esc(prev.title)}"` : ' aria-label="No previous example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">←</span></a>
+      <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` aria-label="Next example: ${esc(next.title)}" title="Next: ${esc(next.title)}"` : ' aria-label="No next example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">→</span></a>` : ''}
+      ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Toggle dmax DevTools and 3D X-Ray" aria-pressed="false" title="Launch dmax DevTools &amp; 3D X-Ray (Shift+click to unload)"><span aria-hidden="true">⚡</span></button>`}
+      ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button><span class="dm-ex-style-slot"><button type="button" class="dm-ex-btn dm-ex-style" aria-label="Launch dm-style live studio" aria-pressed="false" title="Try empathetic Mood profiles &amp; live dm-style studio (Shift+click to reset)"><span aria-hidden="true">◐</span></button></span>`}
     </div>
   </div>`
   document.body.prepend(nav)
@@ -150,7 +150,15 @@
     let saved = ''
     try { saved = localStorage.getItem(KEY) || '' } catch (_) {}
     applyTheme(saved)
-    themeBtn.addEventListener('click', () => {
+    themeBtn.addEventListener('click', (e) => {
+      if (e.shiftKey) {
+        try { localStorage.removeItem(KEY) } catch (_) {}
+        applyTheme('')
+        if (globalThis.dmStyle && globalThis.dm && globalThis.dm.ex && globalThis.dm.ex.style) {
+          globalThis.dmSet('ex.style', globalThis.dmStyle.patchMeta(globalThis.dm.ex.style, { mode: 'auto' }))
+        }
+        return
+      }
       const next = (root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && sysDark())) ? 'light' : 'dark'
       try { localStorage.setItem(KEY, next) } catch (_) {}
       applyTheme(next)
@@ -203,7 +211,7 @@
       const initVals = saved && typeof saved === 'object' ? ds.deriveTheme({ ...saved, mode: initMode }) : (initMode === 'dark' ? ds.deriveTheme({ mode: 'dark' }) : ds.initVals())
       globalThis.dmSet('ex.style', initVals)
       ds.pin(host, {
-        target: root, signal: 'ex.style', open: 'ex.style-panel.open', help: 'ex.oklch-help', anchor: 'inline',
+        target: root, signal: 'ex.style', open: 'ex.style-panel.open', help: 'ex.oklch-help', anchor: 'inline', dock: 'right',
         onChange: (vals) => {
           if (!vals) return
           const snap = { profile: vals.profile, seed: vals.seed, mode: vals.mode, contrast: vals.contrast, neutral: vals.neutral, surface: vals.surface, motion: vals.motion, density: vals.density, radiusPreset: vals.radiusPreset, fontPair: vals.fontPair, vividness: vals.vividness, textScale: vals.textScale, harmony: vals.harmony }
@@ -281,12 +289,14 @@
 
   if (hasPop) {
     const drop = nav.querySelector('#dm-ex-drop'), btn = nav.querySelector('.dm-ex-menu-btn')
-    if (drop && btn && !(globalThis.CSS && CSS.supports?.('position-area', 'block-end span-inline-start'))) {
+    if (drop && btn && !(globalThis.CSS && CSS.supports?.('position-area', 'block-end span-inline-end'))) {
       drop.addEventListener('beforetoggle', (e) => {
         if (e.newState !== 'open') return
         const r = btn.getBoundingClientRect()
+        const maxLeft = Math.max(8, (window.innerWidth || 1280) - Math.min(320, (window.innerWidth || 1280) - 16) - 8)
         drop.style.top = Math.round(r.bottom + 6) + 'px'
-        drop.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px'
+        drop.style.left = Math.max(8, Math.min(Math.round(r.left), maxLeft)) + 'px'
+        drop.style.right = 'auto'
       })
     }
   } else {
