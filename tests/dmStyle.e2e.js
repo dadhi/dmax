@@ -605,6 +605,101 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   await waitFor(() => window.dm.style.radius3 !== 0.25 && (!window.dm.style.pinned || !window.dm.style.pinned.includes('radius3')))
   assert(findInPanel('[data-copy-dual]'), 'Tier-3 tools bar includes dual CSS copy action')
 
+  // Stage 3: Foundation fixes, 25 Profile-Guarded Schemes, Saved User Presets (Semantic DNA) & 4+1 Coupled Mood-Spectrum Levers
+  // 1) Zero chroma hysteresis across repeated profile switches
+  let cyc = window.dmStyle.deriveTheme({ seed: 'oklch(54% 0.175 257)', seedSource: 'custom', profile: 'balanced', mode: 'light' })
+  const origC = window.dmStyle.parseOklch(cyc.toneAccent).C
+  cyc = window.dmStyle.applyProfile(cyc, 'calm')
+  cyc = window.dmStyle.applyProfile(cyc, 'editorial')
+  cyc = window.dmStyle.applyProfile(cyc, 'calm')
+  cyc = window.dmStyle.applyProfile(cyc, 'balanced')
+  assert(Math.abs(window.dmStyle.parseOklch(cyc.toneAccent).C - origC) < 0.002, 'repeated profile switching has zero chroma hysteresis')
+
+  // 2) Soft-knee chroma cap keeps neon #ff00ff strictly inside Calm envelope (C <= 0.115) & burnt ochre (58°) stays rich
+  const neonCalm = window.dmStyle.deriveTheme({ seed: '#ff00ff', profile: 'calm', mode: 'light' })
+  assert(window.dmStyle.parseOklch(neonCalm.toneAccent).C <= 0.116, `neon seed projected into Calm stays <= 0.115 (got ${neonCalm.toneAccent})`)
+  const ochreEd = window.dmStyle.deriveTheme({ seed: 'oklch(55% 0.165 58)', profile: 'editorial', mode: 'light' })
+  assert(window.dmStyle.parseOklch(ochreEd.toneAccent).L < 0.65, `burnt ochre 58° stays rich instead of jumping to pale yellow (got ${ochreEd.toneAccent})`)
+
+  // 3) deriveTheme overrides survive space/radius loops
+  const ovTheme = window.dmStyle.deriveTheme({ profile: 'balanced', overrides: { space2: 0.75, radius2: 1.5 } })
+  assert.strictEqual(ovTheme.space2, 0.75, 'deriveTheme overrides preserve space tokens')
+  assert.strictEqual(ovTheme.radius2, 1.5, 'deriveTheme overrides preserve radius tokens')
+
+  // 4) All 25 curated PROFILE_SCHEMES x 2 modes (50/50) pass diagnose().ok AND dark --secondary-on >= 60 Lc
+  let schemeTotal = 0
+  for (const [prof, list] of Object.entries(window.dmStyle.PROFILE_SCHEMES)) {
+    assert.strictEqual(list.length, 5, `${prof} defines 5 curated schemes`)
+    for (const sc of list) {
+      schemeTotal++
+      for (const mode of ['light', 'dark']) {
+        const base = window.dmStyle.deriveTheme({ profile: prof, mode })
+        const applied = window.dmStyle.applyScheme(base, sc.id)
+        const diag = window.dmStyle.diagnose(applied)
+        assert.strictEqual(diag.ok, true, `${prof}/${sc.id}/${mode} passes diagnose(): ${diag.issues.map((i) => i.id).join(',')}`)
+        const vars = window.dmStyle.valsToVars(applied)
+        const secLc = window.dmStyle.contrastInfo(vars['--secondary-on'], vars['--secondary']).absLc
+        assert(secLc >= 60, `${prof}/${sc.id}/${mode} --secondary-on clears APCA >= 60 (got ${secLc})`)
+      }
+    }
+  }
+  assert.strictEqual(schemeTotal, 25, '25 total profile-aligned schemes verified')
+
+  // 5) Two-way Profile <-> Scheme contract (untouched adopts signature; custom keeps hue)
+  const freshProf = window.dmStyle.applyProfile(window.dmStyle.initVals(), 'editorial')
+  assert.strictEqual(freshProf.scheme, 'ochre-press', 'switching profile without custom seed adopts signature scheme')
+  const customHue = window.dmStyle.patchMeta(freshProf, { seed: 'oklch(55% 0.17 205)', seedSource: 'custom' })
+  const reProf = window.dmStyle.applyProfile(customHue, 'calm')
+  assert(Math.abs(window.dmStyle.parseOklch(reProf.toneAccent).H - 205) <= 2, 'switching profile with custom seed preserves hue')
+  assert(window.dmStyle.parseOklch(reProf.toneAccent).C <= 0.116, 're-projected custom seed obeys Calm chroma cap')
+
+  // 6) Coupled Mood-Spectrum Levers (warmth, crispness + dark anti-halation, energy, comfort, softness)
+  const darkCrisp = window.dmStyle.patchMeta(window.dmStyle.deriveTheme({ mode: 'dark', profile: 'balanced' }), { crispness: 0.80 })
+  assert(window.dmStyle.contrastInfo(darkCrisp.toneInk, darkCrisp.toneBg).absLc <= 92, 'dark crispness < 0.85 stays below halation threshold')
+  const airy = window.dmStyle.patchMeta(window.dmStyle.initVals(), { comfort: 0.95 })
+  assert.strictEqual(airy.density, 'spacious', 'comfort lever couples density')
+  assert(airy.textScale >= 1.10, 'comfort lever couples textScale')
+  const vibrant = window.dmStyle.patchMeta(window.dmStyle.deriveTheme({ profile: 'calm', mode: 'light' }), { energy: 0.95 })
+  assert.strictEqual(vibrant.motion, 'snappy', 'energy lever couples motion temperament')
+  assert(window.dmStyle.diagnose(vibrant).drift.some((d) => d.id === 'mood-chroma'), 'pushing Energy past Calm ceiling reports non-blocking mood drift')
+  const refit = window.dmStyle.fitToProfile(vibrant)
+  assert.strictEqual(window.dmStyle.diagnose(refit).drift.length, 0, 'fitToProfile clears mood drift cleanly')
+
+  // 7) Semantic Recipe DNA Presets: extractRecipe, applyPreset (cross-polarity), CSS recipe comment round-trip, & Panel CRUD + Undo
+  const tuned = window.dmStyle.setToken(window.dmStyle.patchMeta(window.dmStyle.applyScheme(window.dmStyle.deriveTheme({ profile: 'calm', mode: 'light' }), 'terracotta-linen'), { softness: 0.25 }), 'radius2', 0.375)
+  const rec = window.dmStyle.extractRecipe(tuned)
+  assert(rec.dna.profile === 'calm' && rec.dna.scheme === 'terracotta-linen' && rec.overrides.radius2 === 0.375, 'extractRecipe captures semantic DNA + sparse pinned overrides')
+  const darkRecall = window.dmStyle.applyPreset(window.dmStyle.deriveTheme({ mode: 'dark' }), rec, { keepMode: true })
+  assert.strictEqual(darkRecall.mode, 'dark', 'applyPreset(keepMode:true) adapts recipe to active polarity')
+  assert.strictEqual(darkRecall.radius2, 0.375, 'applyPreset restores pinned layout overrides')
+  assert.strictEqual(window.dmStyle.diagnose(darkRecall).ok, true, 'dark-adapted saved preset passes APCA/CVD diagnostics')
+  const recipeCss = window.dmStyle.exportCss(tuned, window.dmStyle.defs, { dual: true, recipe: true })
+  assert(recipeCss.includes('/* dm-style:{'), 'exportCss({ recipe: true }) appends semantic recipe comment')
+  const rehydrated = window.dmStyle.importVals(window.dmStyle.initVals(), recipeCss, window.dmStyle.defs)
+  assert.strictEqual(rehydrated.scheme, 'terracotta-linen', 'importVals hydrates trailing /* dm-style:... */ recipe comment')
+  assert.strictEqual(rehydrated.radius2, 0.375, 'importVals restores pinned overrides from recipe comment')
+
+  // Panel UI: profile-aligned scheme dots + inline Save preset + Rename + Delete + 1-step Undo
+  window.dmSet('style', tuned)
+  await waitFor(() => findAllInPanel('[data-scheme]').length === 5)
+  const driftSave = findInPanel('[data-drift-save]')
+  assert(driftSave, 'Drift Bar renders Save button')
+  driftSave.click()
+  const preForm = findInPanel('[data-pre-form]')
+  const preInp = preForm.querySelector('input')
+  assert.strictEqual(preForm.hidden, false, 'clicking Save reveals inline preset form')
+  assert(preInp.value.length > 0, 'inline save form pre-fills evocative suggested preset name')
+  preInp.value = 'My Terracotta'
+  preForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+  await waitFor(() => findAllInPanel('[data-user-preset]').length === 1)
+  assert.strictEqual(findInPanel('[data-user-preset]').textContent, 'My Terracotta', 'saved preset chip renders in Level 1')
+  const delUserPre = findInPanel('[data-user-presets] .pre-del')
+  delUserPre.click()
+  await waitFor(() => findAllInPanel('[data-user-preset]').length === 0)
+  assert.strictEqual(undoBtn.hidden, false, 'deleting saved preset arms 1-step Undo')
+  undoBtn.click()
+  await waitFor(() => findAllInPanel('[data-user-preset]').length === 1)
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)
