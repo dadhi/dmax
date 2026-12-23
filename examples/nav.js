@@ -144,7 +144,10 @@
       const dark = m === 'dark' || (m !== 'light' && sysDark())
       themeBtn.textContent = dark ? '☾' : '☀'
       themeBtn.setAttribute('aria-pressed', String(dark))
-      const lbl = dark ? 'Dark theme active — switch to light' : 'Light theme active — switch to dark'
+      const viaSys = m !== 'dark' && m !== 'light'
+      const lbl = dark
+        ? (viaSys ? 'Dark theme (system) — switch to light' : 'Dark theme — switch to light')
+        : (viaSys ? 'Light theme (system) — switch to dark' : 'Light theme — switch to dark')
       themeBtn.setAttribute('aria-label', lbl); themeBtn.title = lbl
     }
     let saved = ''

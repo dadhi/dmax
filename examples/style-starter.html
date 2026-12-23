@@ -106,9 +106,18 @@
     .map-pin:hover { border-color: var(--accent); color: var(--ink); }
     .map-cursor { position: absolute; inline-size: 14px; block-size: 14px; border-radius: 999px; border: 2px solid var(--surface-1); background: var(--accent); box-shadow: 0 0 0 2px var(--accent); transform: translate(-50%, -50%); pointer-events: none; }
     .mood-map:focus-visible { outline: var(--line-2) solid var(--accent); outline-offset: 2px; }
-    .adv-sec { border: var(--line-1) solid var(--line); border-radius: var(--radius-2); padding: var(--space-2) var(--space-3); background: var(--surface-2); }
-    .adv-sec > summary { cursor: pointer; font: 600 var(--text-xs)/1.3 var(--font-sans); color: var(--ink-dim); user-select: none; min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; }
+    .adv-sec { interpolate-size: allow-keywords; border: var(--line-1) solid var(--line); border-radius: var(--radius-2); padding: var(--space-2) var(--space-3); background: var(--surface-2); }
+    .adv-sec > summary { list-style: none; cursor: pointer; font: 600 var(--text-xs)/1.3 var(--font-sans); color: var(--ink-dim); user-select: none; min-block-size: 28px; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .adv-sec > summary::-webkit-details-marker { display: none; }
+    .adv-sec > summary::after { content: '▸'; font-size: 11px; flex: none; }
+    .adv-sec[open] > summary::after { transform: rotate(90deg); }
     .adv-sec[open] > summary { margin-bottom: var(--space-3); color: var(--ink); }
+    .adv-sec::details-content { block-size: 0; overflow: clip; }
+    .adv-sec[open]::details-content { block-size: auto; }
+    @media (prefers-reduced-motion: no-preference) {
+      .adv-sec > summary::after { transition: transform var(--dur-fast) var(--ease-standard); }
+      .adv-sec::details-content { transition: block-size var(--dur-base) var(--ease-standard), content-visibility var(--dur-base); transition-behavior: allow-discrete; }
+    }
     @media (max-width: 44rem) { .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
     .seg-group { display: inline-grid; grid-auto-flow: column; gap: 3px; padding: 3px; border-radius: var(--radius-1); background: var(--surface-2); border: var(--line-1) solid var(--line); }
@@ -179,8 +188,8 @@
       .btn:active, .swatch-chip:hover, .sample-btn:hover, .ramp-cell:hover { transform: none; }
     }
     @media (forced-colors: active) {
-      .swatch-dot, .ramp-cell, .contrast-sample, .bar-fill, .brand-dot { forced-color-adjust: none; }
-      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'], .profile-card[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
+      .swatch-dot, .ramp-cell, .contrast-sample, .bar-fill, .brand-dot, .scheme-dot { forced-color-adjust: none; }
+      .seg-btn[aria-pressed='true'], .swatch-chip[aria-pressed='true'], .sample-btn[aria-pressed='true'], .profile-card[aria-pressed='true'], .scheme-pill[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -1px; }
     }
     footer { padding-block: var(--space-4) var(--space-6); border-block-start: var(--line-1) solid var(--line); color: var(--ink-dim); font-size: var(--text-sm); }
 
@@ -277,7 +286,7 @@
                 <span class="dim xs">2D Kobayashi Mood Map — drag across Warm ↔ Cool &amp; Soft ↔ Crisp (or click any profile anchor):</span>
                 <code class="xs" data-m-ex:.@style="dmStyle.leverLabel('warmth', (val && val.warmth) || 0) + ' · ' + dmStyle.leverLabel('crispness', val && val.crispness != null ? val.crispness : 0.5)"></code>
               </div>
-              <div class="mood-map" id="kobayashi-mood-map" tabindex="0" role="group" aria-label="2D Mood spectrum map — drag or use arrow keys for Warmth and Crispness">
+              <div class="mood-map" id="kobayashi-mood-map" tabindex="0" role="group" aria-roledescription="2D mood pad" aria-label="2D Mood spectrum map — drag or use arrow keys for Warmth and Crispness, Home to reset">
                 <span class="map-lbl w">Cool</span><span class="map-lbl e">Warm</span>
                 <span class="map-lbl n">Crisp</span><span class="map-lbl s">Soft</span>
                 <div class="map-cursor" id="mood-map-cursor"></div>
@@ -753,6 +762,7 @@
           else if (e.key === 'ArrowLeft') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { warmth: Math.max(-1, +(w - 0.1).toFixed(2)) })) }
           else if (e.key === 'ArrowUp') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { crispness: Math.min(1, +(c + 0.05).toFixed(2)) })) }
           else if (e.key === 'ArrowDown') { e.preventDefault(); dmSet('style', dmStyle.patchMeta(dm.style, { crispness: Math.max(0, +(c - 0.05).toFixed(2)) })) }
+          else if (e.key === 'Home') { e.preventDefault(); const P = dmStyle.PROFILES[dm.style?.profile] || dmStyle.PROFILES.balanced; dmSet('style', dmStyle.patchMeta(dm.style, { warmth: P.warmth, crispness: P.crispness })) }
         })
       }
       const renderWorkbenchSchemes = (vals) => {

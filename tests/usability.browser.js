@@ -386,33 +386,27 @@ async function testPage(browser, base, file, idx) {
       assert.strictEqual(afterFormEsc.drawerOpen, true, `${file}: real Escape on inline form keeps Style Studio open`)
       const presetFlow = await tab.evalJs(`(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const until = async (fn, ms = 1500) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await wait(20); } return false; };
         const sr = document.querySelector('dm-style-panel').shadowRoot;
         const saveBtn = sr.querySelector('[data-save-preset]');
         saveBtn.click(); await wait(20);
         const inp = sr.querySelector('[data-pre-form] input');
         inp.value = 'Chrome Calm';
         sr.querySelector('[data-pre-form]').requestSubmit();
-        await wait(50);
-        const chip = sr.querySelector('[data-user-preset]');
-        const savedOk = !!(chip && chip.textContent === 'Chrome Calm' && chip.getAttribute('aria-pressed') === 'true');
-        // Drag lever -> header switches to Update; Reset switches back to + Save (never accidental overwrite)
+        const savedOk = await until(() => { const c = sr.querySelector('[data-user-preset]'); return !!(c && c.textContent === 'Chrome Calm' && c.getAttribute('aria-pressed') === 'true'); });
+        // Drag lever -> header switches to Update; double-click snaps back; Reset clears Update
         const warm = sr.querySelector('input[data-lever="warmth"]');
         warm.value = '0.9'; warm.dispatchEvent(new Event('input', { bubbles: true }));
-        await wait(80);
-        const becameUpdate = saveBtn.textContent === 'Update';
-        // Double-click warmth lever snaps back to balanced default (0)
+        const becameUpdate = await until(() => saveBtn.textContent === 'Update');
         warm.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        await wait(50);
-        const dblResetOk = window.dm.ex.style.warmth === 0;
-        // Re-dirty & Reset -> Update must clear back to + Save
-        warm.value = '-0.8'; warm.dispatchEvent(new Event('input', { bubbles: true })); await wait(60);
-        sr.querySelector('[data-reset]').click(); await wait(50);
-        const resetClearsUpdate = saveBtn.textContent === '+ Save';
+        const dblResetOk = await until(() => window.dm.ex.style.warmth === 0);
+        warm.value = '-0.8'; warm.dispatchEvent(new Event('input', { bubbles: true }));
+        await until(() => saveBtn.textContent === 'Update');
+        sr.querySelector('[data-reset]').click();
+        const resetClearsUpdate = await until(() => saveBtn.textContent === '+ Save');
         // Switch mode to auto -> verify sessionStorage saved full DNA with mode:'auto'
         window.dmSet('ex.style', window.dmStyle.patchMeta(window.dm.ex.style, { mode: 'auto' }));
-        await wait(60);
-        const sess = JSON.parse(sessionStorage.getItem('dm-style.state') || '{}');
-        const sessAutoOk = !!(sess.dna && sess.dna.mode === 'auto');
+        const sessAutoOk = await until(() => { try { const s = JSON.parse(sessionStorage.getItem('dm-style.state') || '{}'); return !!(s.dna && s.dna.mode === 'auto'); } catch { return false; } });
         // Cleanup
         sr.querySelector('[data-user-presets] .pre-del')?.click();
         localStorage.removeItem('dm-style.presets');
