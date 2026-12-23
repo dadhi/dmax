@@ -40,8 +40,8 @@
       <p>Every server tick morphs the entire <code>#workspace</code> fragment (updating the island's <code>active-node</code> &amp; <code>tick</code> attributes AND the surrounding KPI cards). Because <code>dm-graph-island</code> sets <code>ignoreChildren: true</code> (equivalent to <code>data-m-no^children</code>), your <strong>pan/zoom/drag state survives every server morph</strong>, while the island reacts immediately to new server attributes and emits <code>node-select</code> back to <code>dmax</code>.</p>
       <div class="row" style="margin-bottom:.75rem">
         <button type="button" class="primary" data-m-ex@.click="window.pushServerMorph()">Push Server Morph Tick</button>
-        <button type="button" id="auto-btn" data-m-ex:.aria-pressed="String(!!dm.autoStream)" data-m-ex:auto-stream@.click="window.toggleAutoStream()" data-m-ex:.="dm.autoStream ? 'Stop Simulated SSE Stream' : 'Start Simulated SSE Stream (1.2s)'"></button>
-        <span class="pill" data-m-ex:.="'Selected in dmax: ' + dm.selectedNode"></span>
+        <button type="button" id="auto-btn" data-m-ex:.aria-pressed@auto-stream^bool^str data-m-ex:auto-stream@.click="window.toggleAutoStream()" data-m-ex:.="dm.autoStream ? 'Stop Simulated SSE Stream' : 'Start Simulated SSE Stream (1.2s)'"></button>
+        <span class="pill">Selected in dmax: <span data-m-ex:.@selected-node></span></span>
       </div>
       <div id="workspace" class="split">
         <dm-graph-island id="code-map" active-node="auth" tick="0"
@@ -53,7 +53,7 @@
             <div><small>Server tick</small><strong id="kpi-tick">0</strong></div>
             <div><small>Server focus</small><strong id="kpi-focus">auth</strong></div>
             <div><small>Active nodes</small><strong id="kpi-nodes">5</strong></div>
-            <div><small>Client selection</small><strong data-m-ex:.="dm.selectedNode">auth</strong></div>
+            <div><small>Client selection</small><strong data-m-ex:.@selected-node>auth</strong></div>
           </div>
         </div>
       </div>
@@ -77,7 +77,7 @@
         <button type="button" data-m-ex@.click="window.injectServerFragment()">Simulate Server HTML Patch into Host</button>
       </div>
       <dm-inspector id="insp" filter="api">
-        <div id="insp-body" style="font-size:var(--text-sm);color:var(--muted)">Initial slot content · live <code>wc.filter</code>: <strong data-m-ex:.="wc.filter"></strong></div>
+        <div id="insp-body" style="font-size:var(--text-sm);color:var(--muted)">Initial slot content · live <code>wc.filter</code>: <strong data-m-ex:.@_wc.filter></strong></div>
       </dm-inspector>
     </section>
 
@@ -85,12 +85,12 @@
     <template data-m-wc="dm-live-search" data-m-wc-props="scope label">
       <div class="search-box" data-m-si:_wc.hits='[]'>
         <div class="row" style="justify-content:space-between">
-          <strong data-m-ex:.="wc.label"></strong>
+          <strong data-m-ex:.@_wc.label></strong>
           <span class="pill" data-m-ex:.="wc.req && wc.req.busy ? 'searching…' : ((wc.hits || []).length + ' hits')"></span>
         </div>
         <search class="row" style="margin-top:.45rem">
           <input type="search" placeholder="Search…" data-m-ex:.aria-label="wc.label || 'Search items'"
-            data-m-ex:_wc.q@.input="el.value"
+            data-m-ex:_wc.q@.input
             data-m-get^debounce.180^stat._wc.req:_wc.hits@.input="'/mock-search?scope=' + encodeURIComponent(wc.scope || '') + '&q=' + encodeURIComponent(el.value)">
         </search>
         <ul data-m-it@_wc.hits>

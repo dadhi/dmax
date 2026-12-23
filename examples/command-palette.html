@@ -61,7 +61,7 @@
   <main id="workspace" data-m-si='{"q":"","lastCmd":"none","notes":3,"density":"comfortable"}'
         data-m-ex:last-cmd@.command
         data-m-ex:notes^inc@.command^eq.--new-note
-        data-m-ex:density@.command^eq.--density-toggle="dm.density === 'compact' ? 'comfortable' : 'compact'"
+        data-m-ex:density^toggle.compact.comfortable@.command^eq.--density-toggle
         data-m-ex:.dataset.density@density>
     <header>
       <h1>Global Cmd+K Command Palette</h1>
@@ -70,7 +70,7 @@
 
     <div class="hero-bar">
       <div>
-        <strong>Workspace</strong> · <span data-m-ex:.@density="'density: ' + dm.density"></span> · <span data-m-ex:.@notes="dm.notes + ' notes'"></span>
+        <strong>Workspace</strong> · density: <span data-m-ex:.@density></span> · <span data-m-ex:.@notes></span> notes
       </div>
       <button type="button" id="open-cmdk" class="ktrigger primary" commandfor="cmdk" command="show-modal">
         <span>Open Command Palette</span>

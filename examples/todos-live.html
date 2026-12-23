@@ -41,9 +41,9 @@
     </form>
     <section id="todos" class="card"><p>Loading…</p></section>
     <nav class="filters" aria-label="Filter">
-      <a href="#/" data-m-ex:.aria-current@_filter="val === 'all' ? 'page' : null">All</a>
-      <a href="#/active" data-m-ex:.aria-current@_filter="val === 'active' ? 'page' : null">Active</a>
-      <a href="#/done" data-m-ex:.aria-current@_filter="val === 'done' ? 'page' : null">Done</a>
+      <a href="#/" data-m-ex:.aria-current@_filter^is.all^if.page>All</a>
+      <a href="#/active" data-m-ex:.aria-current@_filter^is.active^if.page>Active</a>
+      <a href="#/done" data-m-ex:.aria-current@_filter^is.done^if.page>Done</a>
     </nav>
   </main>
 

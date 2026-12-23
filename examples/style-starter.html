@@ -242,11 +242,11 @@
                 <button type="button" class="btn sm soft" id="harmonize-btn" hidden data-m-sh^hidden@style="!dmStyle.diagnose(val).ok" data-m-ex:style@.click="dmStyle.harmonize(dm.style)">Harmonize hints</button>
               </div>
               <div class="profile-grid" role="group" aria-label="Empathetic mood profiles">
-                <button type="button" class="profile-card" id="prof-balanced" data-m-ex:.aria-pressed@style="((val && val.profile) || 'balanced') === 'balanced' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'balanced')"><strong>Balanced</strong><small>Everyday studio</small></button>
-                <button type="button" class="profile-card" id="prof-focused" data-m-ex:.aria-pressed@style="(val && val.profile) === 'focused' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'focused')"><strong>Focus</strong><small>Compact · crisp</small></button>
-                <button type="button" class="profile-card" id="prof-calm" data-m-ex:.aria-pressed@style="(val && val.profile) === 'calm' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'calm')"><strong>Calm</strong><small>Low-glare · spa</small></button>
-                <button type="button" class="profile-card" id="prof-editorial" data-m-ex:.aria-pressed@style="(val && val.profile) === 'editorial' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'editorial')"><strong>Editorial</strong><small>Warm paper · 62ch</small></button>
-                <button type="button" class="profile-card" id="prof-clarity" data-m-ex:.aria-pressed@style="(val && val.profile) === 'clarity' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'clarity')"><strong>Clarity</strong><small>High-contrast · still</small></button>
+                <button type="button" class="profile-card" id="prof-balanced" data-m-ex:.aria-pressed@style.profile^else.balanced^is.balanced^str data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'balanced')"><strong>Balanced</strong><small>Everyday studio</small></button>
+                <button type="button" class="profile-card" id="prof-focused" data-m-ex:.aria-pressed@style.profile^is.focused^str data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'focused')"><strong>Focus</strong><small>Compact · crisp</small></button>
+                <button type="button" class="profile-card" id="prof-calm" data-m-ex:.aria-pressed@style.profile^is.calm^str data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'calm')"><strong>Calm</strong><small>Low-glare · spa</small></button>
+                <button type="button" class="profile-card" id="prof-editorial" data-m-ex:.aria-pressed@style.profile^is.editorial^str data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'editorial')"><strong>Editorial</strong><small>Warm paper · 62ch</small></button>
+                <button type="button" class="profile-card" id="prof-clarity" data-m-ex:.aria-pressed@style.profile^is.clarity^str data-m-ex:style@.click="dmStyle.applyProfile(dm.style, 'clarity')"><strong>Clarity</strong><small>High-contrast · still</small></button>
               </div>
             </div>
 
@@ -254,24 +254,24 @@
               <div class="stack-2">
                 <span class="dim xs">Polarity</span>
                 <div class="seg-group" role="group" aria-label="Theme polarity">
-                  <button type="button" class="seg-btn" id="mode-auto" data-m-ex:.aria-pressed@style="(val && val.mode) === 'auto' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'auto' })">◑ Auto</button>
-                  <button type="button" class="seg-btn" id="mode-light" data-m-ex:.aria-pressed@style="((val && val.mode) || 'light') === 'light' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'light' })">☀ Light</button>
-                  <button type="button" class="seg-btn" id="mode-dark" data-m-ex:.aria-pressed@style="(val && val.mode) === 'dark' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'dark' })">☾ Dark</button>
+                  <button type="button" class="seg-btn" id="mode-auto" data-m-ex:.aria-pressed@style.mode^is.auto^str data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'auto' })">◑ Auto</button>
+                  <button type="button" class="seg-btn" id="mode-light" data-m-ex:.aria-pressed@style.mode^else.light^is.light^str data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'light' })">☀ Light</button>
+                  <button type="button" class="seg-btn" id="mode-dark" data-m-ex:.aria-pressed@style.mode^is.dark^str data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { mode: 'dark' })">☾ Dark</button>
                 </div>
               </div>
               <div class="stack-2">
                 <span class="dim xs">Density</span>
                 <div class="seg-group" role="group" aria-label="Spacing density">
-                  <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style="(val && val.density) === 'compact' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'compact' })">Compact</button>
-                  <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style="((val && val.density) || 'comfortable') === 'comfortable' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'comfortable' })">Balanced</button>
-                  <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style="(val && val.density) === 'spacious' ? 'true' : 'false'" data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'spacious' })">Spacious</button>
+                  <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style.density^is.compact^str data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'compact' })">Compact</button>
+                  <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style.density^else.comfortable^is.comfortable^str data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'comfortable' })">Balanced</button>
+                  <button type="button" class="seg-btn" data-m-ex:.aria-pressed@style.density^is.spacious^str data-m-ex:style@.click="dmStyle.patchMeta(dm.style, { density: 'spacious' })">Spacious</button>
                 </div>
               </div>
             </div>
 
             <div class="control-grid">
               <label class="field"><span>Contrast Comfort</span>
-                <select id="contrast-select" data-m-ex:.value@style="(val && val.contrast) || 'balanced'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { contrast: val })">
+                <select id="contrast-select" data-m-ex:.value@style.contrast^else.balanced data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { contrast: val })">
                   <option value="soft">Soft (Glare-free)</option>
                   <option value="balanced">Balanced (Standard)</option>
                   <option value="high">High Clarity</option>
@@ -279,7 +279,7 @@
               </label>
 
               <label class="field"><span>Neutral Atmosphere</span>
-                <select id="neutral-select" data-m-ex:.value@style="(val && val.neutral) || 'auto'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { neutral: val })">
+                <select id="neutral-select" data-m-ex:.value@style.neutral^else.auto data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { neutral: val })">
                   <option value="auto">Auto (Safe Radix Anchor)</option>
                   <option value="warm">Warm Paper</option>
                   <option value="cool">Cool Slate</option>
@@ -289,7 +289,7 @@
               </label>
 
               <label class="field"><span>Surface Materiality</span>
-                <select id="surface-select" data-m-ex:.value@style="(val && val.surface) || 'elevated'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { surface: val })">
+                <select id="surface-select" data-m-ex:.value@style.surface^else.elevated data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { surface: val })">
                   <option value="flat">Flat (Crisp Hairlines)</option>
                   <option value="layered">Layered (Soft Tonal)</option>
                   <option value="elevated">Elevated (Shadows)</option>
@@ -298,7 +298,7 @@
               </label>
 
               <label class="field"><span>Motion Temperament</span>
-                <select id="motion-select" data-m-ex:.value@style="(val && val.motion) || 'balanced'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { motion: val })">
+                <select id="motion-select" data-m-ex:.value@style.motion^else.balanced data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { motion: val })">
                   <option value="snappy">Snappy (0.65×)</option>
                   <option value="balanced">Balanced (1.0×)</option>
                   <option value="serene">Serene (1.5×)</option>
@@ -307,7 +307,7 @@
               </label>
 
               <label class="field"><span>Color Harmony</span>
-                <select id="harmony-select" data-m-ex:.value@style="(val && val.harmony) || 'auto'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { harmony: val })">
+                <select id="harmony-select" data-m-ex:.value@style.harmony^else.auto data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { harmony: val })">
                   <option value="auto">Auto (Image-guided)</option>
                   <option value="analogous">Analogous (±32°)</option>
                   <option value="complementary">Complementary (+180°)</option>
@@ -318,7 +318,7 @@
               </label>
 
               <label class="field"><span>Typography Pairing</span>
-                <select id="font-select" data-m-ex:.value@style="(val && val.fontPair) || 'studio'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { fontPair: val })">
+                <select id="font-select" data-m-ex:.value@style.font-pair^else.studio data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { fontPair: val })">
                   <option value="studio">Studio Sans</option>
                   <option value="editorial">Editorial Serif</option>
                   <option value="technical">Technical Mono</option>
@@ -328,16 +328,16 @@
 
               <label class="field">
                 <span class="field-val"><span>Color Energy</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
-                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style="String((val && val.vividness) || 1)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
+                <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style.vividness^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
               </label>
 
               <label class="field">
                 <span class="field-val"><span>Text Size</span><code data-m-ex:.@style="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span>
-                <input id="scale-range" type="range" min="0.88" max="1.22" step="0.02" data-m-ex:.value@style="String((val && val.textScale) || 1)" data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { textScale: +val })">
+                <input id="scale-range" type="range" min="0.88" max="1.22" step="0.02" data-m-ex:.value@style.text-scale^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { textScale: +val })">
               </label>
 
               <label class="field"><span>Corner Geometry</span>
-                <select id="radius-select" data-m-ex:.value@style="(val && val.radiusPreset) || 'soft'" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { radiusPreset: val })">
+                <select id="radius-select" data-m-ex:.value@style.radius-preset^else.soft data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { radiusPreset: val })">
                   <option value="sharp">Sharp (0rem)</option>
                   <option value="refined">Refined (0.375–0.9rem)</option>
                   <option value="soft">Soft (0.5–1.25rem)</option>
@@ -350,7 +350,7 @@
                   <input id="seed-color-picker" class="seed-swatch" type="color" aria-label="Primary seed color"
                     data-m-ex:.value@style="dmStyle.oklchToHex(val && val.toneAccent) || '#3b82f6'"
                     data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { toneAccent: dmStyle.hexToOklch(val) })">
-                  <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style="(val && val.toneAccent) || ''" data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
+                  <input type="text" aria-label="Primary seed OKLCH" data-m-ex:.value@style.tone-accent^else. data-m-ex:style@.change="dmStyle.patchMeta(dm.style, { toneAccent: val })">
                 </div>
               </div>
             </div>
@@ -565,8 +565,8 @@
           </div>
           <div class="row-wrap">
             <div class="seg-group" role="group" aria-label="Export CSS mode">
-              <button type="button" class="seg-btn" id="export-single-btn" data-m-ex:.aria-pressed="dm.exportDual ? 'false' : 'true'" data-m-ex:export-dual@.click^false>Active mode</button>
-              <button type="button" class="seg-btn" id="export-dual-btn" data-m-ex:.aria-pressed="dm.exportDual ? 'true' : 'false'" data-m-ex:export-dual@.click^true>Dual light-dark()</button>
+              <button type="button" class="seg-btn" id="export-single-btn" data-m-ex:.aria-pressed@export-dual^!is.true^str data-m-ex:export-dual@.click^false>Active mode</button>
+              <button type="button" class="seg-btn" id="export-dual-btn" data-m-ex:.aria-pressed@export-dual^is.true^str data-m-ex:export-dual@.click^true>Dual light-dark()</button>
             </div>
             <button type="button" class="btn primary" id="copy-css-btn">Copy :root CSS</button>
             <button type="button" class="btn" id="import-css-btn" data-m-ex:style@.click="dmStyle.promptImport(dm.style)">Import JSON / CSS</button>

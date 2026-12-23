@@ -48,7 +48,7 @@
         <tbody id="top-rows"><tr><td colspan="3" style="color:var(--muted)">Loading…</td></tr></tbody>
       </table>
     </div>
-    <p>Health: <output data-m-get^json:health@_init@_interval.5000="/api/health" data-m-ex:.="dm.health?.status ?? '…'"></output></p>
+    <p>Health: <output data-m-get^json:health@_init@_interval.5000="/api/health" data-m-ex:.@health.status^else.…></output></p>
   </main>
 
   <script src="./nav.js"></script>

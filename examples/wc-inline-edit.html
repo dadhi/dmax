@@ -21,10 +21,10 @@
 </head>
 <body>
   <template data-m-wc^no-children="dm-inline-edit" data-m-wc-props="value name">
-    <button type="button" class="inline-trigger" data-m-sh^hidden="!wc.editing" data-m-ex:.="wc.value"
+    <button type="button" class="inline-trigger" data-m-sh^hidden@!_wc.editing data-m-ex:.@_wc.value
             data-m-ex:_wc.editing@.dblclick^true
             data-m-ex:_wc.editing@.keydown="(detail.key === 'Enter' || detail.key === ' ') ? (detail.preventDefault(), true) : wc.editing"></button>
-    <input hidden aria-label="Name" data-m-sh^hidden="wc.editing" data-m-ex:.name="wc.name"
+    <input hidden aria-label="Name" data-m-sh^hidden@_wc.editing data-m-ex:.name@_wc.name
            data-m-ex:.value@_wc.editing="wc.value"
            data-m-ex@_wc.editing="val && (el.defaultValue = wc.value, queueMicrotask(() => el.focus()))"
            data-m-ex@.keydown="!detail.isComposing && detail.keyCode !== 229 && (detail.key === 'Escape' && (el.value = wc.value), /^(Enter|Escape)$/.test(detail.key) && (detail.preventDefault(), el.blur(), el.previousElementSibling.focus()))"
@@ -48,7 +48,7 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
     const items = [['Blue mug', 12], ['Wool scarf', 5], ['Desk lamp', 8], ['Notebook', 30]].map(([title, qty], i) => ({ id: i + 7, title, qty }))
     // the host element has no children: ^no-children keeps the ones the template made
-    const li = (it) => `<li id="item-${it.id}"><form data-m-si:_wc='{}' data-m-patch^form^stat._wc.save@.change="/api/items/${it.id}" data-m-ex:.aria-busy="wc.save?.busy ? 'true' : null"><dm-inline-edit name="title" value="${esc(it.title)}"></dm-inline-edit><span>${it.qty} in stock</span></form></li>`
+    const li = (it) => `<li id="item-${it.id}"><form data-m-si:_wc='{}' data-m-patch^form^stat._wc.save@.change="/api/items/${it.id}" data-m-ex:.aria-busy@_wc.save.busy^if.true><dm-inline-edit name="title" value="${esc(it.title)}"></dm-inline-edit><span>${it.qty} in stock</span></form></li>`
 
     const routes = [
       ['GET', /\/api\/items$/, () => sse('dm-element', `<ul id="items" class="card">${items.map(li).join('')}</ul>`)],

@@ -33,7 +33,7 @@
 
       <!-- the ticks below are ordinary checkboxes tied to this form by form="bulk". The form resets itself when the answer completes, so no tick outlives its request -->
       <form id="bulk" data-m-put^form^stat._bulk@.submit^prevent="/api/contacts/status"
-            data-m-ex@_bulk.complete="val && el.reset()">
+            data-m-ex:.reset@_bulk.complete^eq.true>
         <fieldset data-m-ex:.disabled@_bulk.busy>
           <select name="status" aria-label="New status"><option>active</option><option>inactive</option></select>
           <button type="submit" class="primary">Apply to selected</button>

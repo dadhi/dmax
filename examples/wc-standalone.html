@@ -87,9 +87,9 @@
         @media (prefers-reduced-motion: reduce) { button { transition: none; } }
       </style>
       <button type="button"
-        data-m-cl+copied="wc.copied === 'ok'"
+        data-m-cl+copied@_wc.copied^is.ok
         data-m-ex@.click="const h = el.getRootNode().host; (navigator.clipboard?.writeText ? navigator.clipboard.writeText(wc.text || '').then(() => 'ok', () => 'err') : Promise.resolve('err')).then((s) => { dmSetHost(h, 'copied', s); setTimeout(() => dmSetHost(h, 'copied', ''), wc.resetMs || 1200) })">
-        <span data-m-sh^hidden="!wc.copied"><slot>Copy</slot></span><span data-m-sh^hidden="wc.copied === 'ok'">✓ Copied!</span><span data-m-sh^hidden="wc.copied === 'err'">Copy unavailable</span>
+        <span data-m-sh^hidden@!_wc.copied><slot>Copy</slot></span><span data-m-sh^hidden@_wc.copied^is.ok>✓ Copied!</span><span data-m-sh^hidden@_wc.copied^is.err>Copy unavailable</span>
       </button>
     </template>
 
@@ -121,7 +121,7 @@
             button { font: inherit; min-block-size: var(--hit-min, 34px); padding: .3rem .7rem; border-radius: var(--radius-1, .45rem); border: var(--line-1, 1px) solid var(--line-strong, oklch(70% .09 150)); background: var(--surface-1, #fff); color: var(--ink, inherit); cursor: pointer; }
           </style>
           <div class="dsd">
-            <span>Server-rendered DSD shadow tree · votes: <strong data-m-ex:.="wc.votes">7</strong></span>
+            <span>Server-rendered DSD shadow tree · votes: <strong data-m-ex:.@_wc.votes>7</strong></span>
             <button type="button" data-m-ex:_wc.votes^inc@.click>+1 Vote</button>
           </div>
         </template>
@@ -145,7 +145,7 @@
         <button type="submit" class="primary">Inspect FormData</button>
         <button type="reset">Reset form</button>
       </form>
-      <pre data-m-ex:.="dm.formOut"></pre>
+      <pre data-m-ex:.@form-out></pre>
     </section>
 
     <!-- 5. Why we intentionally skip Tier 3 -->
@@ -185,12 +185,12 @@
         <strong>Zero-WC scoped row demo (plain HTML + <code>data-m-si:_wc</code> + <code>data-m-sh^hidden</code>):</strong>
         <div class="row" style="margin-top:.45rem">
           <div data-m-si:_wc='{"open":false}' class="row">
-            <button type="button" data-m-ex:_wc.open^toggle@.click data-m-ex:.aria-expanded="String(!!wc.open)" data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
-            <span data-m-sh^hidden="wc.open" class="pill reveal">Row A details (no custom element!)</span>
+            <button type="button" data-m-ex:_wc.open^toggle@.click data-m-ex:.aria-expanded@_wc.open^bool^str data-m-ex:.="wc.open ? 'Hide row A' : 'Show row A'"></button>
+            <span data-m-sh^hidden@_wc.open class="pill reveal">Row A details (no custom element!)</span>
           </div>
           <div data-m-si:_wc='{"open":false}' class="row">
-            <button type="button" data-m-ex:_wc.open^toggle@.click data-m-ex:.aria-expanded="String(!!wc.open)" data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
-            <span data-m-sh^hidden="wc.open" class="pill reveal">Row B details (independent!)</span>
+            <button type="button" data-m-ex:_wc.open^toggle@.click data-m-ex:.aria-expanded@_wc.open^bool^str data-m-ex:.="wc.open ? 'Hide row B' : 'Show row B'"></button>
+            <span data-m-sh^hidden@_wc.open class="pill reveal">Row B details (independent!)</span>
           </div>
         </div>
       </div>

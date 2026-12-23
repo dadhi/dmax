@@ -89,7 +89,7 @@
       let root = d < 0 ? (p == 0 ? name : name.slice(p)) : name.slice(p, d)
       if (root) root = toName(root, 1)
       const tail = d < 0 || d + 1 >= l ? '' : name.slice(d + 1)
-      if (root === 'const' || root === 'persist' || root === 'sel' || root === M_SEL_ALL || ((root === 'inc' || root === 'dec') && /^\d+\.\d+$/.test(tail))) return mkMod(not, root, tail)
+      if (root === 'const' || root === 'persist' || root === 'sel' || root === M_SEL_ALL || root === 'is' || root === 'if' || root === 'else' || (root === 'toggle' && tail) || ((root === 'inc' || root === 'dec') && /^\d+\.\d+$/.test(tail))) return mkMod(not, root, tail)
       if (root === 'pr') return logErr('^pr removed, use ^ ^ev ^el ^si:', name, dKey), null
       if (root === M_ATTRS) {
         if (!tail || tail[0] !== ID) return mkMod(not, root, { r: '', v: tail })
@@ -173,7 +173,7 @@
       const end = exprEnd(val), body = end < 0 ? val : `return(${val.slice(0, end)}\n)`
       return `try{ ${body} }catch(e){ console.error('[dmax]','eval:',e.message,${JSON.stringify(val)}); return }`
     }
-    const RE_NUM = /^-?\d+(?:\.\d+)?$/
+    const RE_NUM = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/
     const idValFn = (a, b, c, v) => v
     const M_CONSTS = assign(noProto(), { null: null, true: true, false: false, undefined: undefined })
     const tryFastFn = (() => {
@@ -469,7 +469,8 @@
     const samePath = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
 
     const SI_CHANGED_ANY = 0, SI_CHANGED_WITH_SHAPE = 1, SI_CHANGED_SHAPE_ONLY = 2
-    const MV_UNIV = 0, MV_SI = 1, MV_EV = 2, MV_ATTRS = 3, MV_SEL = 4, MV_SEL_ALL = 5, MV_EL = 6, MV_CONST = 7
+    const MV_UNIV = 0, MV_SI = 1, MV_EV = 2, MV_ATTRS = 3, MV_SEL = 4, MV_SEL_ALL = 5, MV_EL = 6, MV_CONST = 7, MV_IS = 8, MV_IF = 9, MV_ELSE = 10
+    const parseLit = (s) => (s = s == null ? '' : '' + s) in M_CONSTS ? M_CONSTS[s] : RE_NUM.test(s) ? +s : s
     const MF_ONCE = 1, MF_ALWAYS = 2, MF_PREVENT = 4, MF_NUM = 8, MF_RW = 16, MF_RAF = 32, MF_STR = 64, MF_BOOL = 128
     const compileTrMods = (tr, globMods) => compileMods(tr, tr.mods.length ? tr.mods : globMods)
     const modPath = (x) => x == null ? NIL : x.kind ? x.root ? x.path?.length ? [x.root, ...x.path] : [x.root] : x.path || NIL : isArr(x) ? x : [x]
@@ -489,7 +490,8 @@
         else if (r === M_ATTRS) rm.push({ s: MV_ATTRS, r: m.path?.r || '', v: m.path?.v || '' })
         else if (r === 'sel' || r === M_SEL_ALL) rm.push({ s: r === 'sel' ? MV_SEL : MV_SEL_ALL, v: m.path || '' })
         else if (r === 'si' || r === 'ev' || r === M_UNIV) rm.push({ s: r === 'si' ? MV_SI : r === 'ev' ? MV_EV : MV_UNIV, v: modPath(m.path) })
-        else if (r === 'const') { const raw = m.path == null ? '' : '' + m.path; rm.push({ s: MV_CONST, v: raw in M_CONSTS ? M_CONSTS[raw] : /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(raw) ? +raw : raw }) }
+        else if (r === 'const') rm.push({ s: MV_CONST, v: parseLit(m.path) })
+        else if (r === 'is' || r === 'if' || r === 'else') rm.push({ s: r === 'is' ? MV_IS : r === 'if' ? MV_IF : MV_ELSE, v: parseLit(m.path), n: !!m.not })
         else if (r === M_JSOS) j = m.path ?? 2
         else if (!isTimer && r === M_DEBOUNCE) d = +(resolveMPathVal(m.path) ?? 500) || 500
         else if (!isTimer && r === M_THROTTLE) t = +(resolveMPathVal(m.path) ?? 500) || 500
@@ -651,7 +653,7 @@
     const combineActResult = (prev, next, wm, host) => {
       const mode = wm?.root || wm
       if (mode === 'merge') return mergeActVals(prev, next)
-      if (mode === 'toggle') return !prev
+      if (mode === 'toggle') { if (!wm?.path) return !prev; const vs = ('' + wm.path).split(DOT).map(parseLit); return vs[(vs.findIndex((x) => x == prev) + 1) % vs.length] }
       if (mode === 'inc' || mode === 'dec') { const st = wm?.path != null ? (+resolveMPathVal(wm.path, host) || 0) : 1; return (+prev || 0) + (mode === 'inc' ? st : -st) }
       if (mode === 'append' || mode === 'prepend') {
         if (isArr(prev) && isArr(next)) return mode === 'append' ? prev.concat(next) : next.concat(prev)
@@ -743,6 +745,7 @@
         else if (rm.s === MV_SEL_ALL) val = dmSelAll(rm.v, getQueryRoot(readEl))
         else if (rm.s === MV_EL) { const el = rm.r ? (dmEl(rm.r) || readEl) : readEl; val = rm.v.length ? getElPrVal(el, rm.v) : el }
         else if (rm.s === MV_ATTRS) val = isArr(val) ? val.map(e => getAttrs(e, rm.v)) : getAttrs(val, rm.v)
+        else if (rm.s >= MV_IS) val = rm.s === MV_IS ? (val == rm.v) !== rm.n : rm.s === MV_IF ? ((!!val !== rm.n) ? rm.v : null) : val == null || val === '' ? rm.v : val
         else if (rm.s === MV_UNIV && rm.v.length) { const first = getElPrVal(val, [rm.v[0]]); val = rm.v.length > 1 ? getPrVal(first, rm.v, rm.v.length - 1, 1) : first }
       }
       return val
