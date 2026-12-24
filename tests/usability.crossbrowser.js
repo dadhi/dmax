@@ -195,6 +195,108 @@ async function verifyPage(context, profileName, spec, base, file) {
       await page.waitForFunction(() => window.dm?.style?.profile === 'calm', null, { timeout: 2000 })
     }
 
+    // 6. High-frequency 30 Hz live stream usability (2D hover-hold + click & 3D timeline single-card click) on big-table.html
+    if (!spec.mobile && file === 'big-table.html') {
+      await page.locator('#rate-btn').click() // crank live SSE ticks to 30 Hz
+      await page.evaluate(() => window.dmTools?.open())
+      await page.waitForFunction(() => (window.dmTools?.getState()?.events?.length || 0) >= 65, null, { timeout: 6000 })
+      await page.waitForFunction(() => {
+        const sr = document.querySelector('dm-tools-host')?.shadowRoot
+        const drw = sr?.getElementById('dmt-drawer')
+        const body = sr?.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr?.getElementById('dmt-body')
+        return drw && drw.getBoundingClientRect().width > 280 && (body?.querySelectorAll('.dmt-ev-btn').length || 0) >= 30
+      }, null, { timeout: 3000 })
+
+      // Move real mouse into visible 2D Traffic list -> must freeze rows & open exact clicked event
+      const getVisRow = () => page.evaluate(() => {
+        const sr = document.querySelector('dm-tools-host').shadowRoot
+        const ifr = sr.querySelector('iframe.dmt-body-frame')
+        const body = ifr?.contentDocument?.getElementById('dmt-body') || sr.getElementById('dmt-body')
+        const ox = ifr ? ifr.getBoundingClientRect().left : 0, oy = ifr ? ifr.getBoundingClientRect().top : 0
+        const br = body.getBoundingClientRect()
+        const visBtn = [...body.querySelectorAll('.dmt-ev-btn')].reverse().find((b) => {
+          const r = b.getBoundingClientRect()
+          return r.top >= br.top + 8 && r.bottom <= br.bottom - 8 && r.width > 40
+        })
+        if (!visBtn) return null
+        const r = visBtn.getBoundingClientRect()
+        return { id: +visBtn.dataset.evId, x: ox + r.left + r.width * 0.5, y: oy + r.top + r.height * 0.5 }
+      })
+      const rowTarget = await getVisRow()
+      assert(rowTarget, `${tag}: no visible 2D traffic row to hover/click on big-table`)
+      await page.mouse.move(rowTarget.x, rowTarget.y, { steps: 3 })
+      const beforeHold = await page.evaluate(() => {
+        const sr = document.querySelector('dm-tools-host').shadowRoot
+        const body = sr.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr.getElementById('dmt-body')
+        return [...body.querySelectorAll('.dmt-ev-btn')].map((b) => +b.dataset.evId)
+      })
+      await page.waitForTimeout(450)
+      const afterHold = await page.evaluate(() => {
+        const sr = document.querySelector('dm-tools-host').shadowRoot
+        const body = sr.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr.getElementById('dmt-body')
+        return {
+          ids: [...body.querySelectorAll('.dmt-ev-btn')].map((b) => +b.dataset.evId),
+          pill: sr.getElementById('dmt-live-pill')?.textContent || ''
+        }
+      })
+      assert.deepStrictEqual(afterHold.ids, beforeHold, `${tag}: 2D traffic rows shifted while hovered at 30 Hz`)
+      assert(/\+\d+/.test(afterHold.pill), `${tag}: 2D hold pill missing pending count ("${afterHold.pill}")`)
+
+      // Click exact visible row under cursor -> must expand THAT event and stay open under 30 Hz load
+      const clickTarget = await getVisRow()
+      await page.mouse.click(clickTarget.x, clickTarget.y)
+      await page.waitForFunction((id) => {
+        const sr = document.querySelector('dm-tools-host')?.shadowRoot
+        const body = sr?.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr?.getElementById('dmt-body')
+        return !!body?.querySelector(`.dmt-ev.sel .dmt-ev-btn[data-ev-id="${id}"]`) && !!body?.querySelector('.dmt-ev.sel .dmt-ev-detail')
+      }, clickTarget.id, { timeout: 2000 })
+
+      // 3D view at 30 Hz: hover timeline -> freezes cards; real mouse click activates strictly 1 card & tray stays open
+      await page.evaluate(() => { window.dmTools.set3d(true) })
+      await page.waitForFunction(() => (document.querySelector('dm-tools-host')?.shadowRoot?.querySelectorAll('.dmt-tl-slot').length || 0) >= 10, null, { timeout: 3000 })
+      const tlPt = await page.evaluate(() => {
+        const sr = document.querySelector('dm-tools-host').shadowRoot
+        const tr = sr.getElementById('dmt-tl-track'), trR = tr.getBoundingClientRect()
+        const slots = [...tr.querySelectorAll('.dmt-tl-slot')].filter((b) => {
+          const r = b.getBoundingClientRect()
+          return r.left >= trR.left + 20 && r.right <= trR.right - 20 && r.width > 10
+        })
+        const pick = slots[Math.max(0, slots.length - 4)]
+        if (!pick) return null
+        const r = pick.getBoundingClientRect()
+        return { id: +pick.dataset.tlId, x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }
+      })
+      assert(tlPt, `${tag}: no visible 3D timeline card on big-table`)
+      await page.mouse.move(tlPt.x, tlPt.y)
+      const tlBefore = await page.evaluate(() => [...document.querySelector('dm-tools-host').shadowRoot.querySelectorAll('.dmt-tl-slot')].map((b) => +b.dataset.tlId))
+      await page.waitForTimeout(450)
+      const tlAfter = await page.evaluate(() => {
+        const sr = document.querySelector('dm-tools-host').shadowRoot
+        return {
+          ids: [...sr.querySelectorAll('.dmt-tl-slot')].map((b) => +b.dataset.tlId),
+          live: sr.getElementById('dmt-tl-last')?.textContent || ''
+        }
+      })
+      assert.deepStrictEqual(tlAfter.ids, tlBefore, `${tag}: 3D timeline cards shifted while hovered at 30 Hz`)
+      assert(/\+\d+/.test(tlAfter.live), `${tag}: 3D Live pill missing pending count ("${tlAfter.live}")`)
+
+      await page.mouse.click(tlPt.x, tlPt.y)
+      await page.waitForFunction(() => {
+        const sr = document.querySelector('dm-tools-host')?.shadowRoot
+        return sr?.querySelectorAll('.dmt-tl-slot.active').length === 1 && sr?.getElementById('dmt-tray')?.classList.contains('show')
+      }, null, { timeout: 2000 })
+      await page.waitForTimeout(400)
+      const tlRes = await page.evaluate(() => {
+        const sr = document.querySelector('dm-tools-host').shadowRoot
+        const act = [...sr.querySelectorAll('.dmt-tl-slot.active')]
+        const tray = sr.getElementById('dmt-tray')
+        return { cnt: act.length, id: act[0]?.dataset.tlId || '', trayOk: tray?.classList.contains('show') && tray.textContent.includes('#' + (act[0]?.dataset.tlId || '')) }
+      })
+      assert.strictEqual(tlRes.cnt, 1, `${tag}: clicking 3D timeline card must activate strictly 1 card, got ${tlRes.cnt}`)
+      assert(tlRes.trayOk, `${tag}: 3D inspector tray did not stay open for active card #${tlRes.id}`)
+      await page.evaluate(() => { window.dmTools.set3d(false); window.dmTools.close() })
+    }
+
     assert.deepStrictEqual(errors, [], `${tag}: browser errors: ${errors.join(' | ')}`)
   } catch (err) {
     await saveShot(page, `FAIL-${profileName}-${stem}.png`, true)

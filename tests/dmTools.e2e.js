@@ -314,6 +314,69 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(w4._downstreamCalls, 1, 'destroy preserves downstream applyDmaxPatchElements wrapper')
   assert.strictEqual(w4.document.getElementById('x').textContent, 'after-destroy')
 
+  // High-frequency burst usability: zero-move reconciliation past 60-row cap, 2D & 3D hover-hold, selected event survives maxEvents eviction
+  const domBurst = new JSDOM(`<!doctype html><body><div id="tick">0</div><script>${dmax}</script><script>${dmTools}</script></body>`, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/', virtualConsole: vc })
+  const wb = domBurst.window, db = wb.document
+  wb.TextEncoder = TextEncoder; wb.TextDecoder = TextDecoder
+  await wait(25)
+  wb.dmTools.open()
+  await wait(20)
+  const srb = db.documentElement.querySelector('dm-tools-host').shadowRoot
+  const bBody = srb.getElementById('dmt-body')
+  for (let i = 0; i < 65; i++) wb.applyDmaxPatchElements({ html: `<div id="t${i}">${i}</div>` })
+  await wait(320)
+  assert.strictEqual(bBody.querySelectorAll('.dmt-ev').length, 60, '2D traffic caps rendered DOM at 60 rows')
+  const stableRow = bBody.querySelectorAll('.dmt-ev')[20]
+  let movedExisting = false
+  const mo = new wb.MutationObserver((recs) => {
+    for (const r of recs) for (const n of r.addedNodes) if (n === stableRow) movedExisting = true
+  })
+  mo.observe(bBody, { childList: true })
+  for (let i = 65; i < 70; i++) wb.applyDmaxPatchElements({ html: `<div id="t${i}">${i}</div>` })
+  await wait(320)
+  mo.disconnect()
+  assert(bBody.contains(stableRow), 'unchanged row stays mounted when older rows evict')
+  assert.strictEqual(movedExisting, false, 'evicting top rows must not detach/re-insert unchanged rows (zero @starting-style flicker)')
+
+  // Hover-hold freezes 2D DOM rows while capture continues; clicking an event opens it in place and survives >maxEvents eviction
+  bBody.dispatchEvent(new wb.Event('pointerenter'))
+  const snapIds = [...bBody.querySelectorAll('.dmt-ev-btn')].map((b) => +b.dataset.evId)
+  for (let i = 70; i < 200; i++) wb.applyDmaxPatchElements({ html: `<div id="t${i}">${i}</div>` })
+  await wait(320)
+  const heldIds = [...bBody.querySelectorAll('.dmt-ev-btn')].map((b) => +b.dataset.evId)
+  assert.deepStrictEqual(heldIds, snapIds, 'hovering 2D traffic freezes DOM rows in place during high-rate bursts')
+  const livePill = srb.getElementById('dmt-live-pill')
+  assert(!livePill.classList.contains('hid') && /\+\d+/.test(livePill.textContent), `2D hold pill reports pending burst count, got "${livePill.textContent}"`)
+  const pickId = snapIds[5]
+  bBody.querySelector(`.dmt-ev-btn[data-ev-id="${pickId}"]`).click()
+  await wait(20)
+  assert(bBody.querySelector(`.dmt-ev-btn[data-ev-id="${pickId}"][aria-expanded="true"]`), 'clicking held event opens it in place even after eviction from ring buffer')
+  assert(bBody.querySelector('.dmt-ev.sel .dmt-ev-detail'), 'expanded detail renders from cached event payload')
+  livePill.click()
+  await wait(20)
+  assert(bBody.querySelector('.dmt-ev-btn[data-ev-id="' + wb.dmTools.getState().events[0].id + '"]'), 'clicking 2D live pill resumes and jumps to latest events')
+
+  // 3D timeline hover-hold freezes cards & keeps clicked card active without shifting
+  wb.dmTools.set3d(true)
+  await wait(30)
+  const tlDeck = srb.getElementById('dmt-tl-deck'), tlTrack = srb.getElementById('dmt-tl-track')
+  tlDeck.dispatchEvent(new wb.Event('pointerenter'))
+  const tlSnap = [...tlTrack.querySelectorAll('.dmt-tl-slot')].map((b) => +b.dataset.tlId)
+  for (let i = 200; i < 230; i++) wb.applyDmaxPatchElements({ html: `<div id="t${i}">${i}</div>` })
+  await wait(320)
+  assert.deepStrictEqual([...tlTrack.querySelectorAll('.dmt-tl-slot')].map((b) => +b.dataset.tlId), tlSnap, 'hovering 3D timeline freezes cards during high-rate bursts')
+  const tlLive = srb.getElementById('dmt-tl-last')
+  assert(!tlLive.classList.contains('hid') && /\+\d+/.test(tlLive.textContent), `3D Live pill reports pending count, got "${tlLive.textContent}"`)
+  const tlPick = tlSnap[tlSnap.length - 5]
+  tlTrack.querySelector(`.dmt-tl-slot[data-tl-id="${tlPick}"]`).click()
+  await wait(20)
+  assert.strictEqual(tlTrack.querySelectorAll('.dmt-tl-slot.active').length, 1, 'clicking one 3D timeline slot activates strictly one card')
+  assert(srb.getElementById('dmt-tray').classList.contains('show') && srb.getElementById('dmt-tray').textContent.includes('#' + tlPick), '3D inspector tray opens for the exact clicked card')
+  tlLive.click()
+  await wait(20)
+  assert(tlTrack.querySelector(`.dmt-tl-slot[data-tl-id="${wb.dmTools.getState().events[0].id}"]`), 'clicking 3D Live pill catches up to latest events')
+  wb.dmTools.destroy()
+
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))
   console.log('dmTools smoke test passed')
 })().catch((err) => {
