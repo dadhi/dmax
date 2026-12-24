@@ -38,10 +38,10 @@ jobs:
           path: test-screenshots
           if-no-files-found: ignore
 
-  # GitHub's free macOS arm64 pool can time out acquiring a runner; run on main pushes & manual dispatch so it never blocks PRs.
+  # GitHub's free macOS arm64 pool can time out after 15m acquiring a runner; run on manual dispatch only so main merges never fail on runner capacity.
   macos:
     name: macOS (Real macOS WebKit · iPhone 15 Touch)
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
