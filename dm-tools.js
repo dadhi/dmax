@@ -1282,11 +1282,14 @@
     if (bTools) { const isOp = state.open || !!popWin; bTools.classList.toggle('on', isOp); bTools.setAttribute('aria-expanded', String(isOp)); bTools.title = buildDockTooltip() }
   }
 
+  const isTrafficHovered = () => trafficHover || !!(getBodyEl()?.matches?.(':hover') || bodyFrame?.matches?.(':hover'))
+  const isTlHovered = () => tlHover || !!tlDeck?.matches?.(':hover')
+
   const updateTrafficLivePill = () => {
     const pill = $('dmt-live-pill')
     if (!pill) return
     const onTraffic = state.tab === 'traffic' && (state.open || !!popWin)
-    const held = onTraffic && evRowMap.size > 0 && (trafficHover || !!state.selectedId || !trafficPinnedEnd)
+    const held = onTraffic && evRowMap.size > 0 && (isTrafficHovered() || !!state.selectedId || !trafficPinnedEnd)
     const pending = held ? countPending(lastTrafficEvId) : 0
     const show = held && (pending > 0 || !trafficPinnedEnd || !!state.selectedId)
     pill.classList.toggle('hid', !show)
@@ -1332,7 +1335,7 @@
     const total = state.events.length, hasQ = !!state.search.trim()
     const tlFilterKey = `${state.filterKind}|${state.filterEndpoint}|${state.search}`
     const tlFilterChanged = tlFilterKey !== lastTlFilterKey
-    const tlHeld = !forceTl && !scrollToActive && !tlFilterChanged && tlSlotMap.size > 0 && (tlHover || hasScrub || !tlPinnedEnd)
+    const tlHeld = !forceTl && !scrollToActive && !tlFilterChanged && tlSlotMap.size > 0 && (isTlHovered() || hasScrub || !tlPinnedEnd)
 
     if (!total) {
       if (tlSlotMap.size || !tlTrack.querySelector('.dmt-tl-empty')) {
@@ -1553,7 +1556,7 @@
     if (state.tab === 'traffic') {
       const filterKey = `${state.filterKind}|${state.filterEndpoint}|${state.search}`
       const filterChanged = switched || filterKey !== lastTrafficKey
-      const held = !forceTraffic && !filterChanged && evRowMap.size > 0 && (trafficHover || !!state.selectedId || !trafficPinnedEnd)
+      const held = !forceTraffic && !filterChanged && evRowMap.size > 0 && (isTrafficHovered() || !!state.selectedId || !trafficPinnedEnd)
       if (held) {
         // Freeze DOM rows while hovering, inspecting an open event, or scrolled up — toggle .sel in place with zero row shift
         for (const [id, row] of evRowMap) {
@@ -1830,12 +1833,15 @@
       if (trafficPinnedEnd && !wasPinned && !trafficHover && !state.selectedId) renderTabBody()
       else updateTrafficLivePill()
     }, { passive: true })
-    bEl.addEventListener('pointerenter', () => { trafficHover = true; updateTrafficLivePill() })
-    bEl.addEventListener('pointerleave', () => {
+    const onEnter = () => { if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } }
+    const onLeave = () => {
       trafficHover = false
       if (state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
       else updateTrafficLivePill()
-    })
+    }
+    bEl.addEventListener('pointerenter', onEnter)
+    bEl.addEventListener('pointermove', onEnter, { passive: true })
+    bEl.addEventListener('pointerleave', onLeave)
   }
 
   // ---- Tier 2: Zero-script about:blank body iframe (isolated layout tree, Trusted-Types/CSP safe, auto Shadow fallback) ----
@@ -1876,6 +1882,12 @@
       else applySearchHighlight()
     }
     bodyFrame = frame
+    frame.addEventListener('pointerenter', () => { if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } })
+    frame.addEventListener('pointerleave', () => {
+      trafficHover = false
+      if (state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
+      else updateTrafficLivePill()
+    })
     frame.addEventListener('load', initFrame)
     drw.appendChild(frame)
     frameTimer = setTimeout(() => { frameTimer = 0; if (bodyFrame === frame && !frameBody) initFrame() }, 150)
@@ -2037,7 +2049,9 @@
       tlPinnedEnd = delta >= 0 && (tlTrack.scrollLeft + tlTrack.clientWidth >= tlTrack.scrollWidth - 20)
       updateTlLiveBtn()
     }, { passive: false })
-    tlDeck.addEventListener('pointerenter', () => { clearTimeout(tlLeaveTimer); tlLeaveTimer = 0; tlHover = true; updateTlLiveBtn() })
+    const onTlEnter = () => { clearTimeout(tlLeaveTimer); tlLeaveTimer = 0; if (!tlHover) { tlHover = true; updateTlLiveBtn() } }
+    tlDeck.addEventListener('pointerenter', onTlEnter)
+    tlDeck.addEventListener('pointermove', onTlEnter, { passive: true })
     tlDeck.addEventListener('pointerleave', () => {
       clearTimeout(tlLeaveTimer)
       tlLeaveTimer = setTimeout(() => { tlLeaveTimer = 0; tlHover = false; if (alive && state.mode3d && !state.scrubId && tlPinnedEnd) renderTimeline(false); else updateTlLiveBtn() }, 220)

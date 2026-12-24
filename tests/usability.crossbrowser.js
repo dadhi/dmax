@@ -202,8 +202,9 @@ async function verifyPage(context, profileName, spec, base, file) {
       await page.waitForFunction(() => (window.dmTools?.getState()?.events?.length || 0) >= 65, null, { timeout: 6000 })
       await page.waitForFunction(() => {
         const sr = document.querySelector('dm-tools-host')?.shadowRoot
+        const drw = sr?.getElementById('dmt-drawer')
         const body = sr?.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr?.getElementById('dmt-body')
-        return (body?.querySelectorAll('.dmt-ev-btn').length || 0) >= 30
+        return drw && drw.getBoundingClientRect().width > 280 && (body?.querySelectorAll('.dmt-ev-btn').length || 0) >= 30
       }, null, { timeout: 3000 })
 
       // Move real mouse into visible 2D Traffic list -> must freeze rows & open exact clicked event
@@ -223,7 +224,7 @@ async function verifyPage(context, profileName, spec, base, file) {
       })
       const rowTarget = await getVisRow()
       assert(rowTarget, `${tag}: no visible 2D traffic row to hover/click on big-table`)
-      await page.mouse.move(rowTarget.x, rowTarget.y)
+      await page.mouse.move(rowTarget.x, rowTarget.y, { steps: 3 })
       const beforeHold = await page.evaluate(() => {
         const sr = document.querySelector('dm-tools-host').shadowRoot
         const body = sr.querySelector('iframe.dmt-body-frame')?.contentDocument?.getElementById('dmt-body') || sr.getElementById('dmt-body')
