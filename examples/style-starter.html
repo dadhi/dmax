@@ -174,9 +174,6 @@
     @supports (z-index: sibling-index()) {
       .inline-demo-cells .inline-cell { background: color-mix(in oklab, var(--heat-low, #e0f2fe) calc((sibling-count() - sibling-index()) / max(1, sibling-count() - 1) * 100%), var(--heat-high, #0284c7)) !important; }
     }
-    @supports (color: contrast-color(red)) {
-      .ramp-cell { color: contrast-color(var(--cell-bg, var(--surface-1))); }
-    }
     .code-block, pre.export-code { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-1); background: var(--surface-1); border: var(--line-1) solid var(--line); box-shadow: var(--shadow-in); overflow: auto; font: 400 12px/1.55 var(--font-mono); color: var(--ink); }
     pre.export-code { background: var(--surface-2); border-radius: var(--radius-2); max-block-size: 18rem; }
 
@@ -718,15 +715,14 @@
       const PAIRS = [['Body / Canvas', '--ink', '--bg'], ['Accent Button', '--accent-on', '--accent'], ['Accent Link', '--accent-ink', '--surface-1']]
       const ROLES = [['Primary Accent', '--accent', '--accent-on'], ['Secondary', '--secondary', '--secondary-on'], ['Tertiary', '--tertiary', '--tertiary-on'], ['Success', '--good', '--good-on'], ['Warning', '--warn', '--warn-on'], ['Danger', '--bad', '--bad-on']]
 
-      const hasNativeContrast = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('color', 'contrast-color(red)')
       const updateDynamicMetrics = (vars) => {
         if (!vars) return
-        if (!hasNativeContrast) for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
+        for (const el of [neutralRamp, primaryRamp]) for (const c of el.children) c.style.color = dmStyle.bestOn(vars[c.dataset.token], 75)
         const cvdDeut = +dmStyle.cvdDeltaE(vars['--good'], vars['--bad'], 'deutan').toFixed(3)
         scorecardEl.innerHTML = PAIRS.map(([name, fg, bg]) => {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
           return `<div class="contrast-card"><span class="contrast-sample" style="background:${vars[bg]};color:${vars[fg]}">Aa</span><div class="contrast-meta"><strong>${name}</strong><span>Lc ${c.absLc} · ${c.ratio}:1</span></div><span class="pill ${c.ratio >= 4.5 ? 'good' : 'warn'}">${c.grade}</span></div>`
-        }).join('') + `<div class="contrast-card"><span class="contrast-sample" style="background:linear-gradient(135deg,${vars['--good']} 50%,${vars['--bad']} 50%);color:#fff">±</span><div class="contrast-meta"><strong>CVD Good ↔ Bad</strong><span>Deutan ΔE ${cvdDeut}</span></div><span class="pill ${cvdDeut >= 0.08 ? 'good' : 'warn'}">${cvdDeut >= 0.08 ? 'Clear' : 'Close'}</span></div>`
+        }).join('') + `<div class="contrast-card"><span class="contrast-sample" style="background:linear-gradient(135deg,${vars['--good']} 50%,${vars['--bad']} 50%);color:${vars['--good-on']}">±</span><div class="contrast-meta"><strong>CVD Good ↔ Bad</strong><span>Deutan ΔE ${cvdDeut}</span></div><span class="pill ${cvdDeut >= 0.08 ? 'good' : 'warn'}">${cvdDeut >= 0.08 ? 'Clear' : 'Close'}</span></div>`
         rolesEl.replaceChildren()
         for (const [name, bg, fg] of ROLES) {
           const c = dmStyle.contrastInfo(vars[fg], vars[bg])
