@@ -169,7 +169,7 @@
   pre { margin: .45rem 0 0; padding: .7rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); font: 400 var(--text-xs, 12.5px)/var(--leading-body, 1.55) var(--font-mono); color: var(--ink); overflow: auto; }
   pre code { padding: 0; background: none; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  button { min-block-size: var(--hit-min, 34px); padding: .35rem .75rem; border: var(--line-1, 1px) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-1); color: var(--ink); cursor: pointer; transition: border-color var(--dur-fast), background var(--dur-fast); }
+  button { min-block-size: var(--hit-min, 34px); padding: .35rem .75rem; border: var(--line-1, 1px) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-1); color: var(--ink); cursor: pointer; transition: border-color var(--dur-fast); }
   button:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-2); }
   button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-on); }
   button.primary { background: var(--accent); color: var(--accent-on); border-color: transparent; }

@@ -77,7 +77,7 @@
       .dm-ex-menu>summary::-webkit-details-marker{display:none}
       .dm-ex-drop{position:absolute;left:0;top:calc(100% + 6px);inline-size:min(20rem,calc(100vw - 3.5rem));max-block-size:min(76dvh,32rem);overflow:auto;padding:.65rem .75rem;border:var(--line-1,1px) solid var(--line,#cbd5e1);border-radius:var(--radius-2,10px);background:var(--surface-1,var(--panel,#fff));box-shadow:var(--shadow-2,0 12px 32px rgba(15,23,42,.16));display:grid;gap:.65rem;z-index:120}
       .dm-ex-drop[popover]{position:fixed;inset:3.1rem 1rem auto auto;margin:0;color:var(--ink,#1e293b);opacity:0;transition:opacity var(--dur-fast,120ms),transform var(--dur-fast,120ms),overlay var(--dur-fast,120ms),display var(--dur-fast,120ms);transition-behavior:allow-discrete}
-      .dm-ex-drop[popover]:not(:popover-open){display:none}
+      .dm-ex-drop[popover]:not(:popover-open){display:none;pointer-events:none}
       .dm-ex-drop[popover]:popover-open{opacity:1;transform:none}
       @media (prefers-reduced-motion:no-preference){.dm-ex-btn{transition:border-color var(--dur-fast,120ms),transform var(--dur-fast,120ms)}.dm-ex-btn:active{transform:scale(.97)}.dm-ex-drop[popover]{transform-origin:top left;transform:translateY(-4px) scale(.98)}@starting-style{.dm-ex-drop[popover]:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}}
       @media (prefers-reduced-motion:reduce){.dm-ex-nav::after,.dm-ex-drop[popover]{transition:none}}
