@@ -736,6 +736,15 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert(layeredCss.includes('--syn-kw: light-dark(') && layeredCss.includes('--syn-str: light-dark('), 'dual export emits light-dark() pairs for --syn-* tokens')
   assert(layeredCss.trim().endsWith('*/'), 'layered dual export preserves trailing semantic recipe comment')
 
+  // 9) diagnose() memoization returns cached object on identical inputs and invalidates on harmony/crispness/tone changes
+  const baseDiagIn = window.dmStyle.applyProfile(window.dmStyle.initVals(), 'calm')
+  const d1 = window.dmStyle.diagnose(baseDiagIn)
+  const d2 = window.dmStyle.diagnose(baseDiagIn)
+  assert.strictEqual(d1, d2, 'diagnose() returns cached result on repeated identical input')
+  const d3 = window.dmStyle.diagnose({ ...baseDiagIn, harmony: 'triadic' })
+  assert.notStrictEqual(d3, d1, 'diagnose() invalidates cache when harmony changes')
+  assert(d3.drift.some((x) => x.id === 'mood-harmony'), 'invalidated diagnose() reports mood-harmony drift')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)
