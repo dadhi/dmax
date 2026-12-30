@@ -18,8 +18,14 @@
   const isDarkMode = (m, bgL) => m === 'dark' || (m === 'auto' ? sysDark() : m !== 'light' && bgL < 0.48)
   const styleProbe = () => globalThis.dmStyleProbe || (globalThis.dmStyleProbe = document.body.appendChild(Object.assign(document.createElement('span'), { hidden: true })))
 
-  // ---- Pure OKLCH <-> sRGB math with perceptual chroma gamut mapping ----
-  const srgbToLin = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  // ---- Pure OKLCH <-> sRGB/Display-P3 math with zero-alloc perceptual chroma gamut mapping ----
+  const SRGB_LIN = new Float64Array(256), APCA_POW = new Float64Array(256)
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255
+    SRGB_LIN[i] = x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+    APCA_POW[i] = x ** 2.4
+  }
+  const srgbToLin = (c) => (c >= 0 && c <= 255 && (c | 0) === c) ? SRGB_LIN[c] : ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
   const linToSrgb = (x) => x <= 0.0031308 ? 12.92 * x : 1.055 * (x ** (1 / 2.4)) - 0.055
 
   const rgbToOklab = (r, g, b) => {
@@ -39,36 +45,44 @@
     return { L: clamp(L, 0, 1), C, H: C < 1e-4 ? 0 : wrapHue(Math.atan2(bb, a) * 180 / Math.PI) }
   }
 
-  const oklabToLinRgb = (L, a, b) => {
-    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
-    return [
-      +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
-    ]
+  const inGamut = (L, a, b, p3) => {
+    const l0 = L + 0.3963377774 * a + 0.2158037573 * b, m0 = L - 0.1055613458 * a - 0.0638541728 * b, s0 = L - 0.0894841775 * a - 1.2914855480 * b
+    const l = l0 * l0 * l0, m = m0 * m0 * m0, s = s0 * s0 * s0
+    const r = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    const bl = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    if (!p3) return r >= -1e-4 && r <= 1.0001 && g >= -1e-4 && g <= 1.0001 && bl >= -1e-4 && bl <= 1.0001
+    // Linear sRGB -> Linear Display P3 (CSS Color 4)
+    const pr = 0.8224621 * r + 0.1775380 * g, pg = 0.0331941 * r + 0.9668058 * g, pb = 0.0170827 * r + 0.0723974 * g + 0.9105199 * bl
+    return pr >= -1e-4 && pr <= 1.0001 && pg >= -1e-4 && pg <= 1.0001 && pb >= -1e-4 && pb <= 1.0001
   }
 
-  const inSrgbGamut = (lin) => lin.every((v) => v >= -1e-4 && v <= 1.0001)
-
-  const clampChroma = (L, C, H) => {
+  const clampChroma = (L, C, H, p3 = false) => {
     L = clamp(L, 0, 1); C = Math.max(0, C)
     if (C < 1e-4) return 0
     const rad = H * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad)
-    if (inSrgbGamut(oklabToLinRgb(L, C * cos, C * sin))) return C
+    if (inGamut(L, C * cos, C * sin, p3)) return C
     let lo = 0, hi = C
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 12; i++) {
       const mid = (lo + hi) * 0.5
-      if (inSrgbGamut(oklabToLinRgb(L, mid * cos, mid * sin))) lo = mid; else hi = mid
+      if (inGamut(L, mid * cos, mid * sin, p3)) lo = mid; else hi = mid
     }
     return lo
   }
+  const clampChromaP3 = (L, C, H) => clampChroma(L, C, H, true)
 
   const oklchToRgb = (L, C, H) => {
-    L = clamp(L, 0, 1); const cc = clampChroma(L, C, H), rad = H * Math.PI / 180
-    const lin = oklabToLinRgb(L, cc * Math.cos(rad), cc * Math.sin(rad))
-    return lin.map((x) => Math.round(clamp(linToSrgb(clamp(x, 0, 1)), 0, 1) * 255))
+    L = clamp(L, 0, 1); const cc = clampChroma(L, C, H), rad = H * Math.PI / 180, a = cc * Math.cos(rad), b = cc * Math.sin(rad)
+    const l0 = L + 0.3963377774 * a + 0.2158037573 * b, m0 = L - 0.1055613458 * a - 0.0638541728 * b, s0 = L - 0.0894841775 * a - 1.2914855480 * b
+    const l = l0 * l0 * l0, m = m0 * m0 * m0, s = s0 * s0 * s0
+    const r = +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+    const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+    const bl = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    return [
+      Math.round(clamp(linToSrgb(clamp(r, 0, 1)), 0, 1) * 255),
+      Math.round(clamp(linToSrgb(clamp(g, 0, 1)), 0, 1) * 255),
+      Math.round(clamp(linToSrgb(clamp(bl, 0, 1)), 0, 1) * 255)
+    ]
   }
 
   // Machado (2009) s=1.0 linear-sRGB CVD simulation matrices + OKLab perceptual distance
@@ -170,7 +184,8 @@
   }
 
   // ---- Real APCA-W3 (0.0.98G-4g) + WCAG 2.1 contrast calculation ----
-  const apcaY = (rgb) => 0.2126729 * ((rgb[0] / 255) ** 2.4) + 0.7151522 * ((rgb[1] / 255) ** 2.4) + 0.0721750 * ((rgb[2] / 255) ** 2.4)
+  const apcaPow = (c) => (c >= 0 && c <= 255 && (c | 0) === c) ? APCA_POW[c] : (c / 255) ** 2.4
+  const apcaY = (rgb) => 0.2126729 * apcaPow(rgb[0]) + 0.7151522 * apcaPow(rgb[1]) + 0.0721750 * apcaPow(rgb[2])
   const apcaSoftClamp = (y) => y > 0.022 ? y : y + (0.022 - y) ** 1.414
 
   const apcaLc = (fgRgb, bgRgb) => {
@@ -683,8 +698,10 @@
     const scTxt = (r) => ts === 1 ? `${r}rem` : `calc(${r}rem * var(--text-scale, 1))`
     const vars = { ...colorVars }
     for (let i = 1; i <= 6; i++) vars[`--sp-${i}`] = (v[`space${i}`] != null ? v[`space${i}`] : defs[i - 1].val) + 'rem'
+    const cornerShape = v.radiusPreset === 'sharp' ? 'bevel' : v.radiusPreset === 'pill' ? 'squircle' : v.radiusPreset === 'soft' ? 'superellipse(1.25)' : 'round'
     return Object.assign(vars, {
       '--surface-alpha': String(S.alpha), '--surface-blur': S.blur + 'px',
+      '--corner-shape': cornerShape,
       '--shadow-in': sc === 0 ? 'none' : dark
         ? `inset 0 1px 2px ${shCol(5, 0.01, 0.55)}, inset 0 0 0 1px oklch(100% 0 0 / ${+(0.04 * sc).toFixed(3)})`
         : `inset 0 1px 2px ${shCol(20, 0.02, 0.10)}, inset 0 0 0 1px ${shCol(20, 0.02, 0.05)}`,
@@ -883,6 +900,22 @@
     `\n@media (pointer: coarse) {\n  ${sel} { --hit-min: max(var(--hit-min, 34px), 44px); }\n}`
   ].join('')
 
+  const P3_ROLE_KEYS = ['--accent', '--secondary', '--tertiary', '--good', '--warn', '--bad']
+  const buildP3MediaCss = (sel, vars) => {
+    const out = []
+    for (const k of P3_ROLE_KEYS) {
+      const p = parseOklch(vars[k])
+      if (!p || p.C < 0.02) continue
+      const cP3 = clampChroma(p.L, p.C * 1.22, p.H, true)
+      if (cP3 > p.C + 0.008) out.push(`    ${k}: ${formatOklch(p.L, cP3, p.H)};`)
+    }
+    return out.length ? `\n@media (color-gamut: p3) {\n  ${sel} {\n${out.join('\n')}\n  }\n}` : ''
+  }
+  const TRANSITION_PROPS = ['--bg', '--s1', '--s2', '--ink', '--accent', '--accent-on']
+  const buildPropertyCss = (vars) => TRANSITION_PROPS.filter((k) => vars[k]).map((k) =>
+    `@property ${k} {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: ${vars[k]};\n}`
+  ).join('\n')
+
   const exportCss = (vals, list = dmStyle.defs, opts) => {
     const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
     const layerName = opts && opts.layer ? String(opts.layer).trim() : ''
@@ -897,13 +930,18 @@
       const { rootVars, darkOnly } = buildDualVars(vals, list)
       const rootLines = Object.keys(rootVars).map((k) => `  ${k}: ${rootVars[k]};`)
       const darkLines = Object.keys(darkOnly).map((k) => `    ${k}: ${darkOnly[k]};`)
+      const p3Css = opts.p3 ? buildP3MediaCss(sel, valsToVars(vals, list)) : ''
+      const propHead = opts.transitions ? buildPropertyCss(valsToVars(patchMeta(vals, { mode: 'light' }), list)) + '\n' : ''
       const body = `${sel} {\n${rootLines.join('\n')}\n}`
         + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
+        + p3Css
         + (opts.empathy !== false ? empathyMediaCss(sel) : '')
-      return wrap(body) + trail
+      return propHead + wrap(body) + trail
     }
     const vars = valsToVars(vals, list)
-    return wrap(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}') + trail
+    const p3Css = opts && opts.p3 ? buildP3MediaCss(sel, vars) : ''
+    const propHead = opts && opts.transitions ? buildPropertyCss(vars) + '\n' : ''
+    return propHead + wrap(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}' + p3Css) + trail
   }
 
   const asFiniteNum = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : null }
@@ -1365,7 +1403,7 @@
     `.note{margin-top:4px;font-size:11px;color:var(--_dim)}`,
     `.contrast-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font:500 10.5px/1.25 var(--font-mono,ui-monospace,monospace);font-variant-numeric:tabular-nums;cursor:help}`,
     `.contrast-bar.sub{margin-top:7px}`,
-    `.c-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:6px;border:1px solid var(--_ln);background:var(--_bg2);color:var(--_dim);white-space:nowrap}`,
+    `.c-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:6px;border:1px solid var(--_ln);background:var(--_bg2);color:var(--_dim);white-space:nowrap;text-box-trim:trim-both;text-box-edge:cap alphabetic}`,
     `.c-pill::before{font-size:9px;line-height:1}`,
     `.c-pill[data-level="good"]{color:var(--good,#15803d);background:var(--_bg2);background:color-mix(in oklab,var(--good,#15803d) 12%,var(--_bg));border-color:var(--good,#15803d);border-color:color-mix(in oklab,var(--good,#15803d) 38%,var(--_ln))}`,
     `.c-pill[data-level="good"]::before{content:"✓"}`,
@@ -2138,7 +2176,7 @@
   const dmStyle = globalThis.dmStyle = {
     defs, panels: {}, FONT_PAIRS, HARMONIES, PROFILES, PROFILE_SCHEMES, NEUTRALS, CONTRASTS, SURFACES, MOTIONS, sampleImages,
     initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
-    oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, clampChroma, parseOklch, formatOklch,
+    oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, clampChroma, clampChromaP3, parseOklch, formatOklch,
     apcaLc, wcagRatio, contrastInfo, bestOn, cvdDeltaE, contrastBadge, contrastPart, contrastLevel, contrastHelp,
     deriveTheme, deriveSemanticVars, patchMeta, setToken, unpinToken, applyProfile, applyScheme, fitToProfile, projectToProfile,
     extractRecipe, applyPreset, diffProfile, suggestPresetName, leverLabel, diagnose, harmonize,

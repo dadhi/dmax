@@ -745,6 +745,18 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   assert.notStrictEqual(d3, d1, 'diagnose() invalidates cache when harmony changes')
   assert(d3.drift.some((x) => x.id === 'mood-harmony'), 'invalidated diagnose() reports mood-harmony drift')
 
+  // 10) Display P3 chroma gamut, --corner-shape token, and @property / @media (color-gamut: p3) CSS export
+  const srgbC = window.dmStyle.clampChroma(0.62, 0.30, 150)
+  const p3C = window.dmStyle.clampChromaP3(0.62, 0.30, 150)
+  assert(p3C > srgbC + 0.02, `Display P3 gamut allows noticeably richer chroma than sRGB at H=150 (p3=${p3C.toFixed(3)}, srgb=${srgbC.toFixed(3)})`)
+  const sharpVars = window.dmStyle.valsToVars(window.dmStyle.deriveTheme({ radiusPreset: 'sharp' }))
+  const pillVars = window.dmStyle.valsToVars(window.dmStyle.deriveTheme({ radiusPreset: 'pill' }))
+  assert.strictEqual(sharpVars['--corner-shape'], 'bevel', 'sharp preset emits --corner-shape: bevel')
+  assert.strictEqual(pillVars['--corner-shape'], 'squircle', 'pill preset emits --corner-shape: squircle')
+  const p3TransCss = window.dmStyle.exportCss(window.dmStyle.deriveTheme({ seed: 'oklch(62% 0.24 150)' }), window.dmStyle.defs, { p3: true, transitions: true })
+  assert(p3TransCss.includes('@property --accent {') && p3TransCss.includes("syntax: '<color>';"), 'exportCss({ transitions: true }) emits typed @property rules')
+  assert(p3TransCss.includes('@media (color-gamut: p3)'), 'exportCss({ p3: true }) emits Display P3 wide-gamut media override')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)
