@@ -375,6 +375,20 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   tlLive.click()
   await wait(20)
   assert(tlTrack.querySelector(`.dmt-tl-slot[data-tl-id="${wb.dmTools.getState().events[0].id}"]`), 'clicking 3D Live pill catches up to latest events')
+
+  // No-op morph detection, WebMCP-ready snapshot(), and slowTransitions()
+  const noopTarget = wb.document.createElement('div')
+  noopTarget.id = 'noop-box'
+  noopTarget.textContent = 'same'
+  wb.document.body.appendChild(noopTarget)
+  const noopBefore = wb.dmTools.snapshot().noopMorphs
+  wb.applyDmaxPatchElements({ html: '<div id="noop-box">same</div>' })
+  const snap = wb.dmTools.snapshot({ limit: 5 })
+  assert.strictEqual(snap.noopMorphs, noopBefore + 1, 'identical outer morph increments noopMorphs counter')
+  assert(snap.topChurn.some((c) => c.selector === '#noop-box' && c.noop >= 1), 'snapshot().topChurn reports no-op morph count per target')
+  assert(snap.vitals && typeof snap.vitals.cls === 'number' && Array.isArray(snap.recentEvents) && snap.recentEvents.length <= 5, 'snapshot() returns structured JSON-safe vitals and bounded recentEvents')
+  assert.strictEqual(typeof wb.dmTools.slowTransitions(0.5), 'number', 'slowTransitions() returns affected animation count')
+
   wb.dmTools.destroy()
 
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))

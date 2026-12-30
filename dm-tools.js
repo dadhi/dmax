@@ -184,9 +184,9 @@
     selectedId: 0, scrubId: 0, showRoutes: true,
     view: { ...defaultCam(), tx: 0, ty: 0, scale: 0.78, vw: 0, vh: 0, hudOpacity: 0.9, slowMo: 0.15, net: 'real', solo: false, showGhosts: true, showLanes: true, showOutlines: true, showExcerpts: false, showWcs: false, showHeat: false },
     events: [], routes: new Map(), heat: new Map(), morphTimes: [],
-    morphCount: 0, wireBytes: 0, gzipBytes: 0, gzipRawBytes: 0, fullPageEstBytes: 0,
+    morphCount: 0, noopMorphs: 0, wireBytes: 0, gzipBytes: 0, gzipRawBytes: 0, fullPageEstBytes: 0,
     lastNetCmp: null, srvPos: null, userInteracted3d: false, needFit: true,
-    fpsBase: 0, fps3d: 0, fpsLive: 0, activeSse: 0, lastLoaf: null, lastContainerPaint: null, lastIcp: null
+    fpsBase: 0, fps3d: 0, fpsLive: 0, activeSse: 0, lastLoaf: null, lastContainerPaint: null, lastIcp: null, worstInp: null, clsScore: 0, clsCount: 0
   }
 
   let nextEvId = 1, nextRouteNum = 1, lastActionEl = null, lastActionAt = 0
@@ -633,11 +633,11 @@
     anim.onfinish = () => { pathEl.remove(); const i = activeGhosts.indexOf(g); if (i >= 0) activeGhosts.splice(i, 1) }
   }
 
-  const bumpHeat = (el, sel) => {
+  const bumpHeat = (el, sel, isNoop = false) => {
     if (!el || el === doc.body || el === doc.documentElement) return
     let h = state.heat.get(el)
-    if (!h) { h = { count: 0, sel: sel || (el.id ? '#' + el.id : el.tagName.toLowerCase()), boxEl: null, _w: 0, _h: 0 }; state.heat.set(el, h) }
-    h.count++
+    if (!h) { h = { count: 0, noop: 0, sel: sel || (el.id ? '#' + el.id : el.tagName.toLowerCase()), boxEl: null, _w: 0, _h: 0 }; state.heat.set(el, h) }
+    h.count++; if (isNoop) h.noop++
     if (state.view.showHeat) syncHeatOverlays()
   }
 
@@ -650,7 +650,8 @@
       if (!el.isConnected) continue
       const box = doc.createElement('div')
       box.className = 'dmt-heat-box'; box.style.setProperty('--hc', (h.count >= 6 ? KIND_META.error : h.count >= 3 ? KIND_META.write : KIND_META.get).color)
-      box.innerHTML = `<span class="dmt-heat-tag" title="Morphed ${h.count}× — high churn may benefit from data-m-v">🔥 ${esc(h.sel)} ×${h.count}</span>`
+      const noopNote = h.noop ? ` (${h.noop} no-op)` : ''
+      box.innerHTML = `<span class="dmt-heat-tag" title="Morphed ${h.count}×${noopNote} — high churn may benefit from data-m-v">🔥 ${esc(h.sel)} ×${h.count}${noopNote}</span>`
       heatLayer.appendChild(box); h.boxEl = box
     }
     if (state.heat.size) ensureRaf()
@@ -894,15 +895,27 @@
       origHandles.applyEls = globalThis.applyDmaxPatchElements
       origHandles.wrappedEls = globalThis.applyDmaxPatchElements = (args) => {
         if (!alive) return origHandles.applyEls(args)
-        const t0 = nowMs(), out = origHandles.applyEls(args), ms = +(nowMs() - t0).toFixed(2)
         const raw = args?.html || args?.dmElements || args?.dmElement || args?.elements || ''
         const targets = extractHtmlTargets(raw, args?.selector || '')
+        const mode = (args?.mode || 'outer').toLowerCase()
+        let probeEl = null, preHtml = null
+        if (targets.length === 1 && (mode === 'outer' || mode === 'inner') && raw.length <= 65536) {
+          try { probeEl = targets[0][0] === '#' ? doc.getElementById(targets[0].slice(1)) : doc.querySelector(targets[0]); if (probeEl) preHtml = probeEl.outerHTML } catch (_) {}
+        }
+        const t0 = nowMs(), out = origHandles.applyEls(args), ms = +(nowMs() - t0).toFixed(2)
+        const isNoop = !!(probeEl && preHtml !== null && probeEl.isConnected && probeEl.outerHTML === preHtml)
+        if (isNoop) {
+          state.noopMorphs++
+          const h = state.heat.get(probeEl)
+          if (h) { h.noop = (h.noop || 0) + 1; if (state.view.showHeat) syncHeatOverlays() }
+          else bumpHeat(probeEl, targets[0], true)
+        }
         state.morphTimes.push(ms); if (state.morphTimes.length > 60) state.morphTimes.shift()
         if (targets.length) {
           const recent = state.events[0]
           const isDup = recent && recent.dir === 'in' && (Date.now() - recent.ts < 80) && recent.targets?.some((t) => targets.includes(t))
-          if (isDup) { recent.morphMs = ms; scheduleRender() }
-          else recordEvent({ dir: 'in', kind: 'morph', method: 'MORPH', url: 'direct', endpoint: '/morph/direct', bytes: utf8Len(raw), morphMs: ms, targets, excerpt: `${targets.join(', ')} (${ms}ms)`, payload: raw })
+          if (isDup) { recent.morphMs = ms; if (isNoop) recent.noop = true; scheduleRender() }
+          else recordEvent({ dir: 'in', kind: 'morph', method: 'MORPH', url: 'direct', endpoint: '/morph/direct', bytes: utf8Len(raw), morphMs: ms, noop: isNoop, targets, excerpt: `${targets.join(', ')} (${ms}ms${isNoop ? ', no-op' : ''})`, payload: raw })
         }
         return out
       }
@@ -1447,7 +1460,8 @@
     if (!shadow) return
     const lag = state.fpsLive > 0 && state.fpsLive < 55, txt = `${state.fpsLive}fps`, lf = state.lastLoaf
     const loafInfo = lf ? ` · last long frame ${lf.ms}ms${lf.src ? ' (' + lf.src + ')' : ''}` : ''
-    const tip = (state.fpsBase && state.fps3d ? `Low frame rate (${txt}) · 3D: ${state.fps3d}fps · base: ${state.fpsBase}fps` : `Low frame rate (${txt})`) + loafInfo
+    const vitalsInfo = (state.worstInp ? ` · INP ${state.worstInp.ms}ms (${state.worstInp.name})` : '') + (state.clsCount ? ` · CLS ${state.clsScore.toFixed(3)}` : '')
+    const tip = (state.fpsBase && state.fps3d ? `Low frame rate (${txt}) · 3D: ${state.fps3d}fps · base: ${state.fpsBase}fps` : `Low frame rate (${txt})`) + loafInfo + vitalsInfo
     for (const id of ['dmt-pill-lag', 'dmt-tb-lag', 'dmt-m-lag']) {
       const el = $(id); if (!el) continue
       el.classList.toggle('hid', !lag); if (lag) { el.textContent = txt; el.title = tip }
@@ -1943,7 +1957,11 @@
     }
     hostEl = doc.createElement('dm-tools-host')
     shadow = hostEl.attachShadow({ mode: 'open' })
-    shadow.innerHTML = `<style>${SHADOW_CSS}</style>`
+    let usedAdopted = false
+    if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in ShadowRoot.prototype) {
+      try { const sh = new CSSStyleSheet(); sh.replaceSync(SHADOW_CSS); shadow.adoptedStyleSheets = [sh]; usedAdopted = true } catch (_) {}
+    }
+    shadow.innerHTML = (usedAdopted ? '' : `<style>${SHADOW_CSS}</style>`)
       + `<div id="dmt-live" class="dmt-sr-only" role="status" aria-live="polite"></div>`
       + `<header class="dmt-horizon" id="dmt-horizon" aria-label="3D DevTools Control Bar">`
       + `<div class="dmt-hz-grp grow"><button type="button" class="dmt-hz-btn on" id="dmt-tb-srv" aria-pressed="true">Routes 0</button><button type="button" class="dmt-hz-btn warn dmt-hz-flt hid" id="dmt-tb-flt" data-clear-flt></button><span class="dmt-hz-sep"></span><span class="dmt-hz-item" id="dmt-tb-wire">0 B</span></div>`
@@ -2189,7 +2207,37 @@
         const last = entries[entries.length - 1]
         if (last) { state.lastIcp = { ms: Math.round(last.renderTime || last.startTime || 0) }; updateFpsBadge() }
       })
+      addObs('event', (entries) => {
+        for (const e of entries) {
+          if (!e.interactionId || e.duration < 40) continue
+          const ms = Math.round(e.duration)
+          if (!state.worstInp || ms > state.worstInp.ms) {
+            const t = e.target, tag = t?.tagName ? t.tagName.toLowerCase() + (t.id ? '#' + t.id : '') : ''
+            state.worstInp = { ms, name: e.name || 'input', target: tag }
+            updateFpsBadge()
+          }
+        }
+      })
+      addObs('layout-shift', (entries) => {
+        let bumped = false
+        for (const e of entries) {
+          if (e.hadRecentInput || !(e.value > 0)) continue
+          state.clsScore += e.value; state.clsCount++; bumped = true
+          if (state.mode3d && e.sources?.[0]?.node?.nodeType === 1) pulseTarget(e.sources[0].node, KIND_META.error.color)
+        }
+        if (bumped) updateFpsBadge()
+      })
     }
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.modelContext?.registerTool === 'function') {
+        navigator.modelContext.registerTool({
+          name: 'dmax_devtools_snapshot',
+          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, and Core Web Vitals (LoAF, INP, CLS).',
+          inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+          execute: (args) => api.snapshot(args || {})
+        })
+      }
+    } catch (_) {}
     mount()
   }
 
@@ -2238,16 +2286,36 @@
       state.events.length = 0; state.routes.clear(); state.heat.clear()
       tlSlotMap.clear(); evRowMap.clear(); routeAnchorCache.clear(); sigTargetCache.clear(); topoKey = routesStructKey = tlRenderMetaKey = chipsKey = lastTrafficKey = lastTlFilterKey = ''
       lastTrafficEvId = lastTlEvId = burstCount = 0; burstMode = false
-      state.wireBytes = state.gzipBytes = state.gzipRawBytes = state.fullPageEstBytes = state.morphCount = 0
+      state.wireBytes = state.gzipBytes = state.gzipRawBytes = state.fullPageEstBytes = state.morphCount = state.noopMorphs = 0
       state.morphTimes.length = 0; state.selectedId = state.scrubId = 0
       state.filterEndpoint = ''; state.filterKind = 'all'; state.lastNetCmp = null; trafficPinnedEnd = tlPinnedEnd = true
-      state.lastLoaf = state.lastContainerPaint = state.lastIcp = null
+      state.lastLoaf = state.lastContainerPaint = state.lastIcp = state.worstInp = null; state.clsScore = state.clsCount = 0
       clearPops(); clearRings(); scheduleRender()
     },
     replay, highlight: pulseTarget,
+    slowTransitions(rate = 0.25) {
+      const r = clamp(+rate || 0.25, 0.05, 4); let n = 0
+      for (const a of (doc.getAnimations?.() || [])) if (a.effect?.pseudoElement?.startsWith('::view-transition')) { try { a.playbackRate = r; n++ } catch (_) {} }
+      return n
+    },
+    snapshot(opts = {}) {
+      const lim = clamp(+(opts?.limit) || 20, 1, 200)
+      const sigs = {}; const dm = globalThis.dm
+      if (dm && typeof dm === 'object') for (const k of Object.keys(dm)) try { sigs[k] = dm[k] } catch (_) {}
+      const topChurn = Array.from(state.heat.values()).sort((a, b) => b.count - a.count).slice(0, 10).map((h) => ({ selector: h.sel, morphs: h.count, noop: h.noop || 0 }))
+      return {
+        wireBytes: state.wireBytes, morphCount: state.morphCount, noopMorphs: state.noopMorphs,
+        medianMorphMs: state.morphTimes.length ? +[...state.morphTimes].sort((a, b) => a - b)[Math.floor(state.morphTimes.length / 2)].toFixed(2) : 0,
+        vitals: { lastLoaf: state.lastLoaf, worstInp: state.worstInp, cls: +state.clsScore.toFixed(4), clsCount: state.clsCount, lastIcp: state.lastIcp, lastContainerPaint: state.lastContainerPaint },
+        routes: Array.from(state.routes.values()).map((r) => ({ endpoint: r.endpoint, count: r.count, bytes: r.bytes, sseOpen: r.sseOpen })),
+        topChurn, signals: sigs,
+        recentEvents: state.events.slice(0, lim).map((e) => ({ id: e.id, dir: e.dir, kind: e.kind, method: e.method, endpoint: e.endpoint, status: e.status, bytes: e.bytes, morphMs: e.morphMs, noop: !!e.noop, targets: e.targets || [] }))
+      }
+    },
     getState: () => ({ ...state, supports3d, drawerMode: popWin ? 'popout' : frameBody ? 'iframe' : 'shadow', popout: !!popWin, config: { ...cfg }, routes: Array.from(state.routes.values()), heatTargets: state.heat.size, activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
     destroy() {
       alive = false; clearTimeout(hintTimer); hintTimer = 0; clearTimeout(uiTimer); uiTimer = 0; clearTimeout(tlLeaveTimer); tlLeaveTimer = 0; trafficHover = tlHover = burstMode = false
+      try { navigator.modelContext?.unregisterTool?.('dmax_devtools_snapshot') } catch (_) {}
       try { win.CSS?.highlights?.delete('dmt-search') } catch (_) {}
       dockPopout(false); teardownBodyFrame()
       for (const o of perfObs) try { o.disconnect() } catch (_) {} perfObs.length = 0
