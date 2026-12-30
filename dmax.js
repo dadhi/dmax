@@ -283,12 +283,13 @@
       getOwnPropertyDescriptor: (_, k) => _dm.has(k) ? { value: _dm.get(k), enumerable: true, configurable: true } : undefined
     })
 
-    const ensurePath = (o, p, n = p.length) => { for (let i = 0; i < n; ++i) o = isObj(o[p[i]]) ? o[p[i]] : (o[p[i]] = noProto()); return o }
+    const isBadKey = (k) => k === '_' + '_proto__' || k === 'constructor' || k === 'prototype'
+    const ensurePath = (o, p, n = p.length) => { for (let i = 0, k; i < n; ++i) { if (isBadKey(k = p[i])) return null; o = isObj(o[k]) ? o[k] : (o[k] = noProto()) } return o }
     const ensureWcObj = (h) => isObj(h._wc) ? h._wc : (h._wc = noProto(), ++_wcCount, h._wc)
     const initWcStore = (host, path, val) => {
       WC_SCOPES.add(host)
       if (!path || !path.length) { if (!host._wc) ++_wcCount; host._wc = isObj(val) ? val : noProto(); return }
-      ensurePath(ensureWcObj(host), path, path.length - 1)[path.at(-1)] = val
+      const l = path.at(-1), p = isBadKey(l) ? null : ensurePath(ensureWcObj(host), path, path.length - 1); if (p) p[l] = val
     }
 
     const coerceLike = (raw, sample) => typeof sample === 'number' ? (+raw === +raw ? +raw : sample) : typeof sample === 'boolean' ? raw !== 'false' && raw !== '0' && raw !== '' : raw
@@ -386,11 +387,8 @@
         for (let i = 0; i < b.length; ++i) if (valChangedDeep(b[i], a[i], depth + 1)) return true
       } else if (isObj(b)) {
         if (!isObj(a)) return true
-        for (const k in b) {
-          if (!(k in a)) return true
-          if (valChangedDeep(b[k], a[k], depth + 1)) return true
-        }
-        for (const k in a) if (!(k in b)) return true
+        for (const k in b) if (hasOwn(b, k) && (!hasOwn(a, k) || valChangedDeep(b[k], a[k], depth + 1))) return true
+        for (const k in a) if (hasOwn(a, k) && !hasOwn(b, k)) return true
       } else return true
       return false
     }
@@ -405,7 +403,7 @@
       if (!(tar.isEv || tar.isSp)) return null
       let obj = getTarObj(tar, el, dKey)
       const path = tar.path; let prop = !path ? getDefaultPr(obj) : null
-      if (path && path.length) (obj = getPrVal(obj, path, path.length - 1), prop = path.at(-1))
+      if (path && path.length) { if (path.some(isBadKey)) return null; obj = getPrVal(obj, path, path.length - 1), prop = path.at(-1) }
       if (!obj || !prop) return logErr('no property:', tar, dKey)
       try {
         if (prop === 'textContent') return setText(obj, val)
@@ -467,7 +465,6 @@
     }
 
     const samePath = (a, b) => a.length === b.length && a.every((v, i) => v === b[i])
-
     const SI_CHANGED_ANY = 0, SI_CHANGED_WITH_SHAPE = 1, SI_CHANGED_SHAPE_ONLY = 2
     const MV_UNIV = 0, MV_SI = 1, MV_EV = 2, MV_ATTRS = 3, MV_SEL = 4, MV_SEL_ALL = 5, MV_EL = 6, MV_CONST = 7, MV_IS = 8, MV_IF = 9, MV_ELSE = 10
     const parseLit = (s) => (s = s == null ? '' : '' + s) in M_CONSTS ? M_CONSTS[s] : RE_NUM.test(s) ? +s : s
@@ -556,7 +553,7 @@
       const wc = isWcRoot(stat.root), h = wc ? resolveWcHost(host) : null
       if (wc && !h) return null
       let cur = wc ? ensureWcObj(h) : _dm.get(stat.root), parent = isObj(cur) ? cur : (_dm.set(stat.root, cur = noProto()), cur)
-      if (stat.path) parent = ensurePath(parent, stat.path)
+      if (stat.path && !(parent = ensurePath(parent, stat.path))) return null
       for (let i = 0; i < STAT_KEYS.length; ++i) if (!hasOwn(parent, STAT_KEYS[i])) parent[STAT_KEYS[i]] = i < 4 ? false : null
       return stat
     }
@@ -571,8 +568,7 @@
     const isJsonContentType = (ct) => /application\/json|\+json(?:[;\s]|$)/i.test(ct || '')
     const isPlainObj = (val) => isObj(val) && !isArr(val)
     const hasOwn = Object.hasOwn || ((obj, key) => Object.prototype.hasOwnProperty.call(obj, key))
-    const cloneOwnProps = (obj) => assign(noProto(), obj)
-    const mergeActHs = (b, e) => !b ? e || noProto() : !e ? b : assign(noProto(), b, e)
+    const cloneOwnProps = (obj) => assign(noProto(), obj), mergeActHs = (b, e) => !b ? e || noProto() : !e ? b : assign(noProto(), b, e)
     const buildActBaseHs = (isJson, isText, isHtml, isForm, isSse, noCache) => {
       const hs = noProto()
       if (isJson) hs[H_CONTENT_TYPE] = hs[H_ACCEPT] = 'application/json'
@@ -851,10 +847,10 @@
       if (wc && !actualHost) return null
       let siVal = wc ? ensureWcObj(actualHost) : _dm.get(root), curVal = siVal, parent = siVal, last = null
       if (path) {
-        if (!path.length) return null
+        if (!path.length || isBadKey(last = path.at(-1))) return null
         if (!isObj(parent)) parent = siVal = wc ? (actualHost._wc = noProto()) : (_dm.set(root, curVal = noProto()), curVal)
-        parent = ensurePath(parent, path, path.length - 1)
-        curVal = parent[last = path.at(-1)]
+        if (!(parent = ensurePath(parent, path, path.length - 1))) return null
+        curVal = parent[last]
       }
       if (!valChangedDeep(curVal, val)) return
       const handlers = wc ? getWcSubsFor(actualHost) : _subs.get(root) || NIL
@@ -1649,7 +1645,7 @@
       if (patch === null) return JSON_MERGE_DELETE
       if (!isPlainObj(patch)) return patch
       const out = isPlainObj(prev) ? cloneOwnProps(prev) : noProto()
-      for (const k in patch) if (hasOwn(patch, k)) {
+      for (const k in patch) if (hasOwn(patch, k) && !isBadKey(k)) {
         const next = applyJsonMergePatch(out[k], patch[k])
         next === JSON_MERGE_DELETE ? delete out[k] : (out[k] = next)
       }
@@ -1673,28 +1669,31 @@
       })
     }
 
-    const mkSseSt = (hooks, q = null) => ['message', null, false, '', 0, hooks, 0, q]
+    const runPatchEls = (a) => (globalThis.applyDmaxPatchElements || applyPatchEls)(a)
+    const MAX_SSE_B = 4194304
+    const mkSseSt = (hooks, q = null) => ['message', null, false, '', 0, hooks, 0, q, 0]
     const ssePatchKey = (a, m = (a.mode || 'outer').toLowerCase(), r = a.dmElement || a.dmElements || a.html || '') => {
       const hit = m === 'outer' && !a.selector && r && !r.includes('data-m-mode') && !r.includes('data-m-target') ? HTML_ID_RE.exec(r) : null
       return hit ? (hit[1] || hit[2] || '') : ''
     }
-    const flushSse = (st, dKey) => { // st: [event, args, hasData, rawData, applied count, sseHooks, closed, queue]
+    const flushSse = (st, dKey) => { // st: [ev, args, has, raw, n, hooks, closed, q, len]
       const args = st[1], ev = st[0]
-      if (ev === 'dm-close') st[4]++, st[6] = 1, st[5]?.onClose?.(st[3])
+      if (st[8] > MAX_SSE_B) logErr('SSE event too large:', dKey)
+      else if (ev === 'dm-close') st[4]++, st[6] = 1, st[5]?.onClose?.(st[3])
       else if (st[2] && args) {
         const isEl = ev === 'dm-element' || ev === 'dm-elements'
         if (isEl || ev === 'dm-signals') {
           if (isEl && st[5]?.vt) args.vt = st[5].vt
-          st[7] ? st[7].push([isEl ? 1 : 2, args, isEl ? ssePatchKey(args) : '']) : (isEl ? (globalThis.applyDmaxPatchElements || applyPatchEls)(args) : applyPatchSigs(dKey, args))
+          st[7] ? st[7].push([isEl ? 1 : 2, args, isEl ? ssePatchKey(args) : '']) : (isEl ? runPatchEls(args) : applyPatchSigs(dKey, args))
           st[4]++
         }
       }
-      st[0] = 'message', st[1] = null, st[2] = false, st[3] = ''
+      st[0] = 'message', st[1] = null, st[2] = false, st[3] = '', st[8] = 0
     }
     const consumeSseLine = (raw, st, dKey) => {
       const line = raw[raw.length - 1] === '\r' ? raw.slice(0, -1) : raw
       if (!line) return flushSse(st, dKey)
-      if (line[0] === ':') return
+      if (line[0] === ':' || st[8] > MAX_SSE_B) return
       const ci = line.indexOf(':'), field = ci < 0 ? line : line.slice(0, ci)
       let val = ci < 0 ? '' : line.slice(ci + 1)
       if (val[0] === ' ') val = val.slice(1)
@@ -1702,18 +1701,13 @@
       else if (field === 'retry') { if (isDigitsOnly(val)) st[5]?.onRetry?.(+val) }
       else if (field === 'id') { if (!val.includes('\0')) st[5]?.onId?.(val) }
       else if (field === 'data') {
+        if ((st[8] += val.length + 1) > MAX_SSE_B) return (st[1] = null, st[2] = false, st[3] = '')
         st[2] = true
-        const ev = st[0] // dm-element is raw HTML; dm-signals is raw JSON or legacy `dmSignals {...}` / `onlyIfMissing true` fields
-        if (ev === 'dm-close') { st[3] = st[3] ? st[3] + '\n' + val : val; return }
-        if (ev === 'dm-element' || ev === 'dm-signals' && (st[3] || val[0] === '{')) {
-          const args = st[1] || (st[1] = noProto())
-          args[ev === 'dm-element' ? 'dmElement' : 'dmSignals'] = st[3] = st[3] ? st[3] + '\n' + val : val
-          return
-        }
-        const si = val.indexOf(' ')
-        if (si < 0) return
-        const key = val.slice(0, si), value = val.slice(si + 1), args = st[1] || (st[1] = noProto())
-        args[key] = args[key] ? args[key] + '\n' + value : value
+        const ev = st[0], cat = () => (st[3] = st[3] ? st[3] + '\n' + val : val)
+        if (ev === 'dm-close') return void cat()
+        if (ev === 'dm-element' || ev === 'dm-signals' && (st[3] || val[0] === '{')) return void ((st[1] ||= noProto())[ev === 'dm-element' ? 'dmElement' : 'dmSignals'] = cat())
+        const si = val.indexOf(' '), a = si < 0 ? null : (st[1] ||= noProto())
+        if (a) { const k = val.slice(0, si), v = val.slice(si + 1); a[k] = a[k] ? a[k] + '\n' + v : v }
       }
     }
     const feedSse = (text, st, dKey, scan = 0) => {
@@ -1742,24 +1736,19 @@
           else ++elCnt
         }
       }
+      const applyQ = (it) => it[0] === 1 ? runPatchEls(it[1]) : applyPatchSigs(dKey, it[1])
       if (cvt && elCnt > 1) {
-        withVt(cvt, () => {
-          for (let i = 0, it; i < n; ++i) if ((it = q[i])) {
-            if (it[0] === 1) { it[1].vt = false; (globalThis.applyDmaxPatchElements || applyPatchEls)(it[1]) }
-            else applyPatchSigs(dKey, it[1])
-          }
-        })
+        withVt(cvt, () => { for (let i = 0, it; i < n; ++i) if ((it = q[i])) { if (it[0] === 1) it[1].vt = false; applyQ(it) } })
         q.length = 0; return
       }
       const canYield = typeof scheduler !== 'undefined' && isFn(scheduler.yield)
       let t0 = canYield ? performance.now() : 0
       for (let i = 0, it; i < n; ++i) if ((it = q[i])) {
-        it[0] === 1 ? (globalThis.applyDmaxPatchElements || applyPatchEls)(it[1]) : applyPatchSigs(dKey, it[1])
+        applyQ(it)
         if (canYield && i + 1 < n && performance.now() - t0 > 16) { await scheduler.yield(); t0 = performance.now() }
       }
       q.length = 0
     }
-    // Apply a text/event-stream body event by event as chunks arrive; returns the applied event count.
     const consumeSseStream = async (body, dKey, actStats, sseHooks, host) => {
       if (!body || !isFn(body.getReader)) return 0
       const ss = (k, v) => actStats && setSiAndNotifySubsNDeep(dKey, actStats[k], v, host)
@@ -1775,12 +1764,7 @@
           await drainSseQ(q, dKey, cvt)
           if (st[6]) { reader.cancel?.().catch?.(noOp); break }
         }
-        if (!st[6]) {
-          const tail = buf + decoder.decode()
-          if (tail) consumeSseLine(tail, st, dKey)
-          flushSse(st, dKey)
-          await drainSseQ(q, dKey)
-        }
+        if (!st[6] && !(buf + decoder.decode())) { flushSse(st, dKey); await drainSseQ(q, dKey) }
       } catch (e) {
         ss('open', false)
         throw e // the caller's error path keeps err/code and retries; an abort stays silent there
@@ -1813,7 +1797,7 @@
       o.retry = +o.retry || 0
       let ab = null, retryTm = 0, dead = false, gen = 0, lastEvId = '', srvCl = false, cReason = ''
       const onErr = o.onErr || noOp
-      const onVis = () => { if (!dead && !srvCl) doc.hidden ? (clearTimeout(retryTm), ++gen, ab?.(), ab = null, ss('open', false), ss('busy', false)) : !ab && run().catch(onErr) }
+      const onVis = () => { if (!dead && !o.dead && !srvCl) doc.hidden ? (clearTimeout(retryTm), ++gen, ab?.(), ab = null, ss('open', false), ss('busy', false)) : !ab && run().catch(onErr) }
       const cleanup = () => { doc.removeEventListener('visibilitychange', onVis), o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
       const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), ab?.(), ab = null, cleanup(), settleStat(0) }
       if (key) _fetchKeys.set(key, stop)
@@ -1824,7 +1808,8 @@
       const sseHooks = isSse || o.retry > 0 || o.vt ? { onRetry: (ms) => { if (isSse || o.retry > 0) o.retry = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { srvCl = true, cReason = r || '' }, vt: o.vt || false } : null
       const schedRetry = () => { if (!dead && !o.dead && o.retry > 0) retryTm = setTimeout(() => { run().catch(onErr) }, o.retry * (0.5 + Math.random())) }
       const run = async () => {
-        if (dead || o.dead || (isSse && !o.openHidden && doc.hidden)) return mkFetchRes(false, 0)
+        if (dead || o.dead) { cleanup(); return mkFetchRes(false, 0) }
+        if (isSse && !o.openHidden && doc.hidden) return mkFetchRes(false, 0)
         srvCl = false, cReason = ''
         const my = ++gen, stale = () => dead || my !== gen, ac = new AbortController()
         clearTimeout(retryTm), ab?.()
@@ -1852,7 +1837,7 @@
             payload = res.body?.getReader ? await consumeSseStream(res.body, dKey, stat, sseHooks, host) : (ss('open', true), applySse(await res.text(), dKey, sseHooks), ss('open', false), ss('close', true))
           } else if (o.html !== false && ct.includes('text/html')) {
             payload = await res.text()
-            if (!stale()) (globalThis.applyDmaxPatchElements || applyPatchEls)({ dmElements: payload, mode: o.mode || 'outer', selector: selector || '', vt: o.vt || false })
+            if (!stale()) runPatchEls({ dmElements: payload, mode: o.mode || 'outer', selector: selector || '', vt: o.vt || false })
           } else {
             payload = isJsonContentType(ct) ? await res.json() : await res.text()
             if (!stale()) o.onData?.(payload)
