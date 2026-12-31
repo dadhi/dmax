@@ -71,6 +71,9 @@
       .dm-ex-btn{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-inline-size:28px;min-block-size:max(28px,calc(var(--hit-min,34px) - 6px));padding:.25rem .55rem;border:var(--line-1,1px) solid var(--line,#cbd5e1);border-radius:var(--radius-1,6px);background:var(--surface-2,var(--panel,#fff));color:var(--ink,#1e293b);font-size:12.5px;white-space:nowrap;cursor:pointer}
       .dm-ex-btn:hover{border-color:var(--accent,#2563eb)}
       .dm-ex-btn[aria-pressed='true']{border-color:var(--accent,#2563eb);background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--ink,#1e293b))}
+      .dm-ex-tools[aria-pressed='true']{box-shadow:inset 0 0 0 1px var(--accent,#2563eb)}
+      .dm-ex-tools[aria-pressed='false']{filter:grayscale(1);opacity:.62}
+      .dm-ex-tools[aria-pressed='false']:hover{filter:none;opacity:1}
       .dm-ex-btn[aria-disabled='true']{opacity:.4;pointer-events:none}
       .dm-ex-menu{position:relative}
       .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
@@ -259,25 +262,45 @@
   }
 
   const toolsBtn = nav.querySelector('.dm-ex-tools')
-  const syncToolsPressed = (on) => toolsBtn && toolsBtn.setAttribute('aria-pressed', String(!!on))
+  const syncToolsPressed = (on) => {
+    if (!toolsBtn) return
+    toolsBtn.setAttribute('aria-pressed', String(!!on))
+    const lbl = on ? 'Hide dmax DevTools' : 'Show dmax DevTools (minimized)'
+    toolsBtn.setAttribute('aria-label', lbl)
+    toolsBtn.title = lbl + ' (Shift+click to unload)'
+  }
   const syncToolsFromApi = () => {
     const st = globalThis.dmTools?.getState?.()
-    syncToolsPressed(!!(st && (st.open || st.mode3d || st.popout)))
+    syncToolsPressed(!!(st && (st.visible !== false)))
   }
-  const loadTools = (openNow) => {
+  const loadTools = (fromClick) => {
     if (globalThis.dmTools) {
-      if (openNow) globalThis.dmTools.toggle(toolsBtn)
+      if (fromClick) {
+        const st = globalThis.dmTools.getState?.()
+        if (st && st.visible !== false) {
+          globalThis.dmTools.hide()
+          try { sessionStorage.removeItem('dm-tools.on') } catch (_) {}
+        } else {
+          globalThis.dmTools.show()
+          try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {}
+        }
+      }
       syncToolsFromApi()
       return
     }
     const existing = document.querySelector('script[src*="dm-tools"]')
-    if (existing) { existing.addEventListener('load', () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn); syncToolsFromApi() }, { once: true }); return }
+    if (existing) { existing.addEventListener('load', () => { globalThis.dmTools?.show?.(); syncToolsFromApi() }, { once: true }); return }
     const s = Object.assign(document.createElement('script'), { id: 'dm-tools-js', src: '../dm-tools.js' })
-    s.onload = () => { if (openNow && globalThis.dmTools) globalThis.dmTools.open(toolsBtn); syncToolsFromApi() }
+    s.onload = () => { globalThis.dmTools?.show?.(); syncToolsFromApi() }
     document.head.appendChild(s)
   }
   if (toolsBtn) {
-    document.addEventListener('dm-tools:state', (e) => syncToolsPressed(!!(e.detail && (e.detail.open || e.detail.mode3d))))
+    document.addEventListener('dm-tools:state', (e) => {
+      const d = e.detail || {}
+      const vis = 'visible' in d ? !!d.visible : !!(d.open || d.mode3d)
+      syncToolsPressed(vis)
+      if (!vis) { try { sessionStorage.removeItem('dm-tools.on') } catch (_) {} }
+    })
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncToolsFromApi, { once: true })
     else syncToolsFromApi()
     toolsBtn.addEventListener('click', (e) => {
@@ -287,7 +310,7 @@
         try { sessionStorage.removeItem('dm-tools.on') } catch (_) {}
         syncToolsPressed(false); return
       }
-      try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {}
+      if (!globalThis.dmTools) { try { sessionStorage.setItem('dm-tools.on', '1') } catch (_) {} }
       loadTools(true)
     })
   }

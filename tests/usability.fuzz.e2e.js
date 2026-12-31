@@ -138,7 +138,7 @@ async function checkExample(file, seedOffset) {
     doc.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     assert.strictEqual(sDrawer.open, false, `${file}: Escape closes style drawer`)
 
-    // 3. DevTools 2D + 3D + chronological Traffic + Style inside 3D (for all non-index pages)
+    // 3. DevTools minimized dock toggle + close + 2D + 3D + chronological Traffic + Style inside 3D (for all non-index pages)
     if (file !== 'index.html') {
       const toolsBtn = doc.querySelector('.dm-ex-tools')
       assert(toolsBtn, `${file}: nav ⚡ DevTools button exists`)
@@ -146,10 +146,27 @@ async function checkExample(file, seedOffset) {
         toolsBtn.click()
         await waitFor(() => !!win.dmTools && !!doc.querySelector('dm-tools-host')?.shadowRoot)
         await wait(80)
-      } else {
-        win.dmTools.open(toolsBtn)
+        assert.strictEqual(win.dmTools.getState().visible, true, `${file}: ⚡ click shows DevTools`)
+        assert.strictEqual(win.dmTools.getState().open, false, `${file}: ⚡ click opens DevTools in minimized dock regime`)
+        assert.strictEqual(toolsBtn.getAttribute('aria-pressed'), 'true', `${file}: nav ⚡ aria-pressed truthful when minimized dock shown`)
+        // Dedicated minimized close button hides tools and flips ⚡ back to false
+        const fabClose = doc.querySelector('dm-tools-host').shadowRoot.getElementById('dmt-fab-close')
+        assert(fabClose, `${file}: minimized dock has dedicated close button`)
+        fabClose.click()
         await wait(40)
+        assert.strictEqual(win.dmTools.getState().visible, false, `${file}: minimized close button hides DevTools`)
+        assert.strictEqual(toolsBtn.getAttribute('aria-pressed'), 'false', `${file}: nav ⚡ reflects hidden state after dock close`)
+        // Pressing ⚡ toggles show (minimized) -> hide -> show symmetrically
+        toolsBtn.click(); await wait(40)
+        assert.strictEqual(win.dmTools.getState().visible, true, `${file}: ⚡ re-shows minimized DevTools`)
+        assert.strictEqual(toolsBtn.getAttribute('aria-pressed'), 'true', `${file}: nav ⚡ reflects visible state`)
+        toolsBtn.click(); await wait(40)
+        assert.strictEqual(win.dmTools.getState().visible, false, `${file}: second ⚡ click hides DevTools`)
+        assert.strictEqual(toolsBtn.getAttribute('aria-pressed'), 'false', `${file}: nav ⚡ reflects hidden state after second click`)
+        toolsBtn.click(); await wait(40)
       }
+      win.dmTools.open(toolsBtn)
+      await wait(40)
       assert.strictEqual(doc.querySelectorAll('dm-tools-host').length, 1, `${file}: strictly 1 dm-tools-host`)
       assert.strictEqual(toolsBtn.getAttribute('aria-pressed'), 'true', `${file}: nav ⚡ aria-pressed truthful when open`)
 

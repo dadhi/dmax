@@ -1,0 +1,72 @@
+---
+name: ux-anti-slop
+description: High-ROI human UX & Anti-UI-Slop engineering guardrails (synthesizing Impeccable, Vercel Web Interface Guidelines, NNg 10 Usability Heuristics, and mobile-first HUD/z-order contracts). Use alongside /ponytails, /modern-web-guidance, and /dm-style whenever designing, building, fixing, or reviewing any web UI, toolbar, overlay, modal, or mobile layout.
+---
+
+# UX Anti-Slop — Deterministic Human UX Guardrails
+
+Use this skill on **every** UI change, overlay, toolbar, control bar, drawer, or responsive layout. Its goal is zero "obvious-to-a-human-on-a-phone" defects: no clipped close buttons, no overlapping toolbar controls, no sidebars covering moving/active cards, no lying toggle icons, and no AI visual slop.
+
+Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`legacy-scan`), and `/dm-style` (OKLCH/APCA/motion tokens).
+
+---
+
+## 1. The 8 Non-Negotiable Human UX Invariants
+
+### 1. Sacred Escape & Close Controls (NNg #3 — User Control & Freedom)
+- **Never clip or scroll-hide dismiss controls.** In any horizontally scrollable toolbar, place essential controls (`Close ×`, mode exit) in a **non-shrinking pinned sibling container** (`flex: none`) *outside* the `overflow-x: auto` scroll wrapper.
+- **Close in every regime.** Minimized docks, floating pills, 2D drawers, popovers, and fullscreen/3D stages MUST each expose a dedicated, obvious `×` close/hide control inside the viewport.
+- **Layered `Escape` cascade.** `Escape` dismisses strictly one layer at a time (inline form → popover/modal → drawer → fullscreen/3D stage), never nuking the whole workspace unexpectedly.
+
+### 2. Honest Bi-Directional Toggle State (NNg #1 — Visibility of System Status)
+- **Visual truth at a glance.** A toggle button that shows/hides a surface MUST look unmistakably different when OFF vs ON (do not rely on `opacity: 0.78` on a bright color emoji — desaturate/dim inactive state with `filter: grayscale(1); opacity: .62` and highlight active state with accent border/fill/ring).
+- **Single source of truth.** Always reflect state via `aria-pressed` / `aria-expanded` + dynamic `aria-label` / `title`, and subscribe to state-change events so closing from *inside* the tool immediately flips the external trigger back to OFF.
+
+### 3. Progressive Disclosure & Symmetric Toggles
+- Companion tools (DevTools, inspectors, sidecars) triggered from a compact header icon should open in their **least intrusive (minimized) regime** first, letting the user expand or enter 3D/full view deliberately.
+- Pressing the same header trigger a second time MUST hide/dismiss the tool cleanly (symmetric on/off toggle).
+
+### 4. Z-Order Integrity (Transient Always Above Chrome)
+- Define explicit stacking tiers (`lanes/grid < static sidebars/panels < active transient cards/packets < pinned toolbars/popovers < modals`).
+- **Moving cards, tooltips, active selections, and floating indicators MUST always sit at a strictly higher `z-index` than side panels.** A static sidebar must never clip or swallow live content passing across the canvas.
+
+### 5. Viewport-Adaptive Spatial Geometry (390px Phone First)
+- Never hardcode desktop panel widths (`196px`) or fixed 3D angles (`16deg`) that consume half a 390px phone screen.
+- Use fluid `clamp(...)` sizing and viewport-adaptive angles (e.g. steeper `rotateY` on narrow screens via CSS custom property updated on open & `resize`) so primary content keeps generous horizontal breathing room while auxiliary panels remain legible.
+
+### 6. Zero Collision & Zero Spill in Fixed Bars
+- **No shrinking text into neighbors:** Inside a single-row toolbar, give control groups `flex: 0 0 auto` inside an explicit `.scroll` flex child (`flex: 1 1 auto; min-width: 0; overflow-x: auto`). Never use `flex: 0 1 auto` on a group containing text + inputs without `overflow: hidden`.
+- **Single-line rails stay single-line:** Status/empty captions inside fixed-height rails (`32–36px`) MUST have `min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%` so text never wraps vertically out of its pill.
+
+### 7. Touch, Pointer & High-Frequency Ergonomics
+- Enforce `>= 44×44px` hit targets on coarse touch pointers (or generous padding) and `>= 24×24px` minimum on compact desktop HUDs.
+- Never hide core functionality behind hover-only interactions (touch devices have no hover).
+- Freeze/hold live-streaming lists on pointer hover or active inspection so rows never jump out from under the user's cursor or tap.
+
+### 8. Anti-AI-Slop Visual Restraint & Motion Budget
+- **Palette discipline:** Tinted neutrals (`oklch`), 1 primary accent + semantic roles; no generic purple-indigo neon gradients, no gratuitous glow/glassmorphism clutter, no pure `#000`/`#fff` harshness.
+- **Data typography:** Apply `font-variant-numeric: tabular-nums` to all live counters, timings, byte counts, and FPS badges so numbers never jitter horizontally.
+- **Motion discipline:** Compositor-only (`transform`, `opacity`, `clip-path`), `<= 300ms` micro-interactions, never `ease-in` on entrances (use `ease-out` or critically-damped `linear()` spring), zero decorative bounce on high-frequency controls, and strict `prefers-reduced-motion` / `--motion-scale: 0` compliance.
+
+---
+
+## 2. Mandatory Automated Finish Gate (1280px Desktop + 390×844 Mobile)
+
+**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 6 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
+
+1. **Zero horizontal page overflow:** `document.documentElement.scrollWidth <= window.innerWidth + 1`.
+2. **Zero sibling overlap in toolbars:** For every pair of visible sibling controls inside a header/toolbar, assert their bounding rects do not intersect (`!(a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1)`).
+3. **Pinned close/exit controls always in viewport:** Every close (`×`) and mode-exit button has `rect.width >= 20`, `rect.left >= 0`, and `rect.right <= vw + 1` **without scrolling**.
+4. **Z-order ordering:** `parseInt(getComputedStyle(transientLayer).zIndex) > parseInt(getComputedStyle(sidebarPanel).zIndex)`.
+5. **No text spill out of fixed-height rails:** Caption `rect.top >= rail.top - 1` and `rect.bottom <= rail.bottom + 1`.
+6. **Bi-directional toggle round-trip:** Click external trigger → surface opens minimized & trigger `aria-pressed="true"` → click internal `×` → surface hidden & trigger `aria-pressed="false"` → click trigger → visible → click trigger again → hidden.
+
+---
+
+## 3. Quick Pre-PR Checklist
+
+- [ ] Tested on real Chromium at `390×844` mobile AND `1280×800` desktop?
+- [ ] All close buttons visible without scrolling in minimized, expanded, and fullscreen/3D regimes?
+- [ ] Trigger icon visibly dims/lights in sync with surface visibility from all close paths?
+- [ ] Transient overlays/cards stack above static panels?
+- [ ] `modern-web-guidance legacy-scan` reports `0` findings on touched files?
