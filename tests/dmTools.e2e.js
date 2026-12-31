@@ -389,6 +389,35 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert(snap.vitals && typeof snap.vitals.cls === 'number' && Array.isArray(snap.recentEvents) && snap.recentEvents.length <= 5, 'snapshot() returns structured JSON-safe vitals and bounded recentEvents')
   assert.strictEqual(typeof wb.dmTools.slowTransitions(0.5), 'number', 'slowTransitions() returns affected animation count')
 
+  // Motion ergonomics audit: detects layout transitions, ease-in, slow micro-interactions, slow stagger delays, transition:all, and reduced-motion / --motion-scale:0 violations; passes clean compositor transitions
+  const motWrap = wb.document.createElement('section')
+  motWrap.innerHTML = `
+    <button id="m-good" style="transition: opacity 120ms ease-out, transform 180ms cubic-bezier(0.2, 0, 0, 1)">Good</button>
+    <button id="m-bad-slow" style="transition: opacity 600ms ease-in 500ms">SlowEaseIn</button>
+    <div id="m-bad-layout" style="transition: width 200ms ease-out, all 150ms ease-out">LayoutAll</div>
+  `
+  wb.document.body.appendChild(motWrap)
+  const ma = wb.dmTools.auditMotion(motWrap)
+  assert.strictEqual(ma.checked, 4, 'auditMotion scans section + 3 children')
+  assert.strictEqual(ma.byRule['layout-transition'], 1, 'flags layout-thrashing width transition')
+  assert.strictEqual(ma.byRule['transition-all'], 1, 'flags transition: all')
+  assert.strictEqual(ma.byRule['ease-in-entrance'], 1, 'flags ease-in timing curve')
+  assert.strictEqual(ma.byRule['slow-micro'], 1, 'flags >400ms interactive button transition')
+  assert.strictEqual(ma.byRule['slow-delay'], 1, 'flags >350ms transition delay exceeding stagger ceiling')
+  assert.strictEqual(ma.issues.some((x) => x.selector.includes('#m-good')), false, 'clean compositor ease-out button produces 0 issues')
+  // Verify reduced-motion check when prefers-reduced-motion: reduce OR dm-style --motion-scale: 0 is active
+  const origMM = wb.matchMedia
+  wb.matchMedia = (q) => ({ matches: /prefers-reduced-motion:\s*reduce/.test(q) })
+  const maRed = wb.dmTools.auditMotion(motWrap)
+  assert(maRed.byRule['reduced-motion-ignored'] >= 1, 'flags non-zero spatial transform transition under prefers-reduced-motion: reduce')
+  wb.matchMedia = origMM
+  wb.document.documentElement.style.setProperty('--motion-scale', '0')
+  const maStill = wb.dmTools.auditMotion(motWrap)
+  assert(maStill.byRule['reduced-motion-ignored'] >= 1, 'flags hardcoded spatial transform transition when dm-style sets --motion-scale: 0')
+  wb.document.documentElement.style.removeProperty('--motion-scale')
+  const snapMot = wb.dmTools.snapshot({ limit: 3, motion: true })
+  assert(snapMot.motion && snapMot.motion.issueCount >= 5, 'snapshot({ motion: true }) includes structured motion audit')
+
   wb.dmTools.destroy()
 
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))

@@ -29,6 +29,10 @@
   const nowMs = () => typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now()
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const prefersReduced = () => !!win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+  const MOT_LAYOUT = new Set(['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'top', 'left', 'right', 'bottom', 'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'font-size', 'border-width', 'gap', 'grid-template-columns', 'grid-template-rows'])
+  const MOT_INTER = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'])
+  const MOT_SPATIAL = new Set(['transform', 'translate', 'scale', 'rotate'])
+  const MOT_SKIP = new Set(['DM-TOOLS-HOST', 'DM-STYLE-PANEL', 'SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META'])
   const scrollOpt = () => ({ behavior: prefersReduced() ? 'auto' : 'smooth', block: 'center', inline: 'center' })
   const $ = (id) => shadow?.getElementById(id) || popWin?.document?.getElementById(id) || null
   const getBodyEl = () => frameBody || $('dmt-body')
@@ -194,7 +198,7 @@
   let pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, serverPlane = null, stageEl = null, gripEl = null
   let tlWrap = null, tlDeck = null, tlTrack = null, tlTray = null, popoverEl = null
   let bodyFrame = null, frameDoc = null, frameBody = null, frameFailed = false, frameTimer = 0, popWin = null
-  let uiDirty = false, uiTimer = 0, lastRenderAt = 0, was3d = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, trafficPinnedEnd = true, trafficHover = false, tlHover = false, tlLeaveTimer = 0, hintDismissed = false, hintTimer = 0
+  let uiDirty = false, uiTimer = 0, lastRenderAt = 0, was3d = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, trafficPinnedEnd = true, trafficHover = false, trafficLeaveTimer = 0, tlHover = false, tlLeaveTimer = 0, hintDismissed = false, hintTimer = 0
   let savedScroll = { x: 0, y: 0 }, lastStateKey = ''
   let cachedDocBytes = 0, cachedRuntimeSizes = null, onSrvMove = null, onSrvUp = null, perfObs = []
   let lastPopAt = 0, lastPulseAt = 0, lastPktSpawnAt = 0, lastGhostSpawnAt = 0, lastSigCacheAt = 0, cachedBodyRect = null, cachedBodyRectAt = 0
@@ -1838,6 +1842,17 @@
     }
   }
 
+  const enterTrafficHover = () => { clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0; if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } }
+  const leaveTrafficHover = () => {
+    clearTimeout(trafficLeaveTimer)
+    trafficLeaveTimer = setTimeout(() => {
+      trafficLeaveTimer = 0
+      if (getBodyEl()?.matches?.(':hover') || bodyFrame?.matches?.(':hover')) return
+      trafficHover = false
+      if (alive && state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
+      else updateTrafficLivePill()
+    }, 220)
+  }
   const bindTrafficBody = (bEl) => {
     if (!bEl) return
     bEl.addEventListener('scroll', () => {
@@ -1847,20 +1862,17 @@
       if (trafficPinnedEnd && !wasPinned && !trafficHover && !state.selectedId) renderTabBody()
       else updateTrafficLivePill()
     }, { passive: true })
-    const onEnter = () => { if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } }
-    const onLeave = () => {
-      trafficHover = false
-      if (state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
-      else updateTrafficLivePill()
-    }
-    bEl.addEventListener('pointerenter', onEnter)
-    bEl.addEventListener('pointermove', onEnter, { passive: true })
-    bEl.addEventListener('pointerleave', onLeave)
+    bEl.addEventListener('pointerenter', enterTrafficHover)
+    bEl.addEventListener('pointermove', enterTrafficHover, { passive: true })
+    bEl.addEventListener('mouseenter', enterTrafficHover)
+    bEl.addEventListener('mousemove', enterTrafficHover, { passive: true })
+    bEl.addEventListener('pointerleave', leaveTrafficHover)
+    bEl.addEventListener('mouseleave', leaveTrafficHover)
   }
 
   // ---- Tier 2: Zero-script about:blank body iframe (isolated layout tree, Trusted-Types/CSP safe, auto Shadow fallback) ----
   const teardownBodyFrame = () => {
-    clearTimeout(frameTimer); frameTimer = 0
+    clearTimeout(frameTimer); frameTimer = 0; clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0
     if (bodyFrame) { bodyFrame.remove(); bodyFrame = null }
     frameDoc = frameBody = null; trafficHover = false
     const sb = $('dmt-body')
@@ -1896,12 +1908,10 @@
       else applySearchHighlight()
     }
     bodyFrame = frame
-    frame.addEventListener('pointerenter', () => { if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } })
-    frame.addEventListener('pointerleave', () => {
-      trafficHover = false
-      if (state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
-      else updateTrafficLivePill()
-    })
+    frame.addEventListener('pointerenter', enterTrafficHover)
+    frame.addEventListener('mouseenter', enterTrafficHover)
+    frame.addEventListener('pointerleave', leaveTrafficHover)
+    frame.addEventListener('mouseleave', leaveTrafficHover)
     frame.addEventListener('load', initFrame)
     drw.appendChild(frame)
     frameTimer = setTimeout(() => { frameTimer = 0; if (bodyFrame === frame && !frameBody) initFrame() }, 150)
@@ -2072,7 +2082,7 @@
     tlDeck.addEventListener('pointermove', onTlEnter, { passive: true })
     tlDeck.addEventListener('pointerleave', () => {
       clearTimeout(tlLeaveTimer)
-      tlLeaveTimer = setTimeout(() => { tlLeaveTimer = 0; tlHover = false; if (alive && state.mode3d && !state.scrubId && tlPinnedEnd) renderTimeline(false); else updateTlLiveBtn() }, 220)
+      tlLeaveTimer = setTimeout(() => { tlLeaveTimer = 0; if (tlDeck?.matches?.(':hover')) return; tlHover = false; if (alive && state.mode3d && !state.scrubId && tlPinnedEnd) renderTimeline(false); else updateTlLiveBtn() }, 220)
     })
     tlTrack.addEventListener('scroll', () => { tlPinnedEnd = tlTrack.scrollLeft + tlTrack.clientWidth >= tlTrack.scrollWidth - 20; updateTlLiveBtn() })
     bindTrafficBody($('dmt-body'))
@@ -2232,8 +2242,8 @@
       if (typeof navigator !== 'undefined' && typeof navigator.modelContext?.registerTool === 'function') {
         navigator.modelContext.registerTool({
           name: 'dmax_devtools_snapshot',
-          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, and Core Web Vitals (LoAF, INP, CLS).',
-          inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, Core Web Vitals (LoAF, INP, CLS), and optional motion ergonomics audit.',
+          inputSchema: { type: 'object', properties: { limit: { type: 'number' }, motion: { type: 'boolean' } } },
           execute: (args) => api.snapshot(args || {})
         })
       }
@@ -2246,7 +2256,7 @@
   const api = globalThis.dmTools = {
     // from: the element that opened the drawer; it grows out of it (the dock's ⚡ by default).
     open(from) { state.open = true; openFrom = from || null; scheduleRender() },
-    close() { trafficHover = false; if (popWin) { dockPopout(false); return } state.open = false; setCfgOpen(false); scheduleRender() },
+    close() { clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0; trafficHover = false; if (popWin) { dockPopout(false); return } state.open = false; setCfgOpen(false); scheduleRender() },
     toggle(from) { if (popWin) { dockPopout(false); return } state.open = !state.open; if (!state.open) setCfgOpen(false); else openFrom = from || null; scheduleRender() },
     popout: togglePopout,
     set3d(on) {
@@ -2298,23 +2308,86 @@
       for (const a of (doc.getAnimations?.() || [])) if (a.effect?.pseudoElement?.startsWith('::view-transition')) { try { a.playbackRate = r; n++ } catch (_) {} }
       return n
     },
+    auditMotion(root = doc.body, opts = {}) {
+      const parseMs = (s) => !s ? [] : String(s).split(',').map((t) => { const v = parseFloat(t); return Number.isFinite(v) ? (/ms\s*$/i.test(t) ? v : v * 1000) : 0 })
+      const splitFns = (s) => {
+        if (!s) return []
+        const out = []; let cur = '', d = 0
+        for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '(') d++; else if (c === ')') d--; if (c === ',' && d === 0) { out.push(cur.trim().toLowerCase()); cur = '' } else cur += c }
+        if (cur.trim()) out.push(cur.trim().toLowerCase())
+        return out
+      }
+      const isEaseIn = (fn) => fn === 'ease-in' || (!!fn && ((m) => !!m && +m[1] >= 0.4 && +m[2] <= 0.05 && +m[4] <= 0.95)(/^cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)$/.exec(fn)))
+      const maxEls = clamp(+opts?.maxEls || 400, 10, 2000), maxIssues = clamp(+opts?.maxIssues || 50, 1, 200)
+      let stillMot = prefersReduced()
+      try { if (!stillMot && win.getComputedStyle?.(doc.documentElement)?.getPropertyValue('--motion-scale')?.trim() === '0') stillMot = true } catch (_) {}
+      const issues = [], byRule = {}; let checked = 0
+      const elSel = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList?.[0] ? '.' + el.classList[0] : '')
+      const add = (rule, severity, el, prop, durMs, timing, detail) => {
+        byRule[rule] = (byRule[rule] || 0) + 1
+        if (issues.length < maxIssues) issues.push({ rule, severity, selector: elSel(el), prop, durMs: Math.round(durMs), timing, detail })
+      }
+      const walk = (el) => {
+        if (!el || el.nodeType !== 1 || checked >= maxEls || MOT_SKIP.has(el.tagName)) return
+        checked++
+        let cs
+        try { cs = win.getComputedStyle?.(el) } catch (_) { cs = null }
+        if (cs) {
+          let props = cs.transitionProperty ? cs.transitionProperty.split(',').map((s) => s.trim().toLowerCase()) : []
+          let durs = parseMs(cs.transitionDuration), fns = splitFns(cs.transitionTimingFunction), dels = parseMs(cs.transitionDelay)
+          if (!props.length && cs.transition && cs.transition !== 'none') {
+            for (const part of splitFns(cs.transition)) {
+              const toks = part.match(/(?:cubic-bezier|linear|steps)\([^)]*\)|\S+/g) || []
+              const tDurs = toks.filter((t) => /^[\d.]+m?s$/i.test(t))
+              const tFn = toks.find((t) => /^(?:ease|linear|cubic-bezier|steps)/i.test(t)) || 'ease'
+              const tProp = toks.find((t) => !tDurs.includes(t) && t !== tFn && !/^(?:allow-discrete|normal)$/i.test(t)) || 'all'
+              props.push(tProp.toLowerCase()); durs.push(parseMs(tDurs[0] || '0ms')[0] || 0); dels.push(parseMs(tDurs[1] || '0ms')[0] || 0); fns.push(tFn.toLowerCase())
+            }
+          }
+          const role = (el.getAttribute?.('role') || '').toLowerCase(), isInter = MOT_INTER.has(el.tagName) || /^(?:button|tab|menuitem|switch|checkbox)$/.test(role), allowKw = cs.interpolateSize === 'allow-keywords'
+          for (let i = 0; i < props.length; i++) {
+            const p = props[i], dur = durs.length ? durs[i % durs.length] : 0, del = dels.length ? dels[i % dels.length] : 0, fn = fns.length ? fns[i % fns.length] : ''
+            if (!p || p === 'none' || dur <= 0) continue
+            if (p === 'all') add('transition-all', 'warn', el, p, dur, fn, 'Avoid transition: all; list compositor properties explicitly')
+            else if (MOT_LAYOUT.has(p) && !(allowKw && (p === 'height' || p === 'block-size')) && !(el.tagName === 'DETAILS' && p === 'height')) add('layout-transition', 'high', el, p, dur, fn, `Layout property "${p}" triggers main-thread reflow per frame`)
+            if (isEaseIn(fn)) add('ease-in-entrance', 'warn', el, p, dur, fn, 'ease-in feels sluggish on frame 1; prefer ease-out or a linear() spring')
+            if (isInter && dur > 400) add('slow-micro', 'warn', el, p, dur, fn, `Interactive transition (${Math.round(dur)}ms) exceeds 300-400ms UX budget`)
+            if (del > 350) add('slow-delay', 'warn', el, p, del, fn, `Transition delay (${Math.round(del)}ms) exceeds 350ms stagger ceiling`)
+            if (stillMot && MOT_SPATIAL.has(p)) add('reduced-motion-ignored', 'warn', el, p, dur, fn, `Spatial "${p}" transition active under reduced-motion / --motion-scale: 0`)
+          }
+          const aNames = (cs.animationName || '').split(',').map((s) => s.trim()), aDurs = parseMs(cs.animationDuration), aDels = parseMs(cs.animationDelay), aFns = splitFns(cs.animationTimingFunction), aIter = (cs.animationIterationCount || '').split(',').map((s) => s.trim().toLowerCase())
+          for (let i = 0; i < aNames.length; i++) {
+            const an = aNames[i], dur = aDurs.length ? aDurs[i % aDurs.length] : 0, del = aDels.length ? aDels[i % aDels.length] : 0, fn = aFns.length ? aFns[i % aFns.length] : '', it = aIter.length ? aIter[i % aIter.length] : ''
+            if (!an || an === 'none' || dur <= 0) continue
+            if (isEaseIn(fn)) add('ease-in-entrance', 'warn', el, `animation:${an}`, dur, fn, 'Avoid ease-in animation timing; prefer ease-out or linear() spring')
+            if (del > 350) add('slow-delay', 'warn', el, `animation:${an}`, del, fn, `Animation delay (${Math.round(del)}ms) exceeds 350ms stagger ceiling`)
+            if (stillMot && it === 'infinite') add('reduced-motion-ignored', 'warn', el, `animation:${an}`, dur, fn, 'Infinite animation still running under reduced-motion / --motion-scale: 0')
+          }
+        }
+        for (let ch = el.firstElementChild; ch && checked < maxEls; ch = ch.nextElementSibling) walk(ch)
+      }
+      walk(root)
+      return { checked, issueCount: Object.values(byRule).reduce((a, b) => a + b, 0), byRule, issues }
+    },
     snapshot(opts = {}) {
       const lim = clamp(+(opts?.limit) || 20, 1, 200)
       const sigs = {}; const dm = globalThis.dm
       if (dm && typeof dm === 'object') for (const k of Object.keys(dm)) try { sigs[k] = dm[k] } catch (_) {}
       const topChurn = Array.from(state.heat.values()).sort((a, b) => b.count - a.count).slice(0, 10).map((h) => ({ selector: h.sel, morphs: h.count, noop: h.noop || 0 }))
-      return {
+      const out = {
         wireBytes: state.wireBytes, morphCount: state.morphCount, noopMorphs: state.noopMorphs,
-        medianMorphMs: state.morphTimes.length ? +[...state.morphTimes].sort((a, b) => a - b)[Math.floor(state.morphTimes.length / 2)].toFixed(2) : 0,
+        medianMorphMs: state.morphTimes.length ? +state.morphTimes.toSorted((a, b) => a - b)[Math.floor(state.morphTimes.length / 2)].toFixed(2) : 0,
         vitals: { lastLoaf: state.lastLoaf, worstInp: state.worstInp, cls: +state.clsScore.toFixed(4), clsCount: state.clsCount, lastIcp: state.lastIcp, lastContainerPaint: state.lastContainerPaint },
         routes: Array.from(state.routes.values()).map((r) => ({ endpoint: r.endpoint, count: r.count, bytes: r.bytes, sseOpen: r.sseOpen })),
         topChurn, signals: sigs,
         recentEvents: state.events.slice(0, lim).map((e) => ({ id: e.id, dir: e.dir, kind: e.kind, method: e.method, endpoint: e.endpoint, status: e.status, bytes: e.bytes, morphMs: e.morphMs, noop: !!e.noop, targets: e.targets || [] }))
       }
+      if (opts?.motion) out.motion = api.auditMotion()
+      return out
     },
     getState: () => ({ ...state, supports3d, drawerMode: popWin ? 'popout' : frameBody ? 'iframe' : 'shadow', popout: !!popWin, config: { ...cfg }, routes: Array.from(state.routes.values()), heatTargets: state.heat.size, activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
     destroy() {
-      alive = false; clearTimeout(hintTimer); hintTimer = 0; clearTimeout(uiTimer); uiTimer = 0; clearTimeout(tlLeaveTimer); tlLeaveTimer = 0; trafficHover = tlHover = burstMode = false
+      alive = false; clearTimeout(hintTimer); hintTimer = 0; clearTimeout(uiTimer); uiTimer = 0; clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0; clearTimeout(tlLeaveTimer); tlLeaveTimer = 0; trafficHover = tlHover = burstMode = false
       try { navigator.modelContext?.unregisterTool?.('dmax_devtools_snapshot') } catch (_) {}
       try { win.CSS?.highlights?.delete('dmt-search') } catch (_) {}
       dockPopout(false); teardownBodyFrame()
