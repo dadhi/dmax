@@ -2232,8 +2232,8 @@
       if (typeof navigator !== 'undefined' && typeof navigator.modelContext?.registerTool === 'function') {
         navigator.modelContext.registerTool({
           name: 'dmax_devtools_snapshot',
-          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, and Core Web Vitals (LoAF, INP, CLS).',
-          inputSchema: { type: 'object', properties: { limit: { type: 'number' } } },
+          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, Core Web Vitals (LoAF, INP, CLS), and optional motion ergonomics audit.',
+          inputSchema: { type: 'object', properties: { limit: { type: 'number' }, motion: { type: 'boolean' } } },
           execute: (args) => api.snapshot(args || {})
         })
       }
@@ -2298,19 +2298,87 @@
       for (const a of (doc.getAnimations?.() || [])) if (a.effect?.pseudoElement?.startsWith('::view-transition')) { try { a.playbackRate = r; n++ } catch (_) {} }
       return n
     },
+    auditMotion(root = doc.body, opts = {}) {
+      const LAYOUT = new Set(['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'top', 'left', 'right', 'bottom', 'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'font-size', 'border-width', 'gap', 'grid-template-columns', 'grid-template-rows'])
+      const INTER = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY']), SPATIAL = new Set(['transform', 'translate', 'scale', 'rotate'])
+      const SKIP = new Set(['DM-TOOLS-HOST', 'DM-STYLE-PANEL', 'SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META'])
+      const parseMs = (s) => !s ? [] : String(s).split(',').map((t) => { const v = parseFloat(t); return Number.isFinite(v) ? (/ms\s*$/i.test(t) ? v : v * 1000) : 0 })
+      const splitFns = (s) => {
+        if (!s) return []
+        const out = []; let cur = '', d = 0
+        for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === '(') d++; else if (c === ')') d--; if (c === ',' && d === 0) { out.push(cur.trim().toLowerCase()); cur = '' } else cur += c }
+        if (cur.trim()) out.push(cur.trim().toLowerCase())
+        return out
+      }
+      const isEaseIn = (fn) => {
+        if (!fn) return false
+        if (fn === 'ease-in') return true
+        const m = /^cubic-bezier\(\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*,\s*([\d.-]+)\s*\)$/.exec(fn)
+        return !!m && +m[1] >= 0.4 && +m[2] <= 0.05 && +m[4] <= 0.95
+      }
+      const maxEls = clamp(+opts?.maxEls || 400, 10, 2000), maxIssues = clamp(+opts?.maxIssues || 50, 1, 200), reduced = prefersReduced()
+      const issues = [], byRule = {}; let checked = 0
+      const elSel = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList?.[0] ? '.' + el.classList[0] : '')
+      const add = (rule, severity, el, prop, durMs, timing, detail) => {
+        byRule[rule] = (byRule[rule] || 0) + 1
+        if (issues.length < maxIssues) issues.push({ rule, severity, selector: elSel(el), prop, durMs: Math.round(durMs), timing, detail })
+      }
+      const walk = (el) => {
+        if (!el || el.nodeType !== 1 || checked >= maxEls || SKIP.has(el.tagName)) return
+        checked++
+        let cs
+        try { cs = win.getComputedStyle?.(el) } catch (_) { cs = null }
+        if (cs) {
+          let props = cs.transitionProperty ? cs.transitionProperty.split(',').map((s) => s.trim().toLowerCase()) : []
+          let durs = parseMs(cs.transitionDuration), fns = splitFns(cs.transitionTimingFunction)
+          if (!props.length && cs.transition && cs.transition !== 'none') {
+            for (const part of splitFns(cs.transition)) {
+              const toks = part.match(/(?:cubic-bezier|linear|steps)\([^)]*\)|\S+/g) || []
+              const tDur = toks.find((t) => /^[\d.]+m?s$/i.test(t))
+              const tFn = toks.find((t) => /^(?:ease|linear|cubic-bezier|steps)/i.test(t)) || 'ease'
+              const tProp = toks.find((t) => t !== tDur && t !== tFn && !/^(?:allow-discrete|normal)$/i.test(t)) || 'all'
+              props.push(tProp.toLowerCase()); durs.push(parseMs(tDur || '0ms')[0] || 0); fns.push(tFn.toLowerCase())
+            }
+          }
+          const role = (el.getAttribute?.('role') || '').toLowerCase(), isInter = INTER.has(el.tagName) || /^(?:button|tab|menuitem|switch|checkbox)$/.test(role)
+          const allowKw = cs.interpolateSize === 'allow-keywords'
+          for (let i = 0; i < props.length; i++) {
+            const p = props[i], dur = durs.length ? durs[i % durs.length] : 0, fn = fns.length ? fns[i % fns.length] : ''
+            if (!p || p === 'none' || dur <= 0) continue
+            if (p === 'all') add('transition-all', 'warn', el, p, dur, fn, 'Avoid transition: all; list compositor properties explicitly')
+            else if (LAYOUT.has(p) && !(allowKw && (p === 'height' || p === 'block-size')) && !(el.tagName === 'DETAILS' && p === 'height')) add('layout-transition', 'high', el, p, dur, fn, `Layout property "${p}" triggers main-thread reflow per frame`)
+            if (isEaseIn(fn)) add('ease-in-entrance', 'warn', el, p, dur, fn, 'ease-in feels sluggish on frame 1; prefer ease-out or a linear() spring')
+            if (isInter && dur > 400) add('slow-micro', 'warn', el, p, dur, fn, `Interactive transition (${Math.round(dur)}ms) exceeds 300-400ms UX budget`)
+            if (reduced && SPATIAL.has(p)) add('reduced-motion-ignored', 'warn', el, p, dur, fn, `Spatial "${p}" transition active under prefers-reduced-motion: reduce`)
+          }
+          const aNames = (cs.animationName || '').split(',').map((s) => s.trim()), aDurs = parseMs(cs.animationDuration), aFns = splitFns(cs.animationTimingFunction), aIter = (cs.animationIterationCount || '').split(',').map((s) => s.trim().toLowerCase())
+          for (let i = 0; i < aNames.length; i++) {
+            const an = aNames[i], dur = aDurs.length ? aDurs[i % aDurs.length] : 0, fn = aFns.length ? aFns[i % aFns.length] : '', it = aIter.length ? aIter[i % aIter.length] : ''
+            if (!an || an === 'none' || dur <= 0) continue
+            if (isEaseIn(fn)) add('ease-in-entrance', 'warn', el, `animation:${an}`, dur, fn, 'Avoid ease-in animation timing; prefer ease-out or linear() spring')
+            if (reduced && it === 'infinite') add('reduced-motion-ignored', 'warn', el, `animation:${an}`, dur, fn, 'Infinite animation still running under prefers-reduced-motion: reduce')
+          }
+        }
+        for (let ch = el.firstElementChild; ch && checked < maxEls; ch = ch.nextElementSibling) walk(ch)
+      }
+      walk(root)
+      return { checked, issueCount: Object.values(byRule).reduce((a, b) => a + b, 0), byRule, issues }
+    },
     snapshot(opts = {}) {
       const lim = clamp(+(opts?.limit) || 20, 1, 200)
       const sigs = {}; const dm = globalThis.dm
       if (dm && typeof dm === 'object') for (const k of Object.keys(dm)) try { sigs[k] = dm[k] } catch (_) {}
       const topChurn = Array.from(state.heat.values()).sort((a, b) => b.count - a.count).slice(0, 10).map((h) => ({ selector: h.sel, morphs: h.count, noop: h.noop || 0 }))
-      return {
+      const out = {
         wireBytes: state.wireBytes, morphCount: state.morphCount, noopMorphs: state.noopMorphs,
-        medianMorphMs: state.morphTimes.length ? +[...state.morphTimes].sort((a, b) => a - b)[Math.floor(state.morphTimes.length / 2)].toFixed(2) : 0,
+        medianMorphMs: state.morphTimes.length ? +state.morphTimes.toSorted((a, b) => a - b)[Math.floor(state.morphTimes.length / 2)].toFixed(2) : 0,
         vitals: { lastLoaf: state.lastLoaf, worstInp: state.worstInp, cls: +state.clsScore.toFixed(4), clsCount: state.clsCount, lastIcp: state.lastIcp, lastContainerPaint: state.lastContainerPaint },
         routes: Array.from(state.routes.values()).map((r) => ({ endpoint: r.endpoint, count: r.count, bytes: r.bytes, sseOpen: r.sseOpen })),
         topChurn, signals: sigs,
         recentEvents: state.events.slice(0, lim).map((e) => ({ id: e.id, dir: e.dir, kind: e.kind, method: e.method, endpoint: e.endpoint, status: e.status, bytes: e.bytes, morphMs: e.morphMs, noop: !!e.noop, targets: e.targets || [] }))
       }
+      if (opts?.motion) out.motion = api.auditMotion()
+      return out
     },
     getState: () => ({ ...state, supports3d, drawerMode: popWin ? 'popout' : frameBody ? 'iframe' : 'shadow', popout: !!popWin, config: { ...cfg }, routes: Array.from(state.routes.values()), heatTargets: state.heat.size, activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
     destroy() {
