@@ -69,7 +69,7 @@ Links:
 | `data-m-ex` | read/write signals and DOM props through expressions |
 | `data-m-cl` | toggle classes from signals |
 | `data-m-sh` | show/hide elements (`^hidden` toggles the native `hidden` attribute with zero inline style writes; `^until-found` sets `hidden="until-found"`) |
-| `data-m-it` | render client-local array items from templates (for server-backed lists, prefer server-rendered `dm-element` + `data-m-v`) |
+| `data-m-it` | render client-local array items from templates; add `^key.<prop>` (or `^key` for primitives) for keyed LIS reconciliation with `moveBefore` DOM/focus preservation (for server-backed lists, prefer server-rendered `dm-element` + `data-m-v`) |
 | `data-m-wc` | declare web components from templates |
 | `data-m-no` | skip scanning and/or morphing |
 | `data-m-get` / `data-m-post` / `data-m-put` / `data-m-patch` / `data-m-delete` | declarative actions |

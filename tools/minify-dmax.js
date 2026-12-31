@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..')
 const DIST = path.join(ROOT, 'dist')
 
 // Internal-only dmax AST/subscription fields (never DOM/Web API or user-visible trig.{kind,root,path})
-const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|_tx|_tr|_i|_e|_g|_q|an|isSi|isEv|isSp|mods|trig|sp|rm|dead|ta|_f|spread|io|mq|_fv|_k|kb)$/
+const INTERNAL_PROPS_RE = /^(?:isImmediate|siChangeM|clearId|taEl|readEl|evName|prPath|readPath|wch|view|own|off|_m|_j|_tm|_w|_cl|_tr|_i|_e|_g|_q|_d|an|av|isSi|isEv|isSp|mods|trig|sp|rm|dead|ta|_f|spread|io|mq|_fv|_k|kb)$/
 
 async function buildOne(srcName, outBase, { wrap = false, mangleProps = null } = {}) {
   const raw = fs.readFileSync(path.join(ROOT, srcName), 'utf8')
