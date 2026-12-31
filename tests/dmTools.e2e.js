@@ -435,6 +435,29 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert(mobRy >= 30 && mobRy <= 36, `phone (390px) Routes yaw should steepen to open space, got ${mobRy}deg`)
   const tbClose = srb.getElementById('dmt-tb-close')
   assert(tbClose && tbClose.closest('.dmt-hz-pin') && !tbClose.closest('.dmt-hz-scroll'), '3D close button must be pinned outside horizontal scroll wrapper')
+  // Floating Live pill sits directly in #dmt-tl-deck (outside .dmt-tl-nav so it never steals carousel width)
+  const tlLiveEl = srb.getElementById('dmt-tl-last')
+  assert(tlLiveEl && tlLiveEl.parentElement === srb.getElementById('dmt-tl-deck') && !tlLiveEl.closest('.dmt-tl-nav'), '3D Live pill must float outside .dmt-tl-nav so it never eats carousel space')
+  // Open carousel card close button is a direct sibling of .dmt-tray-main inside non-wrapping .dmt-tray-hd (always Row 1 top-right)
+  const firstSlot = srb.querySelector('.dmt-tl-slot')
+  if (firstSlot) {
+    firstSlot.click(); await wait(20)
+    const trayClose = srb.querySelector('#dmt-tray .dmt-tray-hd > .dmt-tray-close[data-tray-act="close"]')
+    assert(trayClose, 'open inspector tray close button must be pinned directly on the top header row')
+    trayClose.click(); await wait(20)
+  }
+  // Causal 3D packet sequencing: outbound POST launches immediately (delay=0), inbound MORPH & SIG wait for POST to reach Routes and stagger cleanly
+  wb.dmTools.clear(); await wait(20)
+  wb.fetch = async () => ({ ok: true, status: 200, headers: { get: () => 'text/event-stream' }, text: async () => 'event: dm-element\ndata: <div id="t0">seq</div>\n\nevent: dm-signals\ndata: {"x":1}\n\n' })
+  await wb.fetch('/api/seq', { method: 'POST' }).then((r) => r.text())
+  await wait(30)
+  const cars = [...srb.querySelectorAll('#dmt-pkts .dmt-car')]
+  const outCar = cars.find((c) => c.dataset.pktDir === 'out')
+  const inCars = cars.filter((c) => c.dataset.pktDir === 'in').map((c) => +c.dataset.pktDelay)
+  assert(outCar && +outCar.dataset.pktDelay === 0, 'outbound POST packet launches immediately (delay=0)')
+  assert(inCars.length >= 2 && inCars[0] >= 2000, `inbound response/SSE packets must wait for outbound POST arrival at Routes, got delays [${inCars.join(',')}]`)
+  assert(inCars[1] > inCars[0], `subsequent inbound packets must stagger cleanly after first, got [${inCars.join(',')}]`)
+
   const stateEvents = []
   wb.document.addEventListener('dm-tools:state', (e) => stateEvents.push(e.detail))
   tbClose.click()

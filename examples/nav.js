@@ -72,8 +72,7 @@
       .dm-ex-btn:hover{border-color:var(--accent,#2563eb)}
       .dm-ex-btn[aria-pressed='true']{border-color:var(--accent,#2563eb);background:var(--accent-soft,rgba(37,99,235,.12));color:var(--accent-soft-on,var(--ink,#1e293b))}
       .dm-ex-tools[aria-pressed='true']{box-shadow:inset 0 0 0 1px var(--accent,#2563eb)}
-      .dm-ex-tools[aria-pressed='false']{filter:grayscale(1);opacity:.62}
-      .dm-ex-tools[aria-pressed='false']:hover{filter:none;opacity:1}
+      .dm-ex-ic{display:block;flex:none}
       .dm-ex-btn[aria-disabled='true']{opacity:.4;pointer-events:none}
       .dm-ex-menu{position:relative}
       .dm-ex-menu>summary{list-style:none;cursor:pointer;user-select:none}
@@ -125,7 +124,7 @@
         : `<details class="dm-ex-menu"><summary class="dm-ex-btn">Examples ▾</summary><div class="dm-ex-drop">${menuHtml}</div></details>`}
       ${cur ? `<a class="dm-ex-btn" href="${prev ? './' + prev.file : '#'}"${prev ? ` aria-label="Previous example: ${esc(prev.title)}" title="Previous: ${esc(prev.title)}"` : ' aria-label="No previous example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">←</span></a>
       <a class="dm-ex-btn" href="${next ? './' + next.file : '#'}"${next ? ` aria-label="Next example: ${esc(next.title)}" title="Next: ${esc(next.title)}"` : ' aria-label="No next example" aria-disabled="true" tabindex="-1"'}><span aria-hidden="true">→</span></a>` : ''}
-      ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Toggle dmax DevTools and 3D X-Ray" aria-pressed="false" title="Launch dmax DevTools &amp; 3D X-Ray (Shift+click to unload)"><span aria-hidden="true">⚡</span></button>`}
+      ${curFile === 'index.html' ? '' : `<button type="button" class="dm-ex-btn dm-ex-tools" aria-label="Show dmax DevTools (minimized)" aria-pressed="false" title="Show dmax DevTools (minimized) (Shift+click to unload)"><svg class="dm-ex-ic" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1.5 3 9h4.5L6.5 14.5 13 7H8.5z"/></svg></button>`}
       ${hasFab ? '' : `<button type="button" class="dm-ex-btn dm-ex-theme" aria-label="Toggle light or dark theme" title="Toggle light / dark theme"></button><span class="dm-ex-style-slot"><button type="button" class="dm-ex-btn dm-ex-style" aria-label="Launch dm-style live studio" aria-pressed="false" title="Try empathetic Mood profiles &amp; live dm-style studio (Shift+click to reset)"><span aria-hidden="true">◐</span></button></span>`}
     </div>
   </div>`

@@ -15,16 +15,17 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ### 1. Sacred Escape & Close Controls (NNg #3 — User Control & Freedom)
 - **Never clip or scroll-hide dismiss controls.** In any horizontally scrollable toolbar, place essential controls (`Close ×`, mode exit) in a **non-shrinking pinned sibling container** (`flex: none`) *outside* the `overflow-x: auto` scroll wrapper.
+- **Consistent top-row `×` placement.** Inside every dismissible box (inspector tray, drawer, modal, popover), pin `×` to the **top-right of Row 1** (`flex: none; align-self: flex-start` in a `flex-wrap: nowrap` header, outside any wrapping metadata/chips column) so narrow screens never push `×` onto row 2+.
 - **Close in every regime.** Minimized docks, floating pills, 2D drawers, popovers, and fullscreen/3D stages MUST each expose a dedicated, obvious `×` close/hide control inside the viewport.
 - **Layered `Escape` cascade.** `Escape` dismisses strictly one layer at a time (inline form → popover/modal → drawer → fullscreen/3D stage), never nuking the whole workspace unexpectedly.
 
-### 2. Honest Bi-Directional Toggle State (NNg #1 — Visibility of System Status)
-- **Visual truth at a glance.** A toggle button that shows/hides a surface MUST look unmistakably different when OFF vs ON (do not rely on `opacity: 0.78` on a bright color emoji — desaturate/dim inactive state with `filter: grayscale(1); opacity: .62` and highlight active state with accent border/fill/ring).
+### 2. Honest Bi-Directional Toggle State & Icon Parity (NNg #1 — Visibility of System Status)
+- **Never make an OFF button look disabled.** Do NOT use `opacity < 0.7` or `grayscale` on an inactive toggle button — humans read dimmed buttons as `disabled`. Use uniform monochrome `currentColor` iconography matching sibling nav icons in size, stroke, and color when OFF (avoid mismatched color emojis next to monochrome glyphs), and signal ON via accent border/soft fill/ring (`aria-pressed="true"`).
 - **Single source of truth.** Always reflect state via `aria-pressed` / `aria-expanded` + dynamic `aria-label` / `title`, and subscribe to state-change events so closing from *inside* the tool immediately flips the external trigger back to OFF.
 
-### 3. Progressive Disclosure & Symmetric Toggles
-- Companion tools (DevTools, inspectors, sidecars) triggered from a compact header icon should open in their **least intrusive (minimized) regime** first, letting the user expand or enter 3D/full view deliberately.
-- Pressing the same header trigger a second time MUST hide/dismiss the tool cleanly (symmetric on/off toggle).
+### 3. Progressive Disclosure & Zero Dead Space Over Functional Tracks
+- Companion tools (DevTools, inspectors, sidecars) triggered from a compact header icon should open in their **least intrusive (minimized) regime** first; pressing the same trigger again hides them symmetrically.
+- **Never let transient status pills carve full-height dead columns out of carousels/tracks.** Float occasional action pills (e.g. `Live ⏭`) cleanly over a corner (`position: absolute`) so the primary scrollable strip spans full width.
 
 ### 4. Z-Order Integrity (Transient Always Above Chrome)
 - Define explicit stacking tiers (`lanes/grid < static sidebars/panels < active transient cards/packets < pinned toolbars/popovers < modals`).
@@ -43,30 +44,33 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 - Never hide core functionality behind hover-only interactions (touch devices have no hover).
 - Freeze/hold live-streaming lists on pointer hover or active inspection so rows never jump out from under the user's cursor or tap.
 
-### 8. Anti-AI-Slop Visual Restraint & Motion Budget
+### 8. Anti-AI-Slop Visual Restraint, Motion Budget & Causal Sequencing
 - **Palette discipline:** Tinted neutrals (`oklch`), 1 primary accent + semantic roles; no generic purple-indigo neon gradients, no gratuitous glow/glassmorphism clutter, no pure `#000`/`#fff` harshness.
 - **Data typography:** Apply `font-variant-numeric: tabular-nums` to all live counters, timings, byte counts, and FPS badges so numbers never jitter horizontally.
 - **Motion discipline:** Compositor-only (`transform`, `opacity`, `clip-path`), `<= 300ms` micro-interactions, never `ease-in` on entrances (use `ease-out` or critically-damped `linear()` spring), zero decorative bounce on high-frequency controls, and strict `prefers-reduced-motion` / `--motion-scale: 0` compliance.
+- **Causal / temporal sequencing:** Visualizations of request → server → response or multi-step workflows MUST preserve human-readable cause-and-effect order — never launch outbound requests and their fast local/mock responses simultaneously at `t = 0`. Hold downstream reactions hidden (`fill: 'both'`) until the upstream action arrives at its destination, stagger simultaneous sibling outputs cleanly (`+150–340ms`), scale pending delays with playback speed, and bypass artificial delay in high-frequency burst or real-time (`1×`) modes.
 
 ---
 
 ## 2. Mandatory Automated Finish Gate (1280px Desktop + 390×844 Mobile)
 
-**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 6 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
+**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 7 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
 
 1. **Zero horizontal page overflow:** `document.documentElement.scrollWidth <= window.innerWidth + 1`.
 2. **Zero sibling overlap in toolbars:** For every pair of visible sibling controls inside a header/toolbar, assert their bounding rects do not intersect (`!(a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1)`).
-3. **Pinned close/exit controls always in viewport:** Every close (`×`) and mode-exit button has `rect.width >= 20`, `rect.left >= 0`, and `rect.right <= vw + 1` **without scrolling**.
-4. **Z-order ordering:** `parseInt(getComputedStyle(transientLayer).zIndex) > parseInt(getComputedStyle(sidebarPanel).zIndex)`.
+3. **Pinned & top-row close controls always in viewport:** Every close (`×`) and mode-exit button has `rect.width >= 20`, `rect.left >= 0`, `rect.right <= vw + 1` **without scrolling**, and inside open trays/cards `×` stays on Row 1 top-right (`close.top <= box.top + 16`).
+4. **Z-order & full-width track integrity:** `parseInt(getComputedStyle(transientLayer).zIndex) > parseInt(getComputedStyle(sidebarPanel).zIndex)`, and transient pills float (`position: absolute`) rather than shrinking scrollable carousels/tracks.
 5. **No text spill out of fixed-height rails:** Caption `rect.top >= rail.top - 1` and `rect.bottom <= rail.bottom + 1`.
-6. **Bi-directional toggle round-trip:** Click external trigger → surface opens minimized & trigger `aria-pressed="true"` → click internal `×` → surface hidden & trigger `aria-pressed="false"` → click trigger → visible → click trigger again → hidden.
+6. **Honest toggle parity & round-trip:** Inactive trigger matches sibling nav icons (`opacity === 1`, `filter === 'none'`, never looks disabled); click trigger → opens minimized & `aria-pressed="true"` → click internal `×` → hidden & `aria-pressed="false"` → click trigger → visible → click trigger again → hidden.
+7. **Causal temporal order (data-flow / request-response UIs):** Outbound action launches immediately (`delay === 0`), first inbound response waits for outbound arrival, and sibling inbound responses stagger monotonically (`delay[i] > delay[i-1]`).
 
 ---
 
 ## 3. Quick Pre-PR Checklist
 
 - [ ] Tested on real Chromium at `390×844` mobile AND `1280×800` desktop?
-- [ ] All close buttons visible without scrolling in minimized, expanded, and fullscreen/3D regimes?
-- [ ] Trigger icon visibly dims/lights in sync with surface visibility from all close paths?
-- [ ] Transient overlays/cards stack above static panels?
+- [ ] All close buttons visible without scrolling (and pinned on Row 1 top-right of every card/tray/drawer)?
+- [ ] Toggle icon matches sibling nav icons when OFF (never looks disabled) and highlights cleanly when ON in sync with all close paths?
+- [ ] Transient overlays/cards stack above static panels, and status pills float without carving dead space from carousels?
+- [ ] Request → server → response animations preserve causal order instead of firing simultaneously?
 - [ ] `modern-web-guidance legacy-scan` reports `0` findings on touched files?

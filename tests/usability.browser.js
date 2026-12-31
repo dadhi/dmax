@@ -240,7 +240,14 @@ async function testPage(browser, base, file, idx) {
       const res3d = await tab.evalJs(`(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const tBtn = document.querySelector('.dm-ex-tools');
-        let minLaunchOk = true, toggleSyncOk = true;
+        let minLaunchOk = true, toggleSyncOk = true, iconParityOk = true;
+        if (tBtn) {
+          const csOff = getComputedStyle(tBtn);
+          const hasSvg = !!tBtn.querySelector('svg');
+          const themeBtn = document.querySelector('.dm-ex-theme');
+          const sameHeight = !themeBtn || Math.abs(tBtn.getBoundingClientRect().height - themeBtn.getBoundingClientRect().height) <= 2;
+          iconParityOk = hasSvg && parseFloat(csOff.opacity) >= 0.99 && csOff.filter === 'none' && sameHeight;
+        }
         if (!window.dmTools) {
           tBtn?.click();
           const t0 = Date.now();
@@ -284,9 +291,10 @@ async function testPage(browser, base, file, idx) {
         const r3d = sPanel.getBoundingClientRect();
         const vw3d = document.documentElement.clientWidth || window.innerWidth;
         const styleVisible3d = dr.open && r3d.width > 120 && r3d.height > 120 && r3d.top >= 36 && r3d.right >= vw3d - 24 && r3d.right <= vw3d + 2;
-        return { minLaunchOk, toggleSyncOk, chronological, idsLen: ids.length, stickyOk, tbVisible, styleVisible3d };
+        return { iconParityOk, minLaunchOk, toggleSyncOk, chronological, idsLen: ids.length, stickyOk, tbVisible, styleVisible3d };
       })()`)
 
+      assert(res3d.iconParityOk, `${file}: nav DevTools icon must be monochrome SVG matching sibling buttons (never dimmed/disabled-looking when off)`)
       assert(res3d.minLaunchOk, `${file}: ⚡ click must launch DevTools in minimized dock with aria-pressed="true"`)
       assert(res3d.toggleSyncOk, `${file}: ⚡ button must toggle DevTools hide/show and reflect state`)
       assert(res3d.chronological, `${file}: Traffic rows not chronological in real Chrome`)
@@ -420,11 +428,27 @@ async function testPage(browser, base, file, idx) {
         const hr = hintEl ? hintEl.getBoundingClientRect() : { left: 0, right: 0 };
         const hintFits = !hintEl || (hr.left >= 0 && hr.right <= vw + 1);
 
+        // Full-width carousel (Live pill floats above rather than eating track width) & open card tray close button pinned to top row
+        const tlDeckEl = sr.getElementById('dmt-tl-deck'), tlTrackEl = sr.getElementById('dmt-tl-track'), tlLiveEl = sr.getElementById('dmt-tl-last');
+        const trackFullWidth = !!(tlDeckEl && tlTrackEl && tlTrackEl.getBoundingClientRect().width >= tlDeckEl.getBoundingClientRect().width - 20);
+        const liveFloats = !!(tlLiveEl && getComputedStyle(tlLiveEl).position === 'absolute');
+        let trayCloseTopRow = true;
+        const anySlot = sr.querySelector('.dmt-tl-slot');
+        if (anySlot) {
+          anySlot.click(); await wait(50);
+          const tray = sr.getElementById('dmt-tray'), tClose = tray?.querySelector('.dmt-tray-close');
+          if (tray?.classList.contains('show') && tClose) {
+            const trR = tray.getBoundingClientRect(), clR = tClose.getBoundingClientRect();
+            trayCloseTopRow = clR.top <= trR.top + 16 && clR.right >= trR.right - 16 && clR.right <= vw + 1;
+          }
+          tClose?.click(); await wait(30);
+        }
+
         // Clicking pinned 3D close hides tools and syncs nav ⚡ button to aria-pressed="false"
         sr.getElementById('dmt-tb-close').click();
         await wait(60);
         const closedOk = window.dmTools.getState().visible === false && host.hidden === true && tBtn?.getAttribute('aria-pressed') === 'false';
-        return { fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, closedOk };
+        return { fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, trackFullWidth, liveFloats, trayCloseTopRow, closedOk };
       })()`)
       assert(mobTools.fabCloseVis, `${file}: mobile minimized dock close button clipped/invisible`)
       assert(mobTools.pktsZ > mobTools.srvZ, `${file}: mobile 3D packets (z=${mobTools.pktsZ}) must stack above Routes (z=${mobTools.srvZ})`)
@@ -435,6 +459,8 @@ async function testPage(browser, base, file, idx) {
       assert(mobTools.pinOverlap.ok, `${file}: mobile 3D horizon pinned controls overlapped: ${JSON.stringify(mobTools.pinOverlap.pair)}`)
       assert(mobTools.tlEmptyFits, `${file}: mobile 3D timeline empty caption spilled outside bottom rail`)
       assert(mobTools.hintFits, `${file}: mobile 3D hint toast overflowed 390px viewport`)
+      assert(mobTools.trackFullWidth && mobTools.liveFloats, `${file}: 3D timeline carousel must span full deck width with floating Live pill`)
+      assert(mobTools.trayCloseTopRow, `${file}: open carousel card close button must be pinned to the top row at 390px`)
       assert(mobTools.closedOk, `${file}: mobile pinned 3D close button failed to hide tools and sync ⚡ button`)
     }
 
