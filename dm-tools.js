@@ -1842,6 +1842,17 @@
     }
   }
 
+  const enterTrafficHover = () => { clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0; if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } }
+  const leaveTrafficHover = () => {
+    clearTimeout(trafficLeaveTimer)
+    trafficLeaveTimer = setTimeout(() => {
+      trafficLeaveTimer = 0
+      if (getBodyEl()?.matches?.(':hover') || bodyFrame?.matches?.(':hover')) return
+      trafficHover = false
+      if (alive && state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
+      else updateTrafficLivePill()
+    }, 220)
+  }
   const bindTrafficBody = (bEl) => {
     if (!bEl) return
     bEl.addEventListener('scroll', () => {
@@ -1851,23 +1862,12 @@
       if (trafficPinnedEnd && !wasPinned && !trafficHover && !state.selectedId) renderTabBody()
       else updateTrafficLivePill()
     }, { passive: true })
-    const onEnter = () => { clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0; if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } }
-    const onLeave = () => {
-      clearTimeout(trafficLeaveTimer)
-      trafficLeaveTimer = setTimeout(() => {
-        trafficLeaveTimer = 0
-        if (bEl.matches?.(':hover') || bodyFrame?.matches?.(':hover')) return
-        trafficHover = false
-        if (alive && state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
-        else updateTrafficLivePill()
-      }, 220)
-    }
-    bEl.addEventListener('pointerenter', onEnter)
-    bEl.addEventListener('pointermove', onEnter, { passive: true })
-    bEl.addEventListener('mouseenter', onEnter)
-    bEl.addEventListener('mousemove', onEnter, { passive: true })
-    bEl.addEventListener('pointerleave', onLeave)
-    bEl.addEventListener('mouseleave', onLeave)
+    bEl.addEventListener('pointerenter', enterTrafficHover)
+    bEl.addEventListener('pointermove', enterTrafficHover, { passive: true })
+    bEl.addEventListener('mouseenter', enterTrafficHover)
+    bEl.addEventListener('mousemove', enterTrafficHover, { passive: true })
+    bEl.addEventListener('pointerleave', leaveTrafficHover)
+    bEl.addEventListener('mouseleave', leaveTrafficHover)
   }
 
   // ---- Tier 2: Zero-script about:blank body iframe (isolated layout tree, Trusted-Types/CSP safe, auto Shadow fallback) ----
@@ -1908,12 +1908,10 @@
       else applySearchHighlight()
     }
     bodyFrame = frame
-    frame.addEventListener('pointerenter', () => { if (!trafficHover) { trafficHover = true; updateTrafficLivePill() } })
-    frame.addEventListener('pointerleave', () => {
-      trafficHover = false
-      if (state.tab === 'traffic' && !state.selectedId && trafficPinnedEnd) renderTabBody()
-      else updateTrafficLivePill()
-    })
+    frame.addEventListener('pointerenter', enterTrafficHover)
+    frame.addEventListener('mouseenter', enterTrafficHover)
+    frame.addEventListener('pointerleave', leaveTrafficHover)
+    frame.addEventListener('mouseleave', leaveTrafficHover)
     frame.addEventListener('load', initFrame)
     drw.appendChild(frame)
     frameTimer = setTimeout(() => { frameTimer = 0; if (bodyFrame === frame && !frameBody) initFrame() }, 150)
