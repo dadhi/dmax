@@ -261,11 +261,29 @@
     frosted:  { shadowScale: 1, alpha: 0.84, blur: 14 }
   })
   const MOTIONS = Object.freeze({
-    snappy:   { scale: 0.65, ease: 'cubic-bezier(0.2, 0, 0, 1)',    emph: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-    balanced: { scale: 1,    ease: 'cubic-bezier(0.2, 0, 0, 1)',    emph: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-    serene:   { scale: 1.5,  ease: 'cubic-bezier(0.22, 1, 0.36, 1)', emph: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-    still:    { scale: 0,    ease: 'linear',                         emph: 'linear' }
+    snappy:   { scale: 0.65, zeta: 0.98, ease: 'cubic-bezier(0.2, 0, 0, 1)',    emph: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    balanced: { scale: 1,    zeta: 0.82, ease: 'cubic-bezier(0.2, 0, 0, 1)',    emph: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    serene:   { scale: 1.5,  zeta: 1.05, ease: 'cubic-bezier(0.22, 1, 0.36, 1)', emph: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    still:    { scale: 0,    zeta: 1,    ease: 'linear',                         emph: 'linear' }
   })
+  const _SPRING_CACHE = Object.create(null)
+  const springLinear = (zeta = 0.82, steps = 16) => {
+    if (typeof zeta === 'string' && MOTIONS[zeta]) zeta = MOTIONS[zeta].zeta
+    const z = clamp(+zeta || 0.82, 0.45, 1.6), n = clamp(steps | 0, 8, 32)
+    const key = Math.round(z * 100) + ':' + n
+    if (_SPRING_CACHE[key]) return _SPRING_CACHE[key]
+    const wT = z < 1 ? 5.8 / z : 6.2 * z, pts = ['0']
+    for (let i = 1; i < n; i++) {
+      const wt = wT * (i / n)
+      let y
+      if (z < 0.999) { const d = Math.sqrt(1 - z * z); y = 1 - Math.exp(-z * wt) * (Math.cos(d * wt) + (z / d) * Math.sin(d * wt)) }
+      else if (z <= 1.001) y = 1 - (1 + wt) * Math.exp(-wt)
+      else { const r = Math.sqrt(z * z - 1); y = 1 - (Math.exp(-wt * (z - r)) * (z + r) - Math.exp(-wt * (z + r)) * (z - r)) / (2 * r) }
+      pts.push(String(+y.toFixed(3)))
+    }
+    pts.push('1')
+    return (_SPRING_CACHE[key] = `linear(${pts.join(',')})`)
+  }
   const PROFILES = Object.freeze({
     balanced:  Object.freeze({ label: 'Balanced',     desc: 'Everyday calibrated workspace',             density: 'comfortable', radiusPreset: 'soft',    fontPair: 'studio',    surface: 'elevated', motion: 'balanced', neutral: 'auto', contrast: 'balanced', textScale: 1,    vividness: 1,    tint: 0.008, cMinL: 0.08,  cMaxL: 0.19,  cMinD: 0.07, cMaxD: 0.175, glareCap: 94,  harmonies: ['auto', 'analogous', 'complementary', 'split', 'triadic', 'mono'], neutrals: ['auto', 'warm', 'cool', 'pure', 'brand'], warmth: 0,     crispness: 0.50, energy: 0.55, comfort: 0.45, softness: 0.65 }),
     focused:   Object.freeze({ label: 'Focus',        desc: 'Compact density, crisp slate & fast motion', density: 'compact',     radiusPreset: 'refined', fontPair: 'technical', surface: 'flat',     motion: 'snappy',   neutral: 'cool', contrast: 'balanced', textScale: 0.94, vividness: 0.92, tint: 0.006, cMinL: 0.08,  cMaxL: 0.16,  cMinD: 0.07, cMaxD: 0.15,  glareCap: 94,  harmonies: ['auto', 'analogous', 'mono', 'split', 'complementary'],          neutrals: ['cool', 'pure'],                            warmth: -0.85, crispness: 0.58, energy: 0.72, comfort: 0.05, softness: 0.15 }),
@@ -688,12 +706,25 @@
     let mot = MOTIONS[effMot] || MOTIONS.balanced
     if (!reducedMot && !pins.includes('motion') && energy != null) {
       if (crisp != null && crisp >= 0.94) mot = MOTIONS.still
-      else if (effMot !== 'still') mot = {
-        scale: +lerp3(1.5, 1, 0.65, energy, 0.22, 0.55, 0.72).toFixed(2),
-        ease: energy < 0.35 ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.2, 0, 0, 1)',
-        emph: energy < 0.35 ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)'
+      else if (effMot !== 'still') {
+        const sf = typeof v.softness === 'number' ? v.softness : 0.5, cr = crisp != null ? crisp : 0.5
+        mot = {
+          scale: +lerp3(1.5, 1, 0.65, energy, 0.22, 0.55, 0.72).toFixed(2),
+          zeta: +clamp(1.16 - 0.85 * energy * sf - 0.15 * energy + 0.12 * cr, 0.68, 1.12).toFixed(2),
+          ease: energy < 0.35 ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.2, 0, 0, 1)',
+          emph: energy < 0.35 ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)'
+        }
       }
     }
+    const motStill = mot.scale === 0
+    const spatialEase = motStill ? 'linear' : springLinear(mot.zeta != null ? mot.zeta : 0.82)
+    const exitEase = motStill ? 'linear' : 'cubic-bezier(0.32, 0, 0.2, 1)'
+    const durFade = motStill ? (reducedMot ? '100ms' : '0ms') : Math.round(120 * mot.scale) + 'ms'
+    const durExit = motStill ? '0ms' : Math.round(130 * mot.scale) + 'ms'
+    const durStagger = motStill ? '0ms' : Math.round(24 * clamp(mot.scale, 0.5, 1.3)) + 'ms'
+    const motDist = motStill ? '0px' : Math.round(8 * clamp(mot.scale, 0.5, 1.3)) + 'px'
+    const enterScale = motStill ? '1' : String(+(1 - 0.04 * clamp(mot.scale, 0.5, 1.2)).toFixed(3))
+    const pressScale = motStill ? '1' : '0.97'
     const ts = clamp(v.textScale != null ? +v.textScale : 1, 0.85, 1.3)
     const scTxt = (r) => ts === 1 ? `${r}rem` : `calc(${r}rem * var(--text-scale, 1))`
     const vars = { ...colorVars }
@@ -729,6 +760,8 @@
       '--dur-fast': mot.scale === 1 ? '120ms' : Math.round(120 * mot.scale) + 'ms',
       '--dur-base': mot.scale === 1 ? '180ms' : Math.round(180 * mot.scale) + 'ms',
       '--dur-slow': mot.scale === 1 ? '280ms' : Math.round(280 * mot.scale) + 'ms',
+      '--dur-fade': durFade, '--dur-exit': durExit, '--dur-stagger': durStagger, '--motion-dist': motDist, '--enter-scale': enterScale, '--press-scale': pressScale,
+      '--ease-spatial': spatialEase, '--ease-effects': mot.ease, '--ease-exit': exitEase,
       '--ease-standard': mot.ease, '--ease-emphasized': mot.emph
     })
   }
@@ -894,7 +927,7 @@
     return { rootVars, darkOnly }
   }
   const empathyMediaCss = (sel) => [
-    `\n@media (prefers-reduced-motion: reduce) {\n  ${sel} { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }\n}`,
+    `\n@media (prefers-reduced-motion: reduce) {\n  ${sel} { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-exit: 0ms; --dur-stagger: 0ms; --dur-fade: 100ms; --motion-dist: 0px; --enter-scale: 1; --press-scale: 1; --ease-spatial: linear; }\n}`,
     `\n@media (prefers-reduced-transparency: reduce) {\n  ${sel} { --surface-alpha: 1; --surface-blur: 0px; }\n}`,
     `\n@media (prefers-contrast: more) {\n  ${sel} { --ink: light-dark(oklch(12% 0.01 257), oklch(98% 0.005 257)); --ink-dim: light-dark(oklch(32% 0.015 257), oklch(90% 0.008 257)); --line: light-dark(oklch(55% 0.015 257), oklch(55% 0.015 257)); --line-strong: light-dark(oklch(38% 0.015 257), oklch(70% 0.015 257)); --line-1: 2px; }\n}`,
     `\n@media (pointer: coarse) {\n  ${sel} { --hit-min: max(var(--hit-min, 34px), 44px); }\n}`
@@ -911,10 +944,54 @@
     }
     return out.length ? `\n@media (color-gamut: p3) {\n  ${sel} {\n${out.join('\n')}\n  }\n}` : ''
   }
-  const TRANSITION_PROPS = ['--bg', '--s1', '--s2', '--ink', '--accent', '--accent-on']
+  const TRANSITION_PROPS = ['--bg', '--surface-1', '--surface-2', '--ink', '--line', '--accent', '--accent-on']
   const buildPropertyCss = (vars) => TRANSITION_PROPS.filter((k) => vars[k]).map((k) =>
     `@property ${k} {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: ${vars[k]};\n}`
   ).join('\n')
+
+  const motionCss = (sel = ':root') => {
+    const df = 'var(--dur-fade, 120ms)', db = 'var(--dur-base, 180ms)', dx = 'var(--dur-exit, 130ms)'
+    const ef = 'var(--ease-effects, ease-out)', sp = 'var(--ease-spatial, ease-out)', ex = 'var(--ease-exit, ease-out)'
+    const d = 'var(--motion-dist, 8px)', sc = 'var(--enter-scale, 0.96)'
+    return [
+      `@layer motion {`,
+      `  ${sel} { interpolate-size: allow-keywords; }`,
+      `  dialog, [popover] { opacity: 0; translate: 0 ${d}; scale: ${sc}; transition: opacity ${df} ${ef}, translate ${db} ${sp}, scale ${db} ${sp}, overlay ${db} allow-discrete, display ${db} allow-discrete; }`,
+      `  dialog[open], [popover]:popover-open { opacity: 1; translate: none; scale: 1; }`,
+      `  dialog::backdrop { opacity: 0; transition: opacity ${df} ${ef}, overlay ${df} allow-discrete, display ${df} allow-discrete; }`,
+      `  dialog[open]::backdrop { opacity: 1; }`,
+      `  details::details-content { block-size: 0; opacity: 0; overflow-y: clip; transition: block-size ${db} ${sp}, opacity ${df} ${ef}, content-visibility ${db} allow-discrete; }`,
+      `  details[open]::details-content { block-size: auto; opacity: 1; }`,
+      `  [data-m-sh\\^hidden], [data-dm-anim] { transition: opacity ${df} ${ef}, translate ${db} ${sp}, display ${df} allow-discrete; }`,
+      `  [data-m-sh\\^hidden][hidden], [data-dm-anim][hidden] { opacity: 0; translate: 0 calc(${d} * -0.5); }`,
+      `  [data-dm-stagger] > * { transition-delay: calc(min(var(--i, 0), 8) * var(--dur-stagger, 24ms)); }`,
+      `  [data-dm-vt] { view-transition-class: dm-vt; }`,
+      `  @starting-style {`,
+      `    dialog[open], [popover]:popover-open { opacity: 0; translate: 0 ${d}; scale: ${sc}; }`,
+      `    dialog[open]::backdrop { opacity: 0; }`,
+      `    [data-m-sh\\^hidden]:not([hidden]), [data-dm-anim]:not([hidden]) { opacity: 0; translate: 0 ${d}; }`,
+      `  }`,
+      `  ::view-transition-group(*), ::view-transition-group(*.dm-vt) { animation-duration: ${db}; animation-timing-function: ${sp}; }`,
+      `  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: ${df}; animation-timing-function: ${ef}; }`,
+      `  @keyframes dm-vt-out-l { to { opacity: 0; translate: calc(${d} * -2) 0; } }`,
+      `  @keyframes dm-vt-in-r { from { opacity: 0; translate: calc(${d} * 2) 0; } }`,
+      `  @keyframes dm-vt-out-r { to { opacity: 0; translate: calc(${d} * 2) 0; } }`,
+      `  @keyframes dm-vt-in-l { from { opacity: 0; translate: calc(${d} * -2) 0; } }`,
+      `  @keyframes dm-vt-in-sc { from { opacity: 0; scale: ${sc}; } }`,
+      `  :active-view-transition-type(slide)::view-transition-old(root) { animation-name: dm-vt-out-l; animation-duration: ${dx}; animation-timing-function: ${ex}; }`,
+      `  :active-view-transition-type(slide)::view-transition-new(root) { animation-name: dm-vt-in-r; animation-timing-function: ${sp}; }`,
+      `  :active-view-transition-type(slide-back)::view-transition-old(root) { animation-name: dm-vt-out-r; animation-duration: ${dx}; animation-timing-function: ${ex}; }`,
+      `  :active-view-transition-type(slide-back)::view-transition-new(root) { animation-name: dm-vt-in-l; animation-timing-function: ${sp}; }`,
+      `  :active-view-transition-type(scale)::view-transition-new(root) { animation-name: dm-vt-in-sc; animation-timing-function: ${sp}; }`,
+      `  @media (prefers-reduced-motion: no-preference) {`,
+      `    @supports (animation-timeline: view()) {`,
+      `      @keyframes dm-reveal { from { opacity: 0; translate: 0 ${d}; } to { opacity: 1; translate: none; } }`,
+      `      [data-m-reveal] { animation: dm-reveal linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }`,
+      `    }`,
+      `  }`,
+      `}`
+    ].join('\n')
+  }
 
   const exportCss = (vals, list = dmStyle.defs, opts) => {
     const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
@@ -925,6 +1002,7 @@
       if (layerName) out = `@layer ${layerName} {\n${indent(out)}\n}`
       return out
     }
+    const motTail = opts && opts.motion ? '\n' + motionCss(scopeSel || ':root') : ''
     const trail = opts && opts.recipe && hasStd(list) ? `\n/* dm-style:${JSON.stringify(extractRecipe(vals))} */` : ''
     if (opts && opts.dual && hasStd(list)) {
       const { rootVars, darkOnly } = buildDualVars(vals, list)
@@ -936,12 +1014,12 @@
         + (darkLines.length ? `\n@media (prefers-color-scheme: dark) {\n  ${sel} {\n${darkLines.join('\n')}\n  }\n}` : '')
         + p3Css
         + (opts.empathy !== false ? empathyMediaCss(sel) : '')
-      return propHead + wrap(body) + trail
+      return propHead + wrap(body) + motTail + trail
     }
     const vars = valsToVars(vals, list)
     const p3Css = opts && opts.p3 ? buildP3MediaCss(sel, vars) : ''
     const propHead = opts && opts.transitions ? buildPropertyCss(vars) + '\n' : ''
-    return propHead + wrap(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}' + p3Css) + trail
+    return propHead + wrap(`${sel} {\n` + Object.keys(vars).map((k) => `  ${k}: ${vars[k]};`).join('\n') + '\n}' + p3Css) + motTail + trail
   }
 
   const asFiniteNum = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : null }
@@ -1503,7 +1581,7 @@
     `details.sec[open]::details-content{block-size:auto}`,
     `@supports (anchor-name: --a){.fab{anchor-name:--dm-style-fab}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open{position:fixed;inset:auto;position-anchor:--dm-style-fab;position-area:block-end span-inline-start;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;margin-block-start:8px}}`,
     `:host([dock='right']) .panel[popover]:not(.in3d):popover-open{position:fixed;top:var(--dm-style-pop-top,var(--dm-style-top,3.5rem));right:var(--dm-style-right,14px);left:auto;bottom:auto;position-anchor:none;position-area:none;margin:0}`,
-    `@media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) ease,background var(--dur-fast,120ms) ease,border-color var(--dur-fast,120ms) ease}.fab-ico{transition:transform var(--dur-base,180ms) ease}.tools button,.mode-btn,.save-btn,.chip-btn,.pre-btn,.drift-btn,.mood-btn{transition:border-color var(--dur-fast,120ms) ease,transform var(--dur-fast,120ms) ease}.tools button:active,.mode-btn:active,.save-btn:active,.chip-btn:active,.pre-btn:active,.drift-btn:active,.mood-btn:active{transform:scale(.97)}details.sec>summary::after{transition:transform var(--dur-fast,140ms) ease}details.sec::details-content{transition:block-size var(--dur-base,160ms) ease,content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fast,140ms) ease,overlay var(--dur-fast,140ms),display var(--dur-fast,140ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transform-origin:top right;transition:opacity var(--dur-fast,140ms) ease,transform var(--dur-fast,140ms) ease}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(-4px) scale(.98)}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) ease}}`,
+    `@media (prefers-reduced-motion:no-preference){.fab{transition:transform var(--dur-fast,120ms) var(--ease-spatial,ease-out),background var(--dur-fast,120ms) var(--ease-effects,ease-out),border-color var(--dur-fast,120ms) var(--ease-effects,ease-out)}.fab-ico{transition:transform var(--dur-base,180ms) var(--ease-spatial,ease-out)}.tools button,.mode-btn,.save-btn,.chip-btn,.pre-btn,.drift-btn,.mood-btn{transition:border-color var(--dur-fast,120ms) var(--ease-effects,ease-out),transform var(--dur-fast,120ms) var(--ease-spatial,ease-out)}.tools button:active,.mode-btn:active,.save-btn:active,.chip-btn:active,.pre-btn:active,.drift-btn:active,.mood-btn:active{transform:scale(var(--press-scale,.97))}details.sec>summary::after{transition:transform var(--dur-fast,140ms) var(--ease-spatial,ease-out)}details.sec::details-content{transition:block-size var(--dur-base,160ms) var(--ease-spatial,ease-out),content-visibility var(--dur-base,160ms);transition-behavior:allow-discrete}dialog.imp-dlg{opacity:0;transition:opacity var(--dur-fade,120ms) var(--ease-effects,ease-out),overlay var(--dur-fade,120ms),display var(--dur-fade,120ms);transition-behavior:allow-discrete}dialog.imp-dlg[open]{opacity:1}@starting-style{dialog.imp-dlg[open]{opacity:0}}details.drawer[open] .panel,.panel[popover]:popover-open{transform-origin:top right;transition:opacity var(--dur-fade,120ms) var(--ease-effects,ease-out),transform var(--dur-fast,140ms) var(--ease-spatial,ease-out)}@starting-style{details.drawer[open] .panel,.panel[popover]:popover-open{opacity:0;transform:translateY(calc(var(--motion-dist,8px) * -.5)) scale(var(--enter-scale,.96))}}.sw-pick{transition:box-shadow var(--dur-fast,120ms) var(--ease-effects,ease-out)}}`,
     `@media (prefers-reduced-transparency:reduce){.fab,.panel{background:var(--_bg);backdrop-filter:none}}`,
     `@media (forced-colors:active){details.drawer[open] .fab,.fab.tg[aria-pressed='true']{forced-color-adjust:none;background:Highlight;color:HighlightText}.sw-pick,.sw-btn,.pre-sw,.mood-sw,.b-dot{forced-color-adjust:none}.pre-btn.active,.mood-btn[aria-pressed='true'],.b-dot[aria-pressed='true'],.b-pick[data-active='true']{outline:2px solid Highlight;outline-offset:1px}}`,
     `@media(max-width:40rem){:host(:not([anchor='inline'])){top:var(--dm-style-top,10px);right:10px}.panel:not(.in3d),.panel[popover]:not(.in3d):popover-open,:host([dock='right']) .panel[popover]:not(.in3d):popover-open{position:fixed;top:var(--dm-style-pop-top,calc(var(--dm-style-top,50px) + 8px));right:10px;left:10px;inline-size:auto;position-anchor:none;position-area:none;margin:0;max-block-size:calc(100vh - var(--dm-style-pop-top,58px) - 14px);max-block-size:calc(100dvh - var(--dm-style-pop-top,58px) - 14px)}}`
@@ -2175,7 +2253,7 @@
 
   const dmStyle = globalThis.dmStyle = {
     defs, panels: {}, FONT_PAIRS, HARMONIES, PROFILES, PROFILE_SCHEMES, NEUTRALS, CONTRASTS, SURFACES, MOTIONS, sampleImages,
-    initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport,
+    initVals, valsToVars, applyVars, reconcileVars, exportCss, importVals, copy, promptImport, springLinear, motionCss,
     oklchToHex, hexToOklch, oklchToRgb, rgbToOklch, clampChroma, clampChromaP3, parseOklch, formatOklch,
     apcaLc, wcagRatio, contrastInfo, bestOn, cvdDeltaE, contrastBadge, contrastPart, contrastLevel, contrastHelp,
     deriveTheme, deriveSemanticVars, patchMeta, setToken, unpinToken, applyProfile, applyScheme, fitToProfile, projectToProfile,
