@@ -44,30 +44,33 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 - Never hide core functionality behind hover-only interactions (touch devices have no hover).
 - Freeze/hold live-streaming lists on pointer hover or active inspection so rows never jump out from under the user's cursor or tap.
 
-### 8. Anti-AI-Slop Visual Restraint & Motion Budget
+### 8. Anti-AI-Slop Visual Restraint, Motion Budget & Causal Sequencing
 - **Palette discipline:** Tinted neutrals (`oklch`), 1 primary accent + semantic roles; no generic purple-indigo neon gradients, no gratuitous glow/glassmorphism clutter, no pure `#000`/`#fff` harshness.
 - **Data typography:** Apply `font-variant-numeric: tabular-nums` to all live counters, timings, byte counts, and FPS badges so numbers never jitter horizontally.
 - **Motion discipline:** Compositor-only (`transform`, `opacity`, `clip-path`), `<= 300ms` micro-interactions, never `ease-in` on entrances (use `ease-out` or critically-damped `linear()` spring), zero decorative bounce on high-frequency controls, and strict `prefers-reduced-motion` / `--motion-scale: 0` compliance.
+- **Causal / temporal sequencing:** Visualizations of request → server → response or multi-step workflows MUST preserve human-readable cause-and-effect order — never launch outbound requests and their fast local/mock responses simultaneously at `t = 0`. Hold downstream reactions hidden (`fill: 'both'`) until the upstream action arrives at its destination, stagger simultaneous sibling outputs cleanly (`+150–340ms`), scale pending delays with playback speed, and bypass artificial delay in high-frequency burst or real-time (`1×`) modes.
 
 ---
 
 ## 2. Mandatory Automated Finish Gate (1280px Desktop + 390×844 Mobile)
 
-**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 6 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
+**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 7 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
 
 1. **Zero horizontal page overflow:** `document.documentElement.scrollWidth <= window.innerWidth + 1`.
 2. **Zero sibling overlap in toolbars:** For every pair of visible sibling controls inside a header/toolbar, assert their bounding rects do not intersect (`!(a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1)`).
-3. **Pinned close/exit controls always in viewport:** Every close (`×`) and mode-exit button has `rect.width >= 20`, `rect.left >= 0`, and `rect.right <= vw + 1` **without scrolling**.
-4. **Z-order ordering:** `parseInt(getComputedStyle(transientLayer).zIndex) > parseInt(getComputedStyle(sidebarPanel).zIndex)`.
+3. **Pinned & top-row close controls always in viewport:** Every close (`×`) and mode-exit button has `rect.width >= 20`, `rect.left >= 0`, `rect.right <= vw + 1` **without scrolling**, and inside open trays/cards `×` stays on Row 1 top-right (`close.top <= box.top + 16`).
+4. **Z-order & full-width track integrity:** `parseInt(getComputedStyle(transientLayer).zIndex) > parseInt(getComputedStyle(sidebarPanel).zIndex)`, and transient pills float (`position: absolute`) rather than shrinking scrollable carousels/tracks.
 5. **No text spill out of fixed-height rails:** Caption `rect.top >= rail.top - 1` and `rect.bottom <= rail.bottom + 1`.
-6. **Bi-directional toggle round-trip:** Click external trigger → surface opens minimized & trigger `aria-pressed="true"` → click internal `×` → surface hidden & trigger `aria-pressed="false"` → click trigger → visible → click trigger again → hidden.
+6. **Honest toggle parity & round-trip:** Inactive trigger matches sibling nav icons (`opacity === 1`, `filter === 'none'`, never looks disabled); click trigger → opens minimized & `aria-pressed="true"` → click internal `×` → hidden & `aria-pressed="false"` → click trigger → visible → click trigger again → hidden.
+7. **Causal temporal order (data-flow / request-response UIs):** Outbound action launches immediately (`delay === 0`), first inbound response waits for outbound arrival, and sibling inbound responses stagger monotonically (`delay[i] > delay[i-1]`).
 
 ---
 
 ## 3. Quick Pre-PR Checklist
 
 - [ ] Tested on real Chromium at `390×844` mobile AND `1280×800` desktop?
-- [ ] All close buttons visible without scrolling in minimized, expanded, and fullscreen/3D regimes?
-- [ ] Trigger icon visibly dims/lights in sync with surface visibility from all close paths?
-- [ ] Transient overlays/cards stack above static panels?
+- [ ] All close buttons visible without scrolling (and pinned on Row 1 top-right of every card/tray/drawer)?
+- [ ] Toggle icon matches sibling nav icons when OFF (never looks disabled) and highlights cleanly when ON in sync with all close paths?
+- [ ] Transient overlays/cards stack above static panels, and status pills float without carving dead space from carousels?
+- [ ] Request → server → response animations preserve causal order instead of firing simultaneously?
 - [ ] `modern-web-guidance legacy-scan` reports `0` findings on touched files?
