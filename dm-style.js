@@ -268,6 +268,7 @@
   })
   const _SPRING_CACHE = Object.create(null)
   const springLinear = (zeta = 0.82, steps = 16) => {
+    if (typeof zeta === 'string' && MOTIONS[zeta]) zeta = MOTIONS[zeta].zeta
     const z = clamp(+zeta || 0.82, 0.45, 1.6), n = clamp(steps | 0, 8, 32)
     const key = Math.round(z * 100) + ':' + n
     if (_SPRING_CACHE[key]) return _SPRING_CACHE[key]
@@ -719,6 +720,8 @@
     const spatialEase = motStill ? 'linear' : springLinear(mot.zeta != null ? mot.zeta : 0.82)
     const exitEase = motStill ? 'linear' : 'cubic-bezier(0.32, 0, 0.2, 1)'
     const durFade = motStill ? (reducedMot ? '100ms' : '0ms') : Math.round(120 * mot.scale) + 'ms'
+    const durExit = motStill ? '0ms' : Math.round(130 * mot.scale) + 'ms'
+    const durStagger = motStill ? '0ms' : Math.round(24 * clamp(mot.scale, 0.5, 1.3)) + 'ms'
     const motDist = motStill ? '0px' : Math.round(8 * clamp(mot.scale, 0.5, 1.3)) + 'px'
     const enterScale = motStill ? '1' : String(+(1 - 0.04 * clamp(mot.scale, 0.5, 1.2)).toFixed(3))
     const pressScale = motStill ? '1' : '0.97'
@@ -757,7 +760,7 @@
       '--dur-fast': mot.scale === 1 ? '120ms' : Math.round(120 * mot.scale) + 'ms',
       '--dur-base': mot.scale === 1 ? '180ms' : Math.round(180 * mot.scale) + 'ms',
       '--dur-slow': mot.scale === 1 ? '280ms' : Math.round(280 * mot.scale) + 'ms',
-      '--dur-fade': durFade, '--motion-dist': motDist, '--enter-scale': enterScale, '--press-scale': pressScale,
+      '--dur-fade': durFade, '--dur-exit': durExit, '--dur-stagger': durStagger, '--motion-dist': motDist, '--enter-scale': enterScale, '--press-scale': pressScale,
       '--ease-spatial': spatialEase, '--ease-effects': mot.ease, '--ease-exit': exitEase,
       '--ease-standard': mot.ease, '--ease-emphasized': mot.emph
     })
@@ -924,7 +927,7 @@
     return { rootVars, darkOnly }
   }
   const empathyMediaCss = (sel) => [
-    `\n@media (prefers-reduced-motion: reduce) {\n  ${sel} { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-fade: 100ms; --motion-dist: 0px; --enter-scale: 1; --press-scale: 1; --ease-spatial: linear; }\n}`,
+    `\n@media (prefers-reduced-motion: reduce) {\n  ${sel} { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-exit: 0ms; --dur-stagger: 0ms; --dur-fade: 100ms; --motion-dist: 0px; --enter-scale: 1; --press-scale: 1; --ease-spatial: linear; }\n}`,
     `\n@media (prefers-reduced-transparency: reduce) {\n  ${sel} { --surface-alpha: 1; --surface-blur: 0px; }\n}`,
     `\n@media (prefers-contrast: more) {\n  ${sel} { --ink: light-dark(oklch(12% 0.01 257), oklch(98% 0.005 257)); --ink-dim: light-dark(oklch(32% 0.015 257), oklch(90% 0.008 257)); --line: light-dark(oklch(55% 0.015 257), oklch(55% 0.015 257)); --line-strong: light-dark(oklch(38% 0.015 257), oklch(70% 0.015 257)); --line-1: 2px; }\n}`,
     `\n@media (pointer: coarse) {\n  ${sel} { --hit-min: max(var(--hit-min, 34px), 44px); }\n}`
@@ -946,42 +949,49 @@
     `@property ${k} {\n  syntax: '<color>';\n  inherits: true;\n  initial-value: ${vars[k]};\n}`
   ).join('\n')
 
-  const motionCss = (sel = ':root') => [
-    `@layer motion {`,
-    `  ${sel} { interpolate-size: allow-keywords; }`,
-    `  dialog, [popover] { opacity: 0; translate: 0 var(--motion-dist, 8px); scale: var(--enter-scale, 0.96); transition: opacity var(--dur-fade, 120ms) var(--ease-effects, ease-out), translate var(--dur-base, 180ms) var(--ease-spatial, ease-out), scale var(--dur-base, 180ms) var(--ease-spatial, ease-out), overlay var(--dur-base, 180ms) allow-discrete, display var(--dur-base, 180ms) allow-discrete; }`,
-    `  dialog[open], [popover]:popover-open { opacity: 1; translate: none; scale: 1; }`,
-    `  dialog::backdrop { opacity: 0; transition: opacity var(--dur-fade, 120ms) var(--ease-effects, ease-out), overlay var(--dur-fade, 120ms) allow-discrete, display var(--dur-fade, 120ms) allow-discrete; }`,
-    `  dialog[open]::backdrop { opacity: 1; }`,
-    `  details::details-content { block-size: 0; opacity: 0; overflow-y: clip; transition: block-size var(--dur-base, 180ms) var(--ease-spatial, ease-out), opacity var(--dur-fade, 120ms) var(--ease-effects, ease-out), content-visibility var(--dur-base, 180ms) allow-discrete; }`,
-    `  details[open]::details-content { block-size: auto; opacity: 1; }`,
-    `  [data-m-sh\\^hidden], [data-dm-anim] { transition: opacity var(--dur-fade, 120ms) var(--ease-effects, ease-out), translate var(--dur-base, 180ms) var(--ease-spatial, ease-out), display var(--dur-fade, 120ms) allow-discrete; }`,
-    `  [data-m-sh\\^hidden][hidden], [data-dm-anim][hidden] { opacity: 0; translate: 0 calc(var(--motion-dist, 8px) * -0.5); }`,
-    `  @starting-style {`,
-    `    dialog[open], [popover]:popover-open { opacity: 0; translate: 0 var(--motion-dist, 8px); scale: var(--enter-scale, 0.96); }`,
-    `    dialog[open]::backdrop { opacity: 0; }`,
-    `    [data-m-sh\\^hidden]:not([hidden]), [data-dm-anim]:not([hidden]) { opacity: 0; translate: 0 var(--motion-dist, 8px); }`,
-    `  }`,
-    `  ::view-transition-group(*) { animation-duration: var(--dur-base, 180ms); animation-timing-function: var(--ease-spatial, ease-out); }`,
-    `  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-fade, 120ms); animation-timing-function: var(--ease-effects, ease-out); }`,
-    `  @keyframes dm-vt-out-l { to { opacity: 0; translate: calc(var(--motion-dist, 8px) * -2) 0; } }`,
-    `  @keyframes dm-vt-in-r { from { opacity: 0; translate: calc(var(--motion-dist, 8px) * 2) 0; } }`,
-    `  @keyframes dm-vt-out-r { to { opacity: 0; translate: calc(var(--motion-dist, 8px) * 2) 0; } }`,
-    `  @keyframes dm-vt-in-l { from { opacity: 0; translate: calc(var(--motion-dist, 8px) * -2) 0; } }`,
-    `  @keyframes dm-vt-in-sc { from { opacity: 0; scale: var(--enter-scale, 0.96); } }`,
-    `  :active-view-transition-type(slide)::view-transition-old(root) { animation-name: dm-vt-out-l; animation-timing-function: var(--ease-exit, ease-out); }`,
-    `  :active-view-transition-type(slide)::view-transition-new(root) { animation-name: dm-vt-in-r; animation-timing-function: var(--ease-spatial, ease-out); }`,
-    `  :active-view-transition-type(slide-back)::view-transition-old(root) { animation-name: dm-vt-out-r; animation-timing-function: var(--ease-exit, ease-out); }`,
-    `  :active-view-transition-type(slide-back)::view-transition-new(root) { animation-name: dm-vt-in-l; animation-timing-function: var(--ease-spatial, ease-out); }`,
-    `  :active-view-transition-type(scale)::view-transition-new(root) { animation-name: dm-vt-in-sc; animation-timing-function: var(--ease-spatial, ease-out); }`,
-    `  @media (prefers-reduced-motion: no-preference) {`,
-    `    @supports (animation-timeline: view()) {`,
-    `      @keyframes dm-reveal { from { opacity: 0; translate: 0 var(--motion-dist, 8px); } to { opacity: 1; translate: none; } }`,
-    `      [data-m-reveal] { animation: dm-reveal linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }`,
-    `    }`,
-    `  }`,
-    `}`
-  ].join('\n')
+  const motionCss = (sel = ':root') => {
+    const df = 'var(--dur-fade, 120ms)', db = 'var(--dur-base, 180ms)', dx = 'var(--dur-exit, 130ms)'
+    const ef = 'var(--ease-effects, ease-out)', sp = 'var(--ease-spatial, ease-out)', ex = 'var(--ease-exit, ease-out)'
+    const d = 'var(--motion-dist, 8px)', sc = 'var(--enter-scale, 0.96)'
+    return [
+      `@layer motion {`,
+      `  ${sel} { interpolate-size: allow-keywords; }`,
+      `  dialog, [popover] { opacity: 0; translate: 0 ${d}; scale: ${sc}; transition: opacity ${df} ${ef}, translate ${db} ${sp}, scale ${db} ${sp}, overlay ${db} allow-discrete, display ${db} allow-discrete; }`,
+      `  dialog[open], [popover]:popover-open { opacity: 1; translate: none; scale: 1; }`,
+      `  dialog::backdrop { opacity: 0; transition: opacity ${df} ${ef}, overlay ${df} allow-discrete, display ${df} allow-discrete; }`,
+      `  dialog[open]::backdrop { opacity: 1; }`,
+      `  details::details-content { block-size: 0; opacity: 0; overflow-y: clip; transition: block-size ${db} ${sp}, opacity ${df} ${ef}, content-visibility ${db} allow-discrete; }`,
+      `  details[open]::details-content { block-size: auto; opacity: 1; }`,
+      `  [data-m-sh\\^hidden], [data-dm-anim] { transition: opacity ${df} ${ef}, translate ${db} ${sp}, display ${df} allow-discrete; }`,
+      `  [data-m-sh\\^hidden][hidden], [data-dm-anim][hidden] { opacity: 0; translate: 0 calc(${d} * -0.5); }`,
+      `  [data-dm-stagger] > * { transition-delay: calc(min(var(--i, 0), 8) * var(--dur-stagger, 24ms)); }`,
+      `  [data-dm-vt] { view-transition-class: dm-vt; }`,
+      `  @starting-style {`,
+      `    dialog[open], [popover]:popover-open { opacity: 0; translate: 0 ${d}; scale: ${sc}; }`,
+      `    dialog[open]::backdrop { opacity: 0; }`,
+      `    [data-m-sh\\^hidden]:not([hidden]), [data-dm-anim]:not([hidden]) { opacity: 0; translate: 0 ${d}; }`,
+      `  }`,
+      `  ::view-transition-group(*), ::view-transition-group(*.dm-vt) { animation-duration: ${db}; animation-timing-function: ${sp}; }`,
+      `  ::view-transition-old(*), ::view-transition-new(*) { animation-duration: ${df}; animation-timing-function: ${ef}; }`,
+      `  @keyframes dm-vt-out-l { to { opacity: 0; translate: calc(${d} * -2) 0; } }`,
+      `  @keyframes dm-vt-in-r { from { opacity: 0; translate: calc(${d} * 2) 0; } }`,
+      `  @keyframes dm-vt-out-r { to { opacity: 0; translate: calc(${d} * 2) 0; } }`,
+      `  @keyframes dm-vt-in-l { from { opacity: 0; translate: calc(${d} * -2) 0; } }`,
+      `  @keyframes dm-vt-in-sc { from { opacity: 0; scale: ${sc}; } }`,
+      `  :active-view-transition-type(slide)::view-transition-old(root) { animation-name: dm-vt-out-l; animation-duration: ${dx}; animation-timing-function: ${ex}; }`,
+      `  :active-view-transition-type(slide)::view-transition-new(root) { animation-name: dm-vt-in-r; animation-timing-function: ${sp}; }`,
+      `  :active-view-transition-type(slide-back)::view-transition-old(root) { animation-name: dm-vt-out-r; animation-duration: ${dx}; animation-timing-function: ${ex}; }`,
+      `  :active-view-transition-type(slide-back)::view-transition-new(root) { animation-name: dm-vt-in-l; animation-timing-function: ${sp}; }`,
+      `  :active-view-transition-type(scale)::view-transition-new(root) { animation-name: dm-vt-in-sc; animation-timing-function: ${sp}; }`,
+      `  @media (prefers-reduced-motion: no-preference) {`,
+      `    @supports (animation-timeline: view()) {`,
+      `      @keyframes dm-reveal { from { opacity: 0; translate: 0 ${d}; } to { opacity: 1; translate: none; } }`,
+      `      [data-m-reveal] { animation: dm-reveal linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }`,
+      `    }`,
+      `  }`,
+      `}`
+    ].join('\n')
+  }
 
   const exportCss = (vals, list = dmStyle.defs, opts) => {
     const scopeSel = opts && opts.scope ? String(opts.scope).trim() : '', sel = scopeSel ? ':scope' : ':root'
@@ -992,7 +1002,7 @@
       if (layerName) out = `@layer ${layerName} {\n${indent(out)}\n}`
       return out
     }
-    const motTail = opts && opts.motion ? '\n' + motionCss(sel) : ''
+    const motTail = opts && opts.motion ? '\n' + motionCss(scopeSel || ':root') : ''
     const trail = opts && opts.recipe && hasStd(list) ? `\n/* dm-style:${JSON.stringify(extractRecipe(vals))} */` : ''
     if (opts && opts.dual && hasStd(list)) {
       const { rootVars, darkOnly } = buildDualVars(vals, list)

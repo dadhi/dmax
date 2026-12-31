@@ -115,6 +115,8 @@
   --dur-base: 180ms;
   --dur-slow: 280ms;
   --dur-fade: 120ms;
+  --dur-exit: 130ms;
+  --dur-stagger: 24ms;
   --motion-dist: 8px;
   --enter-scale: 0.96;
   --press-scale: 0.97;
@@ -153,7 +155,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-fade: 100ms; --motion-dist: 0px; --enter-scale: 1; --press-scale: 1; --ease-spatial: linear; }
+  :root { --motion-scale: 0; --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --dur-exit: 0ms; --dur-stagger: 0ms; --dur-fade: 100ms; --motion-dist: 0px; --enter-scale: 1; --press-scale: 1; --ease-spatial: linear; }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root { --surface-alpha: 1; --surface-blur: 0px; }
@@ -174,21 +176,23 @@
   details[open]::details-content { block-size: auto; opacity: 1; }
   [data-m-sh\^hidden], [data-dm-anim] { transition: opacity var(--dur-fade, 120ms) var(--ease-effects, ease-out), translate var(--dur-base, 180ms) var(--ease-spatial, ease-out), display var(--dur-fade, 120ms) allow-discrete; }
   [data-m-sh\^hidden][hidden], [data-dm-anim][hidden] { opacity: 0; translate: 0 calc(var(--motion-dist, 8px) * -0.5); }
+  [data-dm-stagger] > * { transition-delay: calc(min(var(--i, 0), 8) * var(--dur-stagger, 24ms)); }
+  [data-dm-vt] { view-transition-class: dm-vt; }
   @starting-style {
     dialog[open], [popover]:popover-open { opacity: 0; translate: 0 var(--motion-dist, 8px); scale: var(--enter-scale, 0.96); }
     dialog[open]::backdrop { opacity: 0; }
     [data-m-sh\^hidden]:not([hidden]), [data-dm-anim]:not([hidden]) { opacity: 0; translate: 0 var(--motion-dist, 8px); }
   }
-  ::view-transition-group(*) { animation-duration: var(--dur-base, 180ms); animation-timing-function: var(--ease-spatial, ease-out); }
+  ::view-transition-group(*), ::view-transition-group(*.dm-vt) { animation-duration: var(--dur-base, 180ms); animation-timing-function: var(--ease-spatial, ease-out); }
   ::view-transition-old(*), ::view-transition-new(*) { animation-duration: var(--dur-fade, 120ms); animation-timing-function: var(--ease-effects, ease-out); }
   @keyframes dm-vt-out-l { to { opacity: 0; translate: calc(var(--motion-dist, 8px) * -2) 0; } }
   @keyframes dm-vt-in-r { from { opacity: 0; translate: calc(var(--motion-dist, 8px) * 2) 0; } }
   @keyframes dm-vt-out-r { to { opacity: 0; translate: calc(var(--motion-dist, 8px) * 2) 0; } }
   @keyframes dm-vt-in-l { from { opacity: 0; translate: calc(var(--motion-dist, 8px) * -2) 0; } }
   @keyframes dm-vt-in-sc { from { opacity: 0; scale: var(--enter-scale, 0.96); } }
-  :active-view-transition-type(slide)::view-transition-old(root) { animation-name: dm-vt-out-l; animation-timing-function: var(--ease-exit, ease-out); }
+  :active-view-transition-type(slide)::view-transition-old(root) { animation-name: dm-vt-out-l; animation-duration: var(--dur-exit, 130ms); animation-timing-function: var(--ease-exit, ease-out); }
   :active-view-transition-type(slide)::view-transition-new(root) { animation-name: dm-vt-in-r; animation-timing-function: var(--ease-spatial, ease-out); }
-  :active-view-transition-type(slide-back)::view-transition-old(root) { animation-name: dm-vt-out-r; animation-timing-function: var(--ease-exit, ease-out); }
+  :active-view-transition-type(slide-back)::view-transition-old(root) { animation-name: dm-vt-out-r; animation-duration: var(--dur-exit, 130ms); animation-timing-function: var(--ease-exit, ease-out); }
   :active-view-transition-type(slide-back)::view-transition-new(root) { animation-name: dm-vt-in-l; animation-timing-function: var(--ease-spatial, ease-out); }
   :active-view-transition-type(scale)::view-transition-new(root) { animation-name: dm-vt-in-sc; animation-timing-function: var(--ease-spatial, ease-out); }
   @media (prefers-reduced-motion: no-preference) {
