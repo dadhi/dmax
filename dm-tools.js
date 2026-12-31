@@ -202,6 +202,7 @@
   let savedScroll = { x: 0, y: 0 }, lastStateKey = ''
   let cachedDocBytes = 0, cachedRuntimeSizes = null, onSrvMove = null, onSrvUp = null, perfObs = []
   let lastPopAt = 0, lastPulseAt = 0, lastPktSpawnAt = 0, lastGhostSpawnAt = 0, lastSigCacheAt = 0, cachedBodyRect = null, cachedBodyRectAt = 0
+  let lastOutAt = 0, lastOutArriveAt = 0, lastInLaunchAt = 0
   let topoKey = '', routesStructKey = '', tlRenderMetaKey = '', chipsKey = '', lastTrafficKey = '', lastTlFilterKey = ''
   let lastTrafficEvId = 0, lastTlEvId = 0, burstCount = 0, burstWinAt = 0, burstMode = false
   const sigTargetCache = new Map(), routeAnchorCache = new Map(), tlSlotMap = new Map(), evRowMap = new Map()
@@ -455,6 +456,7 @@
   }
   const clearStageObjects = (clearPulses = false) => {
     frozenPkt = null
+    lastOutAt = lastOutArriveAt = lastInLaunchAt = 0
     for (const p of activePackets) { p.anim?.cancel(); p.laneAnim?.cancel(); p.cardEl.remove(); p.pathEl?.remove() }
     activePackets.length = 0
     for (const g of activeGhosts) { g.anim?.cancel(); g.pathEl?.remove(); g.dotEl?.remove() }
@@ -564,7 +566,7 @@
     const chipsHtml = buildTargetChips(ev, vis)
     tlTray.classList.add('show'); tlTray.classList.toggle('frozen', isFrozen); tlTray.classList.toggle('is-err', vis.isHttpErr || vis.hasMissing)
     tlTray.style.setProperty('--tc', vis.color)
-    tlTray.innerHTML = `<div class="dmt-tray-hd"><span class="dmt-tray-badge">${esc(vis.verb)}</span>${statusPill}${ssePill}<b class="dmt-tray-ep">${esc(ev.endpoint || '/direct')}</b><span class="dmt-tray-meta">#${ev.id} · ${ev.dir === 'out' ? 'DOM → ROUTE' : 'ROUTE → DOM'} · ${fmtB(ev.bytes || 0)} · ${esc(latTxt)}${isFrozen ? ' · LOCKED' : ''}</span>${chipsHtml ? `<div class="dmt-tray-tgts">${chipsHtml}</div>` : ''}<div class="dmt-tray-acts">${isFrozen ? `<button type="button" class="dmt-btn dmt-btn-go" data-tray-act="resume" title="Release frozen packet">▶ Go</button>` : ''}<button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button><button type="button" class="dmt-btn" data-tray-act="replay" title="Replay in 3D slow-mo">↻ 3D</button><button type="button" class="dmt-btn" data-tray-act="close" aria-label="Close inspector tray" title="Collapse tray (Esc)">×</button></div></div><pre class="dmt-tray-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre>`
+    tlTray.innerHTML = `<div class="dmt-tray-hd"><div class="dmt-tray-main"><span class="dmt-tray-badge">${esc(vis.verb)}</span>${statusPill}${ssePill}<b class="dmt-tray-ep">${esc(ev.endpoint || '/direct')}</b><span class="dmt-tray-meta">#${ev.id} · ${ev.dir === 'out' ? 'DOM → ROUTE' : 'ROUTE → DOM'} · ${fmtB(ev.bytes || 0)} · ${esc(latTxt)}${isFrozen ? ' · LOCKED' : ''}</span>${chipsHtml ? `<div class="dmt-tray-tgts">${chipsHtml}</div>` : ''}<div class="dmt-tray-acts">${isFrozen ? `<button type="button" class="dmt-btn dmt-btn-go" data-tray-act="resume" title="Release frozen packet">▶ Go</button>` : ''}<button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button><button type="button" class="dmt-btn" data-tray-act="replay" title="Replay in 3D slow-mo">↻ 3D</button></div></div><button type="button" class="dmt-ibtn dmt-tray-close" data-tray-act="close" aria-label="Close inspector tray" title="Collapse tray (Esc)">×</button></div><pre class="dmt-tray-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre>`
   }
 
   const selectTimelineEv = (evId, pulse = true) => {
@@ -591,6 +593,7 @@
   const toggleFreezePacket = (p, force) => {
     const next = force != null ? !!force : !p.frozen
     if (next === p.frozen) return
+    if (next && nowMs() < p.t0) return
     if (next) {
       if (frozenPkt && frozenPkt !== p) toggleFreezePacket(frozenPkt, false)
       p.frozen = true; p.frozenU = clamp((nowMs() - p.t0) / p.dur, 0.02, 0.98)
@@ -620,10 +623,10 @@
     return kf
   }
 
-  const spawnGhost = (ev, targetEl, kind, muted = false) => {
+  const spawnGhost = (ev, targetEl, kind, muted = false, delay = 0) => {
     if (!ghostGroup || !state.mode3d || !state.view.showGhosts || (!muted && state.view.slowMo >= 0.95) || !hasWaapi || prefersReduced()) return
     const now = nowMs()
-    if (now - lastGhostSpawnAt < 90 && activeGhosts.length >= 3) return
+    if (!delay && now - lastGhostSpawnAt < 90 && activeGhosts.length >= 3) return
     lastGhostSpawnAt = now
     const col = (KIND_META[kind] || KIND_META.get).color, dur = muted ? 520 : 210
     const pathEl = svgEl('path', muted ? 'dmt-ghost-lane muted' : 'dmt-ghost-lane', 'stroke', col)
@@ -632,7 +635,7 @@
     pathEl.setAttribute('d', bezierArc(ev.dir === 'out' ? aPage : aRoute, ev.dir === 'out' ? aRoute : aPage, ev.dir, vh, 0).d)
     ghostGroup.append(pathEl)
     const g = { pathEl, anim: null }
-    const anim = pathEl.animate([{ opacity: muted ? 0.34 : 0.78 }, { opacity: 0 }], { duration: dur, fill: 'forwards' })
+    const anim = pathEl.animate([{ opacity: 0 }, { opacity: muted ? 0.34 : 0.78, offset: 0.12 }, { opacity: 0 }], { duration: dur, delay, fill: 'both' })
     g.anim = anim; activeGhosts.push(g)
     anim.onfinish = () => { pathEl.remove(); const i = activeGhosts.indexOf(g); if (i >= 0) activeGhosts.splice(i, 1) }
   }
@@ -675,29 +678,45 @@
     const entries = rawEntries.filter((e, idx, arr) => !arr.some((o, j) => j !== idx && o.el && e.el && o.el !== e.el && o.el.contains(e.el))).slice(0, state.view.solo ? 1 : 2)
     const dur = Math.max(240, Math.round((vis.fromSse || vis.kind === 'sse' ? 560 : 680) / Math.max(0.05, state.view.slowMo)))
     const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, br = hasWaapi ? getBodyRect() : null
+    // Causal sequencing: outbound request reaches Routes first; inbound responses/SSE/morph/signal launch upon arrival and stagger cleanly.
+    let baseDelay = 0
+    if (ev.dir === 'out') {
+      lastOutAt = now; lastOutArriveAt = now + Math.round(dur * 0.88); lastInLaunchAt = 0
+    } else if (!force && !burstMode && state.view.slowMo < 0.99) {
+      const stepGap = Math.round(clamp(dur * 0.16, 150, 340))
+      if (lastOutArriveAt > now && now - lastOutAt < 2500) {
+        const targetAt = lastInLaunchAt > 0 ? Math.max(lastOutArriveAt, lastInLaunchAt + stepGap) : lastOutArriveAt
+        baseDelay = Math.min(Math.max(0, Math.ceil(targetAt - now)), Math.max(dur + 900, 6200))
+      } else if (lastInLaunchAt > now - 80) {
+        baseDelay = Math.min(Math.max(0, Math.ceil(lastInLaunchAt + stepGap - now)), 1600)
+      }
+      lastInLaunchAt = now + baseDelay
+    }
 
     entries.forEach(({ sel, el: tEl }, idx) => {
-      spawnGhost(ev, tEl, vis.kind)
+      const delay = baseDelay + idx * 140
+      spawnGhost(ev, tEl, vis.kind, false, delay)
       const pathEl = state.view.showLanes ? svgEl('path', 'dmt-lane', 'stroke', vis.color) : null
       if (pathEl) svgLanes.appendChild(pathEl)
       const card = doc.createElement('button')
       card.type = 'button'; card.className = 'dmt-car'; card.style.setProperty('--cc', vis.color)
+      card.dataset.pktDir = ev.dir; card.dataset.pktDelay = String(delay)
       card.title = 'Click mid-air to lock & inspect (other traffic keeps running)'
-      const pkt = { ev, dir: ev.dir, kind: vis.kind, routeEp: ev.endpoint || '/direct', targetSel: sel, targetEl: tEl, t0: now + idx * 140, dur, cardEl: card, pathEl, pulsed: false, frozen: false, frozenU: 0, offscreen: '', anim: null, laneAnim: null }
+      const pkt = { ev, dir: ev.dir, kind: vis.kind, routeEp: ev.endpoint || '/direct', targetSel: sel, targetEl: tEl, t0: now + delay, delay, dur, cardEl: card, pathEl, pulsed: false, frozen: false, frozenU: 0, offscreen: '', anim: null, laneAnim: null }
       if (hasWaapi) {
         const aRoute = routeAnchor(pkt.routeEp, br, vw, vh), aPage = pageTargetAnchor(tEl, br, vw, vh)
         pkt.offscreen = aPage.offscreen
         const p0 = ev.dir === 'out' ? aPage : aRoute, p3 = ev.dir === 'out' ? aRoute : aPage
         if (pathEl) {
           pathEl.setAttribute('d', bezierArc(p0, p3, ev.dir, vh, 0).d)
-          pkt.laneAnim = pathEl.animate([{ opacity: 0 }, { opacity: 0.72, offset: 0.1 }, { opacity: 0.72, offset: 0.88 }, { opacity: 0 }], { duration: dur, delay: idx * 140, fill: 'forwards' })
+          pkt.laneAnim = pathEl.animate([{ opacity: 0 }, { opacity: 0.72, offset: 0.1 }, { opacity: 0.72, offset: 0.88 }, { opacity: 0 }], { duration: dur, delay, fill: 'both' })
         }
         renderPacketCard(pkt)
         pktLayer.appendChild(card)
         const kf = prefersReduced()
           ? (() => { const mid = bezierArc(p0, p3, ev.dir, vh, 0.5), tf = `translate3d(${clamp(mid.x, 86, vw - 86).toFixed(1)}px, ${clamp(mid.y, 44, vh - 66).toFixed(1)}px, 0) translate(-50%, -50%)`; return [{ transform: tf, opacity: 0 }, { transform: tf, opacity: 1, offset: 0.15 }, { transform: tf, opacity: 1, offset: 0.85 }, { transform: tf, opacity: 0 }] })()
           : buildArcKeyframes(p0, p3, ev.dir, vw, vh)
-        const anim = card.animate(kf, { duration: dur, delay: idx * 140, fill: 'forwards' })
+        const anim = card.animate(kf, { duration: dur, delay, fill: 'both' })
         pkt.anim = anim
         anim.onfinish = () => {
           if (pkt.frozen) return
@@ -1081,11 +1100,11 @@
     `.dmt-err-dot{display:inline-block;width:5px;height:5px;border-radius:999px;flex:none;background:var(--bad);box-shadow:0 0 5px var(--bad)}`,
     `.dmt-err-badge{display:inline-flex;align-items:center;background:var(--bad-s);color:var(--bad-i);white-space:nowrap;padding:1.5px 5px;border-radius:4px;border:1px solid color-mix(in oklab,var(--bad) 70%,transparent);font:700 9px/1.1 var(--mono)}`,
     `.dmt-tl-wrap{position:fixed;left:14px;right:14px;bottom:8px;z-index:11;display:none;gap:6px;pointer-events:none}.dmt-tl-wrap.show{display:grid}.dmt-tl-wrap.in2d{bottom:52px;left:auto;right:14px;width:min(640px,calc(100dvw - 28px))}@media (min-width:900px){.dmt-tl-wrap.in2d.shift-l{right:394px;width:min(540px,calc(100dvw - 412px))}}`,
-    `.dmt-tray{display:none;gap:6px;padding:8px 10px;border-radius:var(--r2);border:1px solid var(--tc,var(--ln-s));background:oklch(14.5% .005 257/.96);color:var(--ink);box-shadow:var(--sh3);pointer-events:auto;contain:layout paint style;font:10.5px/1.3 var(--mono)}.dmt-tray.show{display:grid}.dmt-tray.frozen,.dmt-tray.is-err{border-color:var(--bad);box-shadow:var(--sh3),0 0 18px color-mix(in oklab,var(--bad) 22%,transparent)}.dmt-tray-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dmt-tray-badge{padding:2px 6px;border-radius:4px;background:var(--tc);color:var(--on-s);font-weight:800;font-size:9.5px;letter-spacing:.03em}.dmt-tray-sse{display:inline-flex;align-items:center;gap:4px;padding:1.5px 5px;border-radius:999px;border:1px solid color-mix(in oklab,var(--sse) 58%,transparent);background:var(--sse-s);color:var(--sse);font-weight:700;font-size:8.5px;letter-spacing:.04em}.dmt-tray-ep{font-weight:650}.dmt-tray-meta{color:var(--dim);font-size:10px}.dmt-tray-tgts{display:flex;flex-wrap:wrap;gap:4px}`,
-    `.dmt-tray-acts{margin-left:auto;display:flex;gap:4px;align-items:center}.dmt-btn-go{background:var(--warn);color:var(--on-s);border-color:transparent;font-weight:750}`,
+    `.dmt-tray{display:none;gap:6px;padding:8px 10px;border-radius:var(--r2);border:1px solid var(--tc,var(--ln-s));background:oklch(14.5% .005 257/.96);color:var(--ink);box-shadow:var(--sh3);pointer-events:auto;contain:layout paint style;font:10.5px/1.3 var(--mono)}.dmt-tray.show{display:grid}.dmt-tray.frozen,.dmt-tray.is-err{border-color:var(--bad);box-shadow:var(--sh3),0 0 18px color-mix(in oklab,var(--bad) 22%,transparent)}.dmt-tray-hd{display:flex;align-items:flex-start;gap:6px;flex-wrap:nowrap}.dmt-tray-main{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:5px 6px;flex-wrap:wrap}.dmt-tray-badge{padding:2px 6px;border-radius:4px;background:var(--tc);color:var(--on-s);font-weight:800;font-size:9.5px;letter-spacing:.03em}.dmt-tray-sse{display:inline-flex;align-items:center;gap:4px;padding:1.5px 5px;border-radius:999px;border:1px solid color-mix(in oklab,var(--sse) 58%,transparent);background:var(--sse-s);color:var(--sse);font-weight:700;font-size:8.5px;letter-spacing:.04em}.dmt-tray-ep{font-weight:650}.dmt-tray-meta{color:var(--dim);font-size:10px}.dmt-tray-tgts{display:flex;flex-wrap:wrap;gap:4px}`,
+    `.dmt-tray-acts{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.dmt-tray-close{flex:none;margin-left:auto;align-self:flex-start}.dmt-btn-go{background:var(--warn);color:var(--on-s);border-color:transparent;font-weight:750}`,
     `.dmt-tray-pre{margin:0;border:1px solid var(--ln);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;word-break:break-word;color:var(--ink);user-select:text;cursor:text;padding:6px 8px;border-radius:var(--r1);background:oklch(12% .005 257/.96);font:10px/1.38 var(--mono);max-height:112px}`,
-    `.dmt-tl-deck{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:6px;height:140px;padding:0 7px;pointer-events:none;font:550 10px/1 var(--mono);color:var(--dim)}.dmt-tl-rail{position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh2);pointer-events:auto;z-index:0;contain:strict}.dmt-tl-nav{position:relative;z-index:2;display:inline-flex;align-items:center;gap:4px;height:34px;pointer-events:auto}.dmt-tl-btn{display:inline-grid;place-items:center;min-height:24px;min-width:24px;padding:0 6px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:600 10px/1 var(--mono);cursor:pointer}.dmt-tl-btn:disabled{opacity:.35;cursor:default}.dmt-tl-live{border-color:color-mix(in oklab,var(--good) 65%,transparent);color:var(--good);background:var(--good-s)}.dmt-tl-live:hover{border-color:var(--good);color:var(--ink)}`,
-    `.dmt-tl-track{position:relative;z-index:1;display:flex;align-items:flex-end;height:140px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:0 48px 8px 24px;pointer-events:none}.dmt-tl-empty{min-width:0;flex:0 1 auto;line-height:20px;color:var(--dim);padding:0 8px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}`,
+    `.dmt-tl-deck{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:0;height:140px;padding:0 7px;pointer-events:none;font:550 10px/1 var(--mono);color:var(--dim)}.dmt-tl-rail{position:absolute;left:0;right:0;bottom:0;height:34px;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh2);pointer-events:auto;z-index:0;contain:strict}.dmt-tl-nav{grid-row:1;position:relative;z-index:4;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 2px;border-radius:var(--r2);background:var(--bg-s);pointer-events:auto}.dmt-tl-nav-l{grid-column:1}.dmt-tl-nav-r{grid-column:3}.dmt-tl-btn{display:inline-grid;place-items:center;min-height:24px;min-width:24px;padding:0 6px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:600 10px/1 var(--mono);cursor:pointer}.dmt-tl-btn:disabled{opacity:.35;cursor:default}.dmt-tl-live{position:absolute;right:7px;bottom:40px;z-index:6;pointer-events:auto;border-color:color-mix(in oklab,var(--good) 75%,transparent);color:var(--good);background:color-mix(in oklab,var(--good) 16%,var(--bg-s));box-shadow:var(--sh2)}.dmt-tl-live:hover{border-color:var(--good);color:var(--ink)}`,
+    `.dmt-tl-track{grid-column:1/-1;grid-row:1;position:relative;z-index:1;display:flex;align-items:flex-end;height:140px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:0 68px 8px 38px;pointer-events:none}.dmt-tl-empty{min-width:0;flex:0 1 auto;line-height:20px;color:var(--dim);padding:0 8px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}`,
     `.dmt-tl-slot{position:relative;flex:none;width:118px;height:28px;margin-right:-82px;padding:0;border:0;background:transparent;cursor:pointer;pointer-events:auto;transform:rotate(-45deg);transform-origin:0 100%;z-index:1;contain:layout style}.dmt-tl-slot:last-child{margin-right:0}.dmt-tl-slot::after{content:'';position:absolute;left:0;bottom:0;width:14px;height:3px;border-radius:2px;background:var(--pc);opacity:0;transform:rotate(45deg);transform-origin:0 100%;pointer-events:none}.dmt-tl-slot:hover,.dmt-tl-slot:focus-visible{z-index:20}.dmt-tl-slot.active{z-index:15}.dmt-tl-slot.active:hover{z-index:22}.dmt-tl-slot.nomatch{opacity:.42}.dmt-tl-slot.nomatch:hover{opacity:1}.dmt-tl-slot:hover::after,.dmt-tl-slot:focus-visible::after,.dmt-tl-slot.active::after{opacity:.92;box-shadow:0 0 8px var(--pc)}`,
     `.dmt-tl-plate{position:absolute;left:0;bottom:0;width:118px;height:28px;display:inline-flex;align-items:stretch;border-radius:5px;border:1px solid color-mix(in oklab,var(--pc) 72%,transparent);background:oklch(16% .008 257/.95);color:var(--ink);font:600 9.5px/1.15 var(--mono);text-align:left;overflow:hidden;box-shadow:-3px 3px 10px oklch(2% .01 257/.58);transform-origin:0 100%;transform:translateX(0) scale(1)}.dmt-tl-slot.match .dmt-tl-plate{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc),0 0 10px color-mix(in oklab,var(--pc) 38%,transparent);transform:translateX(8px)}.dmt-tl-slot:hover .dmt-tl-plate,.dmt-tl-slot:focus-visible .dmt-tl-plate{transform:translateX(16px) scale(1.04);border-color:var(--pc);background:oklch(21.4% .01 257/.98);box-shadow:var(--sh2),0 0 12px color-mix(in oklab,var(--pc) 38%,transparent)}.dmt-tl-slot.active .dmt-tl-plate{transform:translateX(22px) scale(1.06);border:1.5px solid var(--pc);background:color-mix(in oklab,var(--pc) 18%,oklch(17.8% .009 257/.98));box-shadow:var(--sh3),0 0 14px color-mix(in oklab,var(--pc) 44%,transparent)}`,
     `.dmt-tl-v{flex:none;display:inline-flex;align-items:center;justify-content:center;width:15px;height:100%;background:var(--pc);color:var(--on-s);font-weight:850;font-size:7px;line-height:1;letter-spacing:.01em;writing-mode:vertical-rl}.dmt-tl-body{flex:1;min-width:0;display:grid;align-content:center;gap:1.5px;padding:2px 6px 2px 5px}.dmt-tl-d{font-size:9.5px;font-weight:600;line-height:1.15}.dmt-tl-sub{display:flex;align-items:center;gap:4px;min-width:0;font-size:8.5px;line-height:1;white-space:nowrap}.dmt-tl-b{color:var(--pc);font-weight:650;flex:none}.dmt-tl-id{margin-left:auto;color:var(--dim);font-size:8px;flex:none}.dmt-tl-stat{white-space:nowrap;padding:0 4px;font-size:9.5px;color:var(--dim)}`,
@@ -2006,7 +2025,7 @@
       + `<svg class="dmt-lanes" id="dmt-lanes" aria-hidden="true"><g id="dmt-topo"></g><g id="dmt-ghosts"></g></svg>`
       + `<div class="dmt-wcs" id="dmt-wcs"></div><div class="dmt-wcs" id="dmt-heat" aria-hidden="true"></div><div class="dmt-pulses" id="dmt-pulses"></div><div class="dmt-pkts" id="dmt-pkts"></div>`
       + `<aside class="dmt-server" id="dmt-server" aria-label="3D Server Routes"></aside>`
-      + `<section class="dmt-tl-wrap" id="dmt-tl-wrap" aria-label="Traffic Inspector &amp; Timeline"><div class="dmt-tray" id="dmt-tray"></div><div class="dmt-tl-deck" id="dmt-tl-deck"><div class="dmt-tl-rail" aria-hidden="true"></div><div class="dmt-tl-nav"><button type="button" class="dmt-tl-btn" id="dmt-tl-prev" aria-label="Previous message" title="Previous message ( [ )">◀</button></div><div class="dmt-tl-track" id="dmt-tl-track" role="listbox" aria-label="Captured messages timeline"></div><div class="dmt-tl-nav"><button type="button" class="dmt-tl-btn" id="dmt-tl-next" aria-label="Next message" title="Next message ( ] )">▶</button><button type="button" class="dmt-tl-btn dmt-tl-live hid" id="dmt-tl-last" title="Jump to latest">Live ⏭</button><span class="dmt-tl-stat" id="dmt-tl-stat">0</span></div></div></section>`
+      + `<section class="dmt-tl-wrap" id="dmt-tl-wrap" aria-label="Traffic Inspector &amp; Timeline"><div class="dmt-tray" id="dmt-tray"></div><div class="dmt-tl-deck" id="dmt-tl-deck"><div class="dmt-tl-rail" aria-hidden="true"></div><div class="dmt-tl-nav dmt-tl-nav-l"><button type="button" class="dmt-tl-btn" id="dmt-tl-prev" aria-label="Previous message" title="Previous message ( [ )">◀</button></div><div class="dmt-tl-track" id="dmt-tl-track" role="listbox" aria-label="Captured messages timeline"></div><div class="dmt-tl-nav dmt-tl-nav-r"><button type="button" class="dmt-tl-btn" id="dmt-tl-next" aria-label="Next message" title="Next message ( ] )">▶</button><span class="dmt-tl-stat" id="dmt-tl-stat">0</span></div><button type="button" class="dmt-tl-btn dmt-tl-live hid" id="dmt-tl-last" title="Jump to latest">Live ⏭</button></div></section>`
       + `<div class="dmt-dock" id="dmt-dock"><button type="button" class="dmt-fab" id="dmt-fab-3d" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="Enter 3D stage (Alt+Shift+3)">◫ 3D</button><button type="button" class="dmt-fab" id="dmt-fab" aria-label="Toggle dmax DevTools" aria-expanded="false">⚡ <span class="dmt-pill-cnt" id="dmt-cnt">0</span><span class="dmt-pill-sep">·</span><span class="dmt-pill-wire" id="dmt-pill-wire">0 B</span><span class="dmt-pill-sse hid" id="dmt-pill-sse"></span><span class="dmt-pill-err hid" id="dmt-pill-err"></span><span class="dmt-lag hid" id="dmt-pill-lag"></span></button><button type="button" class="dmt-fab dmt-fab-close" id="dmt-fab-close" aria-label="Hide dmax DevTools" title="Hide DevTools">×</button></div>`
       + `<section class="dmt-drawer" id="dmt-drawer" aria-label="dmax DevTools"><header class="dmt-head"><div class="dmt-head-l"><span class="dmt-status-dot" id="dmt-status-dot"></span><span class="dmt-status" id="dmt-status">Live · 0</span><button type="button" class="dmt-hold-pill hid" id="dmt-live-pill" title="Resume live traffic tail"></button></div><div class="dmt-hbtns"><button type="button" class="dmt-ibtn" id="dmt-pause-btn" aria-label="Pause traffic capture" aria-pressed="false" title="Pause">⏸</button><button type="button" class="dmt-ibtn" id="dmt-clear-btn" aria-label="Clear" title="Clear">⌫</button><button type="button" class="dmt-ibtn" id="dmt-3d-btn" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="3D stage (Alt+Shift+3)">◫</button><button type="button" class="dmt-ibtn" id="dmt-cfg-btn" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button><button type="button" class="dmt-ibtn" id="dmt-popout-btn" aria-label="Pop out DevTools drawer" aria-pressed="false" title="Pop out drawer into its own window">↗</button><button type="button" class="dmt-ibtn" id="dmt-close-btn" aria-label="Close" title="Minimize (Esc)">×</button></div></header><div class="dmt-metrics" id="dmt-metrics"><span id="dmt-m-wire">0 B</span><b id="dmt-m-morph">0m</b><span class="dmt-lag hid" id="dmt-m-lag"></span></div><div class="dmt-bar"><div class="dmt-tabs" role="tablist" aria-label="DevTools views"><button type="button" role="tab" aria-selected="true" tabindex="0" class="dmt-tab on" data-tab="traffic">Traffic 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="signals">Signals 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="wc">WC 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="attrs">Attrs 0</button></div><input type="search" class="dmt-search" id="dmt-search" placeholder="Filter…" aria-label="Filter devtools"><div class="dmt-chips" id="dmt-chips"></div></div><div class="dmt-body" id="dmt-body" role="tabpanel"></div></section>`
 
@@ -2028,14 +2047,21 @@
     }
 
     const setSlowMo = (val) => {
-      const prev = Math.max(0.05, state.view.slowMo), next = clamp(+val, 0.05, 1.2), now = nowMs()
+      const prev = Math.max(0.05, state.view.slowMo), next = clamp(+val, 0.05, 1.2), now = nowMs(), ratio = next / prev
       state.view.slowMo = next
       for (const p of activePackets) {
-        if (p.frozen || now < p.t0) continue
-        if (p.anim) { p.anim.playbackRate = next / prev; if (p.laneAnim) p.laneAnim.playbackRate = next / prev }
-        const u = clamp((now - p.t0) / p.dur, 0, 0.99)
-        p.dur = Math.max(260, Math.round(p.dur * (prev / next))); p.t0 = now - u * p.dur
+        if (p.frozen) continue
+        if (p.anim) { p.anim.playbackRate = ratio; if (p.laneAnim) p.laneAnim.playbackRate = ratio }
+        if (now < p.t0) {
+          p.t0 = now + Math.round((p.t0 - now) / ratio)
+          p.dur = Math.max(260, Math.round(p.dur / ratio))
+        } else {
+          const u = clamp((now - p.t0) / p.dur, 0, 0.99)
+          p.dur = Math.max(260, Math.round(p.dur / ratio)); p.t0 = now - u * p.dur
+        }
       }
+      if (lastOutArriveAt > now) lastOutArriveAt = now + Math.round((lastOutArriveAt - now) / ratio)
+      if (lastInLaunchAt > now) lastInLaunchAt = now + Math.round((lastInLaunchAt - now) / ratio)
       renderTopBar()
     }
 

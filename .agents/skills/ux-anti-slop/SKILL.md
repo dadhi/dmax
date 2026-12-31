@@ -15,16 +15,17 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ### 1. Sacred Escape & Close Controls (NNg #3 — User Control & Freedom)
 - **Never clip or scroll-hide dismiss controls.** In any horizontally scrollable toolbar, place essential controls (`Close ×`, mode exit) in a **non-shrinking pinned sibling container** (`flex: none`) *outside* the `overflow-x: auto` scroll wrapper.
+- **Consistent top-row `×` placement.** Inside every dismissible box (inspector tray, drawer, modal, popover), pin `×` to the **top-right of Row 1** (`flex: none; align-self: flex-start` in a `flex-wrap: nowrap` header, outside any wrapping metadata/chips column) so narrow screens never push `×` onto row 2+.
 - **Close in every regime.** Minimized docks, floating pills, 2D drawers, popovers, and fullscreen/3D stages MUST each expose a dedicated, obvious `×` close/hide control inside the viewport.
 - **Layered `Escape` cascade.** `Escape` dismisses strictly one layer at a time (inline form → popover/modal → drawer → fullscreen/3D stage), never nuking the whole workspace unexpectedly.
 
-### 2. Honest Bi-Directional Toggle State (NNg #1 — Visibility of System Status)
-- **Visual truth at a glance.** A toggle button that shows/hides a surface MUST look unmistakably different when OFF vs ON (do not rely on `opacity: 0.78` on a bright color emoji — desaturate/dim inactive state with `filter: grayscale(1); opacity: .62` and highlight active state with accent border/fill/ring).
+### 2. Honest Bi-Directional Toggle State & Icon Parity (NNg #1 — Visibility of System Status)
+- **Never make an OFF button look disabled.** Do NOT use `opacity < 0.7` or `grayscale` on an inactive toggle button — humans read dimmed buttons as `disabled`. Use uniform monochrome `currentColor` iconography matching sibling nav icons in size, stroke, and color when OFF (avoid mismatched color emojis next to monochrome glyphs), and signal ON via accent border/soft fill/ring (`aria-pressed="true"`).
 - **Single source of truth.** Always reflect state via `aria-pressed` / `aria-expanded` + dynamic `aria-label` / `title`, and subscribe to state-change events so closing from *inside* the tool immediately flips the external trigger back to OFF.
 
-### 3. Progressive Disclosure & Symmetric Toggles
-- Companion tools (DevTools, inspectors, sidecars) triggered from a compact header icon should open in their **least intrusive (minimized) regime** first, letting the user expand or enter 3D/full view deliberately.
-- Pressing the same header trigger a second time MUST hide/dismiss the tool cleanly (symmetric on/off toggle).
+### 3. Progressive Disclosure & Zero Dead Space Over Functional Tracks
+- Companion tools (DevTools, inspectors, sidecars) triggered from a compact header icon should open in their **least intrusive (minimized) regime** first; pressing the same trigger again hides them symmetrically.
+- **Never let transient status pills carve full-height dead columns out of carousels/tracks.** Float occasional action pills (e.g. `Live ⏭`) cleanly over a corner (`position: absolute`) so the primary scrollable strip spans full width.
 
 ### 4. Z-Order Integrity (Transient Always Above Chrome)
 - Define explicit stacking tiers (`lanes/grid < static sidebars/panels < active transient cards/packets < pinned toolbars/popovers < modals`).
