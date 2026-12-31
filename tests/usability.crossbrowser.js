@@ -137,9 +137,16 @@ async function verifyPage(context, profileName, spec, base, file) {
     if (!spec.mobile && file !== 'index.html') {
       const res3d = await page.evaluate(async () => {
         const until = async (fn, ms = 2500) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 20)) } return fn() }
-        if (!window.dmTools) document.querySelector('.dm-ex-tools')?.click()
-        else window.dmTools.open()
-        await until(() => window.dmTools && document.querySelector('dm-tools-host')?.shadowRoot?.getElementById('dmt-tb-3d'), 4000)
+        const tBtn = document.querySelector('.dm-ex-tools')
+        let minLaunchOk = true
+        if (!window.dmTools) {
+          tBtn?.click()
+          await until(() => window.dmTools && document.querySelector('dm-tools-host')?.shadowRoot?.getElementById('dmt-fab-close'), 4000)
+          const st0 = window.dmTools.getState()
+          minLaunchOk = st0.visible === true && st0.open === false && tBtn?.getAttribute('aria-pressed') === 'true'
+        }
+        window.dmTools.open(tBtn)
+        await until(() => window.dmTools && document.querySelector('dm-tools-host')?.shadowRoot?.getElementById('dmt-tb-3d') && document.querySelector('dm-tools-host').shadowRoot.getElementById('dmt-drawer')?.classList.contains('open'), 4000)
 
         const sr = document.querySelector('dm-tools-host').shadowRoot
         const getIds = () => {
@@ -166,9 +173,10 @@ async function verifyPage(context, profileName, spec, base, file) {
           const r = sp.shadowRoot.querySelector('.panel').getBoundingClientRect()
           return r.width > 120 && r.height > 120 && r.top >= 36 && r.right <= vw + 2
         }, 1500))
-        return { chronological, tbVisible, styleVisible3d }
+        return { minLaunchOk, chronological, tbVisible, styleVisible3d }
       })
 
+      assert(res3d.minLaunchOk, `${tag}: ⚡ click must launch DevTools minimized with aria-pressed="true"`)
       assert(res3d.chronological, `${tag}: DevTools Traffic not chronological`)
       assert(res3d.tbVisible, `${tag}: 3D horizon bar exit button clipped`)
       assert(res3d.styleVisible3d, `${tag}: Style Studio failed to open visibly inside 3D DevTools`)
@@ -179,6 +187,43 @@ async function verifyPage(context, profileName, spec, base, file) {
       await page.keyboard.press('Escape')
       await page.waitForFunction(() => !window.dmTools?.getState().mode3d, null, { timeout: 2000 })
       await page.evaluate(() => window.dmTools?.close())
+    }
+
+    // 3b. Mobile (iPhone/Android): minimized ⚡ toggle + dock close + 3D HUD anti-slop invariants
+    if (spec.mobile && (file === 'todos-live.html' || file === 'job-progress.html')) {
+      const mobHud = await page.evaluate(async () => {
+        const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 25)) } return fn() }
+        const vw = document.documentElement.clientWidth || window.innerWidth
+        const tBtn = document.querySelector('.dm-ex-tools')
+        tBtn?.click()
+        await until(() => window.dmTools && document.querySelector('dm-tools-host')?.shadowRoot?.getElementById('dmt-fab-close'), 4000)
+        const host = document.querySelector('dm-tools-host'), sr = host.shadowRoot
+        const st0 = window.dmTools.getState()
+        const minOk = st0.visible === true && st0.open === false && tBtn?.getAttribute('aria-pressed') === 'true'
+        const fcR = sr.getElementById('dmt-fab-close').getBoundingClientRect()
+        const fabCloseVis = fcR.width >= 24 && fcR.left >= 0 && fcR.right <= vw + 2
+
+        window.dmTools.set3d(true)
+        await until(() => sr.getElementById('dmt-tb-close').getBoundingClientRect().width >= 20, 1500)
+        const pktsZ = parseInt(getComputedStyle(sr.getElementById('dmt-pkts')).zIndex, 10) || 0
+        const srvEl = sr.getElementById('dmt-server')
+        const srvZ = parseInt(getComputedStyle(srvEl).zIndex, 10) || 0
+        const srvRy = parseInt(srvEl.style.getPropertyValue('--dmt-srv-ry'), 10) || 0
+        const tbCloseR = sr.getElementById('dmt-tb-close').getBoundingClientRect()
+        const tb3dR = sr.getElementById('dmt-tb-3d').getBoundingClientRect()
+        const pinnedOk = tbCloseR.width >= 20 && tbCloseR.right <= vw + 2 && tb3dR.width >= 20 && tb3dR.right <= vw + 2
+
+        sr.getElementById('dmt-tb-close').click()
+        await until(() => window.dmTools.getState().visible === false && host.hidden === true, 1500)
+        const closedSync = tBtn?.getAttribute('aria-pressed') === 'false' && host.hidden === true
+        return { minOk, fabCloseVis, pktsZ, srvZ, srvRy, pinnedOk, closedSync }
+      })
+      assert(mobHud.minOk, `${tag}: mobile ⚡ click must launch minimized DevTools with aria-pressed="true"`)
+      assert(mobHud.fabCloseVis, `${tag}: mobile minimized dock close button clipped`)
+      assert(mobHud.pktsZ > mobHud.srvZ, `${tag}: mobile 3D packets (z=${mobHud.pktsZ}) must stack above Routes (z=${mobHud.srvZ})`)
+      assert(mobHud.srvRy >= 28, `${tag}: mobile Routes angle should steepen (>=28deg), got ${mobHud.srvRy}deg`)
+      assert(mobHud.pinnedOk, `${tag}: mobile pinned 3D close/exit controls clipped`)
+      assert(mobHud.closedSync, `${tag}: mobile pinned 3D close failed to hide tools and sync ⚡ button`)
     }
 
     // 4. Native <dialog> open & Escape dismiss on contact-edit.html

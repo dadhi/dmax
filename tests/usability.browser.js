@@ -239,14 +239,23 @@ async function testPage(browser, base, file, idx) {
     if (file !== 'index.html') {
       const res3d = await tab.evalJs(`(async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const tBtn = document.querySelector('.dm-ex-tools');
+        let minLaunchOk = true, toggleSyncOk = true;
         if (!window.dmTools) {
-          document.querySelector('.dm-ex-tools')?.click();
+          tBtn?.click();
           const t0 = Date.now();
           while (Date.now() - t0 < 3000 && !window.dmTools) await wait(25);
           await wait(100);
-        } else {
-          window.dmTools.open(); await wait(80);
+          const st0 = window.dmTools.getState();
+          minLaunchOk = st0.visible === true && st0.open === false && tBtn?.getAttribute('aria-pressed') === 'true';
+          // Toggle off with second ⚡ click, then back on
+          tBtn?.click(); await wait(50);
+          const offOk = window.dmTools.getState().visible === false && tBtn?.getAttribute('aria-pressed') === 'false';
+          tBtn?.click(); await wait(50);
+          const onOk = window.dmTools.getState().visible === true && tBtn?.getAttribute('aria-pressed') === 'true';
+          toggleSyncOk = offOk && onOk;
         }
+        window.dmTools.open(tBtn); await wait(80);
         // Generate enough traffic to test chronological order + sticky bottom scroll
         if (typeof window.dmSet === 'function') {
           for (let i = 0; i < 14; i++) window.dmSet('_bfuzz', i);
@@ -275,9 +284,11 @@ async function testPage(browser, base, file, idx) {
         const r3d = sPanel.getBoundingClientRect();
         const vw3d = document.documentElement.clientWidth || window.innerWidth;
         const styleVisible3d = dr.open && r3d.width > 120 && r3d.height > 120 && r3d.top >= 36 && r3d.right >= vw3d - 24 && r3d.right <= vw3d + 2;
-        return { chronological, idsLen: ids.length, stickyOk, tbVisible, styleVisible3d };
+        return { minLaunchOk, toggleSyncOk, chronological, idsLen: ids.length, stickyOk, tbVisible, styleVisible3d };
       })()`)
 
+      assert(res3d.minLaunchOk, `${file}: ⚡ click must launch DevTools in minimized dock with aria-pressed="true"`)
+      assert(res3d.toggleSyncOk, `${file}: ⚡ button must toggle DevTools hide/show and reflect state`)
       assert(res3d.chronological, `${file}: Traffic rows not chronological in real Chrome`)
       assert(res3d.stickyOk, `${file}: Traffic did not sticky-scroll to bottom in real Chrome`)
       assert(res3d.tbVisible, `${file}: 3D horizon bar exit button clipped/off-screen at 1280px`)
@@ -349,6 +360,83 @@ async function testPage(browser, base, file, idx) {
     assert(mob.styleClearMob, `${file}: mobile Style Studio overlapped its ◐ trigger (fabBottom=${mob.fabBottom}, panelTop=${mob.panelTop})`)
     assert(mob.styleFitsMob, `${file}: mobile Style Studio clipped outside 390px viewport`)
     assert(mob.menuFitsMob, `${file}: mobile Examples ▾ dropdown clipped outside 390px viewport`)
+
+    // Mobile (390x844) DevTools Anti-Slop HUD checks: minimized close, pinned 3D close, zero toolbar overlap, z-order, adaptive Routes angle, single-line empty rail
+    if (file !== 'index.html') {
+      const mobTools = await tab.evalJs(`(async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const tBtn = document.querySelector('.dm-ex-tools');
+        window.dmTools.show();
+        await wait(60);
+        const host = document.querySelector('dm-tools-host'), sr = host.shadowRoot;
+        const fabClose = sr.getElementById('dmt-fab-close');
+        const fcR = fabClose.getBoundingClientRect();
+        const fabCloseVis = fcR.width >= 24 && fcR.height >= 24 && fcR.left >= 0 && fcR.right <= vw + 1;
+
+        window.dmTools.set3d(true);
+        await wait(140);
+        const pktsZ = parseInt(getComputedStyle(sr.getElementById('dmt-pkts')).zIndex, 10) || 0;
+        const srvEl = sr.getElementById('dmt-server');
+        const srvZ = parseInt(getComputedStyle(srvEl).zIndex, 10) || 0;
+        const srvRy = parseInt(srvEl.style.getPropertyValue('--dmt-srv-ry'), 10) || 0;
+        const srvR = srvEl.getBoundingClientRect();
+        const srvCompact = srvR.width > 60 && srvR.right <= vw * 0.48;
+
+        const hz = sr.getElementById('dmt-horizon');
+        const pinBtns = ['dmt-tb-3d', 'dmt-tb-tools', 'dmt-tb-close'].map((id) => {
+          const r = sr.getElementById(id).getBoundingClientRect();
+          return { id, ok: r.width >= 20 && r.height >= 20 && r.left >= 0 && r.right <= vw + 1, l: Math.round(r.left), r: Math.round(r.right) };
+        });
+        const allPinnedOk = pinBtns.every((b) => b.ok);
+
+        // Zero overlap between visible sibling controls in the scrollable strip & pinned strip
+        const checkNoOverlap = (container) => {
+          const items = [...container.querySelectorAll('button,input,.dmt-hz-item,.dmt-lag')].filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+          });
+          for (let i = 0; i < items.length; i++) {
+            const a = items[i].getBoundingClientRect();
+            for (let j = i + 1; j < items.length; j++) {
+              const b = items[j].getBoundingClientRect();
+              if (a.right > b.left + 1.5 && b.right > a.left + 1.5 && a.bottom > b.top + 1.5 && b.bottom > a.top + 1.5) {
+                return { ok: false, pair: [items[i].id || items[i].className, items[j].id || items[j].className] };
+              }
+            }
+          }
+          return { ok: true };
+        };
+        const scrollOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-scroll'));
+        const pinOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-pin'));
+
+        const tlEmpty = sr.querySelector('.dmt-tl-empty'), tlRail = sr.querySelector('.dmt-tl-rail');
+        let tlEmptyFits = true;
+        if (tlEmpty && tlRail) {
+          const er = tlEmpty.getBoundingClientRect(), rr = tlRail.getBoundingClientRect();
+          tlEmptyFits = er.height <= rr.height && er.top >= rr.top - 2 && er.bottom <= rr.bottom + 2;
+        }
+        const hintEl = sr.getElementById('dmt-tb-hint');
+        const hr = hintEl ? hintEl.getBoundingClientRect() : { left: 0, right: 0 };
+        const hintFits = !hintEl || (hr.left >= 0 && hr.right <= vw + 1);
+
+        // Clicking pinned 3D close hides tools and syncs nav ⚡ button to aria-pressed="false"
+        sr.getElementById('dmt-tb-close').click();
+        await wait(60);
+        const closedOk = window.dmTools.getState().visible === false && host.hidden === true && tBtn?.getAttribute('aria-pressed') === 'false';
+        return { fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, closedOk };
+      })()`)
+      assert(mobTools.fabCloseVis, `${file}: mobile minimized dock close button clipped/invisible`)
+      assert(mobTools.pktsZ > mobTools.srvZ, `${file}: mobile 3D packets (z=${mobTools.pktsZ}) must stack above Routes (z=${mobTools.srvZ})`)
+      assert(mobTools.srvRy >= 28, `${file}: mobile 390px Routes angle should steepen (>=28deg), got ${mobTools.srvRy}deg`)
+      assert(mobTools.srvCompact, `${file}: mobile 390px Routes panel takes too much width`)
+      assert(mobTools.allPinnedOk, `${file}: mobile 3D pinned controls clipped: ${JSON.stringify(mobTools.pinBtns)}`)
+      assert(mobTools.scrollOverlap.ok, `${file}: mobile 3D horizon scroll controls overlapped: ${JSON.stringify(mobTools.scrollOverlap.pair)}`)
+      assert(mobTools.pinOverlap.ok, `${file}: mobile 3D horizon pinned controls overlapped: ${JSON.stringify(mobTools.pinOverlap.pair)}`)
+      assert(mobTools.tlEmptyFits, `${file}: mobile 3D timeline empty caption spilled outside bottom rail`)
+      assert(mobTools.hintFits, `${file}: mobile 3D hint toast overflowed 390px viewport`)
+      assert(mobTools.closedOk, `${file}: mobile pinned 3D close button failed to hide tools and sync ⚡ button`)
+    }
 
     // Deep real-Chrome ergonomics verification for Style Studio schemes, presets, focus preservation, Escape cascade & 2D Mood Map
     if (file === 'contact-edit.html') {
