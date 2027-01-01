@@ -530,6 +530,40 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   domMcp.window.dmTools.destroy()
   assert.strictEqual(unregName, 'dmax_devtools_snapshot', 'unregisters WebMCP tool from document.modelContext on destroy()')
 
+  // Strict Trusted Types enforcement: dm-tools routes all innerHTML writes through dmax-tools policy
+  let ttCreated = '', ttCalls = 0
+  const domTt = new JSDOM(`<!doctype html><body><script>${dmTools}</script></body>`, {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/',
+    beforeParse(w) {
+      w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder
+      class FakeTrustedHTML { constructor(s) { this.v = String(s) } toString() { return this.v } }
+      w.trustedTypes = {
+        createPolicy(name, rules) {
+          ttCreated = name
+          return { createHTML(s) { ttCalls++; return new FakeTrustedHTML(rules.createHTML(s)) } }
+        }
+      }
+      for (const proto of [w.Element.prototype, w.ShadowRoot.prototype]) {
+        const desc = Object.getOwnPropertyDescriptor(proto, 'innerHTML')
+        if (!desc?.set) continue
+        Object.defineProperty(proto, 'innerHTML', {
+          configurable: true,
+          get() { return desc.get.call(this) },
+          set(val) {
+            if (!(val instanceof FakeTrustedHTML)) throw new TypeError('TrustedHTML required')
+            return desc.set.call(this, val.v)
+          }
+        })
+      }
+    }
+  })
+  await wait(30)
+  domTt.window.dmTools.open()
+  await wait(30)
+  assert.strictEqual(ttCreated, 'dmax-tools', 'dm-tools creates dmax-tools Trusted Types policy')
+  assert(ttCalls >= 2, `dm-tools routed innerHTML writes through TrustedHTML (${ttCalls} calls)`)
+  domTt.window.dmTools.destroy()
+
   wb.dmTools.destroy()
 
   assert.deepStrictEqual(errors, [], 'no console errors: ' + errors.join('; '))

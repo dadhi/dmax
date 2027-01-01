@@ -73,6 +73,13 @@
     flip: () => ({ ry: 22,  rx: 6,  tz: -20, opacity: 0.96 })
   }
   const SC_MIN = 0.2, SC_MAX = 1.4
+  let _ttP
+  const ttHtml = (h) => {
+    const p = globalThis.dmTrustedPolicy || (_ttP !== undefined ? _ttP : (_ttP = (() => { try { return globalThis.trustedTypes?.createPolicy?.('dmax-tools', { createHTML: (s) => s }) || null } catch (_) { return globalThis.trustedTypes?.defaultPolicy || null } })()))
+    return p?.createHTML ? p.createHTML(h) : h
+  }
+  const setHtml = (el, h) => { el.innerHTML = ttHtml(h) }
+  const elSel = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList?.[0] ? '.' + el.classList[0] : '')
 
   const normEndpoint = (url) => {
     try {
@@ -98,7 +105,7 @@
     if (out.length) return out
     try {
       const tpl = doc.createElement('template')
-      tpl.innerHTML = raw
+      setHtml(tpl, raw)
       for (const el of (tpl.content?.children || [])) {
         const t = el.getAttribute?.('data-m-target') || (el.id ? '#' + el.id : '')
         if (t && !out.includes(t) && out.length < 6) out.push(t)
@@ -567,7 +574,7 @@
     const chipsHtml = buildTargetChips(ev, vis)
     tlTray.classList.add('show'); tlTray.classList.toggle('frozen', isFrozen); tlTray.classList.toggle('is-err', vis.isHttpErr || vis.hasMissing)
     tlTray.style.setProperty('--tc', vis.color)
-    tlTray.innerHTML = `<div class="dmt-tray-hd"><div class="dmt-tray-main"><span class="dmt-tray-badge">${esc(vis.verb)}</span>${statusPill}${ssePill}<b class="dmt-tray-ep">${esc(ev.endpoint || '/direct')}</b><span class="dmt-tray-meta">#${ev.id} · ${ev.dir === 'out' ? 'DOM → ROUTE' : 'ROUTE → DOM'} · ${fmtB(ev.bytes || 0)} · ${esc(latTxt)}${isFrozen ? ' · LOCKED' : ''}</span>${chipsHtml ? `<div class="dmt-tray-tgts">${chipsHtml}</div>` : ''}<div class="dmt-tray-acts">${isFrozen ? `<button type="button" class="dmt-btn dmt-btn-go" data-tray-act="resume" title="Release frozen packet">▶ Go</button>` : ''}<button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button><button type="button" class="dmt-btn" data-tray-act="replay" title="Replay in 3D slow-mo">↻ 3D</button></div></div><button type="button" class="dmt-ibtn dmt-tray-close" data-tray-act="close" aria-label="Close inspector tray" title="Collapse tray (Esc)">×</button></div><pre class="dmt-tray-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre>`
+    setHtml(tlTray, `<div class="dmt-tray-hd"><div class="dmt-tray-main"><span class="dmt-tray-badge">${esc(vis.verb)}</span>${statusPill}${ssePill}<b class="dmt-tray-ep">${esc(ev.endpoint || '/direct')}</b><span class="dmt-tray-meta">#${ev.id} · ${ev.dir === 'out' ? 'DOM → ROUTE' : 'ROUTE → DOM'} · ${fmtB(ev.bytes || 0)} · ${esc(latTxt)}${isFrozen ? ' · LOCKED' : ''}</span>${chipsHtml ? `<div class="dmt-tray-tgts">${chipsHtml}</div>` : ''}<div class="dmt-tray-acts">${isFrozen ? `<button type="button" class="dmt-btn dmt-btn-go" data-tray-act="resume" title="Release frozen packet">▶ Go</button>` : ''}<button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button><button type="button" class="dmt-btn" data-tray-act="replay" title="Replay in 3D slow-mo">↻ 3D</button></div></div><button type="button" class="dmt-ibtn dmt-tray-close" data-tray-act="close" aria-label="Close inspector tray" title="Collapse tray (Esc)">×</button></div><pre class="dmt-tray-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre>`)
   }
 
   const selectTimelineEv = (evId, pulse = true) => {
@@ -587,7 +594,7 @@
     p.cardEl.classList.toggle('frozen', !!p.frozen)
     p.cardEl.setAttribute('aria-pressed', String(!!p.frozen))
     p.pathEl?.classList.toggle('frozen', !!p.frozen)
-    p.cardEl.innerHTML = `<div class="dmt-car-top"><span class="dmt-car-badge">${esc(vis.verb)}</span>${sseDotHtml(vis)}${vis.hasMissing ? '<span class="dmt-car-warn" title="Orphaned morph target">⚠</span>' : ''}<span class="dmt-car-dir">${ev.dir === 'out' ? '→' : '←'} ${esc(clip(destTxt, 22))}${p.offscreen ? ' ' + p.offscreen : ''}</span><span class="dmt-car-b">${fmtB(ev.bytes || 0)}</span>${p.frozen ? '<span class="dmt-car-pin" title="Locked — inspect below">🔒</span>' : ''}</div>`
+    setHtml(p.cardEl, `<div class="dmt-car-top"><span class="dmt-car-badge">${esc(vis.verb)}</span>${sseDotHtml(vis)}${vis.hasMissing ? '<span class="dmt-car-warn" title="Orphaned morph target">⚠</span>' : ''}<span class="dmt-car-dir">${ev.dir === 'out' ? '→' : '←'} ${esc(clip(destTxt, 22))}${p.offscreen ? ' ' + p.offscreen : ''}</span><span class="dmt-car-b">${fmtB(ev.bytes || 0)}</span>${p.frozen ? '<span class="dmt-car-pin" title="Locked — inspect below">🔒</span>' : ''}</div>`)
       + (state.view.showExcerpts && !p.frozen && ev.excerpt && ev.excerpt !== destTxt ? `<div class="dmt-car-ex">${esc(clip(ev.excerpt, 36))}</div>` : '')
   }
 
@@ -659,7 +666,7 @@
       const box = doc.createElement('div')
       box.className = 'dmt-heat-box'; box.style.setProperty('--hc', (h.count >= 6 ? KIND_META.error : h.count >= 3 ? KIND_META.write : KIND_META.get).color)
       const noopNote = h.noop ? ` (${h.noop} no-op)` : ''
-      box.innerHTML = `<span class="dmt-heat-tag" title="Morphed ${h.count}×${noopNote} — high churn may benefit from data-m-v">🔥 ${esc(h.sel)} ×${h.count}${noopNote}</span>`
+      setHtml(box, `<span class="dmt-heat-tag" title="Morphed ${h.count}×${noopNote} — high churn may benefit from data-m-v">🔥 ${esc(h.sel)} ×${h.count}${noopNote}</span>`)
       heatLayer.appendChild(box); h.boxEl = box
     }
     if (state.heat.size) ensureRaf()
@@ -994,7 +1001,7 @@
       const box = doc.createElement('div')
       box.className = 'dmt-wc-box'
       const summary = w.props.filter((p) => typeof p.val !== 'object' && p.val !== undefined).slice(0, 2).map((p) => `${p.key}:${clip(p.val, 10)}`).join(' ')
-      box.innerHTML = `<button type="button" class="dmt-wc-tag" title="Inspect &amp; edit &lt;${esc(w.tag)}&gt; props">&lt;${esc(w.tag)}&gt;${summary ? ' · ' + esc(summary) : ''}</button>`
+      setHtml(box, `<button type="button" class="dmt-wc-tag" title="Inspect &amp; edit &lt;${esc(w.tag)}&gt; props">&lt;${esc(w.tag)}&gt;${summary ? ' · ' + esc(summary) : ''}</button>`)
       box.firstChild.addEventListener('click', (e) => {
         e.stopPropagation(); state.open = true; state.tab = 'wc'; state.search = w.id || w.tag
         const srch = $('dmt-search'); if (srch) srch.value = state.search
@@ -1372,7 +1379,7 @@
     btn.dataset.tlId = String(ev.id); btn.dataset.tlKind = vis.kind; btn._ev = ev
     btn.style.setProperty('--pc', vis.color)
     btn.title = `#${ev.id} ${vis.verb}${vis.fromSse && vis.kind !== 'sse' ? ' (SSE)' : ''} ${preview} · ${fmtB(ev.bytes || 0)}`
-    btn.innerHTML = `<span class="dmt-tl-plate"><span class="dmt-tl-v">${esc(vis.shortVerb)}</span><span class="dmt-tl-body"><span class="dmt-tl-d">${esc(clip(preview, 22))}</span><span class="dmt-tl-sub">${sseDotHtml(vis)}${vis.hasMissing ? '<span style="color:var(--bad-i)" title="Orphaned target">⚠</span>' : ''}<span class="dmt-tl-b">${fmtB(ev.bytes || 0)}</span><span class="dmt-tl-id">#${ev.id}</span></span></span></span>`
+    setHtml(btn, `<span class="dmt-tl-plate"><span class="dmt-tl-v">${esc(vis.shortVerb)}</span><span class="dmt-tl-body"><span class="dmt-tl-d">${esc(clip(preview, 22))}</span><span class="dmt-tl-sub">${sseDotHtml(vis)}${vis.hasMissing ? '<span style="color:var(--bad-i)" title="Orphaned target">⚠</span>' : ''}<span class="dmt-tl-b">${fmtB(ev.bytes || 0)}</span><span class="dmt-tl-id">#${ev.id}</span></span></span></span>`)
     return btn
   }
 
@@ -1393,7 +1400,7 @@
 
     if (!total) {
       if (tlSlotMap.size || !tlTrack.querySelector('.dmt-tl-empty')) {
-        tlSlotMap.clear(); lastTlEvId = 0; tlTrack.innerHTML = `<span class="dmt-tl-empty">Interact with the page to record timeline cards…</span>`
+        tlSlotMap.clear(); lastTlEvId = 0; setHtml(tlTrack, `<span class="dmt-tl-empty">Interact with the page to record timeline cards…</span>`)
       }
     } else {
       tlTrack.querySelector('.dmt-tl-empty')?.remove()
@@ -1531,7 +1538,7 @@
       }
     }
     routesStructKey = structKey; routeAnchorCache.clear()
-    serverPlane.innerHTML = `<div class="dmt-srv-head" data-srv-drag title="Drag to move Routes panel"><span>⋮⋮ Routes</span><span>${routes.length}</span></div>`
+    setHtml(serverPlane, `<div class="dmt-srv-head" data-srv-drag title="Drag to move Routes panel"><span>⋮⋮ Routes</span><span>${routes.length}</span></div>`)
       + (routes.length ? `<div class="dmt-ports">${routes.map((r) => {
         const sel = activeEp === r.endpoint, hit = q && r.endpoint.toLowerCase().includes(q), dim = (activeEp && !sel) || (q && !hit)
         return `<button type="button" class="dmt-port${sel ? ' active' : ''}${hit ? ' match' : ''}${dim ? ' dimmed' : ''}" data-route="${esc(r.endpoint)}" aria-pressed="${sel}" style="--ph:oklch(74% .13 ${r.hue})" title="${sel ? 'Clear route filter' : `Filter to ${esc(r.endpoint)}`} · ${r.count} pkts · ${fmtB(r.bytes)}"><div class="dmt-port-top"><span class="dmt-led"></span><span class="dmt-port-ep">${esc(r.endpoint)}</span></div><div class="dmt-port-meta"><span>${r.count}${r.sseOpen ? ' · SSE' : ''}</span><span>${fmtB(r.bytes)}</span></div></button>`
@@ -1594,7 +1601,7 @@
     div.style.setProperty('--ec', vis.color); div.style.setProperty('--tc', vis.color)
     div._sel = sel; div._evId = ev.id; div._ev = ev
     const replayBtn = supports3d ? `<button type="button" class="dmt-btn" data-replay="${ev.id}" title="Replay in 3D">↻ 3D</button>` : ''
-    div.innerHTML = `<button type="button" class="dmt-ev-btn" data-ev-id="${ev.id}" aria-expanded="${sel}"><div class="dmt-ev-top"><span class="dmt-ev-tag">${esc((ev.dir === 'out' ? '↑ ' : '↓ ') + vis.verb)}</span>${sseDotHtml(vis)}<span class="dmt-ev-ep">${esc(ev.endpoint || ev.url)}</span>${warnPills}<span class="dmt-ev-meta">${fmtB(ev.bytes || 0)}${mInfo}</span></div><div class="dmt-ev-ex">${esc(ev.excerpt || '')}</div></button>${sel ? `<div class="dmt-ev-detail"><div class="dmt-chips"><button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button>${replayBtn}<button type="button" class="dmt-btn" data-route-pick="${esc(ev.endpoint || '')}" title="Filter to route">Route</button>${buildTargetChips(ev, vis)}</div><pre class="dmt-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre></div>` : ''}`
+    setHtml(div, `<button type="button" class="dmt-ev-btn" data-ev-id="${ev.id}" aria-expanded="${sel}"><div class="dmt-ev-top"><span class="dmt-ev-tag">${esc((ev.dir === 'out' ? '↑ ' : '↓ ') + vis.verb)}</span>${sseDotHtml(vis)}<span class="dmt-ev-ep">${esc(ev.endpoint || ev.url)}</span>${warnPills}<span class="dmt-ev-meta">${fmtB(ev.bytes || 0)}${mInfo}</span></div><div class="dmt-ev-ex">${esc(ev.excerpt || '')}</div></button>${sel ? `<div class="dmt-ev-detail"><div class="dmt-chips"><button type="button" class="dmt-btn" data-copy-ev="${ev.id}" title="Copy payload">📋 Copy</button>${replayBtn}<button type="button" class="dmt-btn" data-route-pick="${esc(ev.endpoint || '')}" title="Filter to route">Route</button>${buildTargetChips(ev, vis)}</div><pre class="dmt-pre" tabindex="0">${esc(ev.payload || ev.url || '')}</pre></div>` : ''}`)
     return div
   }
 
@@ -1632,7 +1639,7 @@
       lastTrafficKey = filterKey
       // Chronological order (oldest -> newest) matching 3D timeline & browser Network, bottom-anchored like chat
       const list = state.events.filter((e) => matchesEv(e)).slice(0, 60).toReversed()
-      if (!list.length) { evRowMap.clear(); lastTrafficEvId = 0; body.innerHTML = `<div class="dmt-empty">No matching traffic</div>` }
+      if (!list.length) { evRowMap.clear(); lastTrafficEvId = 0; setHtml(body, `<div class="dmt-empty">No matching traffic</div>`) }
       else {
         if (switched) { body.replaceChildren(); evRowMap.clear(); trafficPinnedEnd = true }
         else body.querySelector('.dmt-empty')?.remove()
@@ -1670,14 +1677,14 @@
       const sigData = scans?.sigData || scanSignals()
       const sigs = sigData.dm.filter((s) => !q || s.key.toLowerCase().includes(q) || JSON.stringify(s.val ?? '').toLowerCase().includes(q))
       const wcJump = sigData.wcCount > 0 ? `<button type="button" class="dmt-wc-jump" data-tab="wc"><span>${sigData.wcCount} _wc scope${sigData.wcCount === 1 ? '' : 's'} → WC</span><span>→</span></button>` : ''
-      body.innerHTML = wcJump + (!sigs.length ? `<div class="dmt-empty">${sigData.wcCount ? 'No matching dm.* signals' : 'No matching signals'}</div>` : sigs.map((s) => {
+      setHtml(body, wcJump + (!sigs.length ? `<div class="dmt-empty">${sigData.wcCount ? 'No matching dm.* signals' : 'No matching signals'}</div>` : sigs.map((s) => {
         const raw = typeof s.val === 'string' ? s.val : JSON.stringify(s.val), editable = typeof s.val !== 'object' && s.val !== undefined
         return `<div class="dmt-sig"><div class="dmt-sig-row"><strong style="color:var(--good)">dm.${esc(s.key)}</strong><span class="dmt-ev-meta">${typeof s.val}</span></div>${editable ? `<div class="dmt-sig-row"><input data-sig-edit="${esc(s.key)}" value="${esc(raw)}" aria-label="Edit dm.${esc(s.key)}" title="Edit dm.${esc(s.key)} and press Enter"></div>` : `<pre class="dmt-pre" tabindex="0" style="max-height:90px">${esc(JSON.stringify(s.val, null, 2))}</pre>`}</div>`
-      }).join(''))
+      }).join('')))
     } else if (state.tab === 'wc') {
       const list = (scans?.wcList || scanWcs()).filter((w) => !q || w.label.toLowerCase().includes(q) || w.props.some((p) => p.key.toLowerCase().includes(q)))
       body._wcEls = list.map((w) => w.el)
-      body.innerHTML = !list.length ? `<div class="dmt-empty">No web components or _wc scopes</div>`
+      setHtml(body, !list.length ? `<div class="dmt-empty">No web components or _wc scopes</div>`
         : `<div class="dmt-chips" style="margin-bottom:2px"><button type="button" class="dmt-btn${state.view.showWcs ? ' on' : ''}" aria-pressed="${state.view.showWcs}" data-toggle-wcs>◫ WC Tags: ${state.view.showWcs ? 'On' : 'Off'}</button></div>`
         + list.map((w, wi) => `<div class="dmt-wc"><button type="button" class="dmt-wc-hd" data-wc-pulse="${wi}" title="Scroll to &amp; pulse &lt;${esc(w.tag)}&gt;"><strong>&lt;${esc(w.label)}&gt;</strong><span class="dmt-wc-mode">${w.mode}</span></button>${w.props.length ? `<div class="dmt-wc-props">${w.props.map((p) => {
           const t = typeof p.val
@@ -1685,27 +1692,20 @@
           if (t === 'number') return `<label class="dmt-wc-pr"><span>${esc(p.key)}</span><input type="number" step="any" data-wc-idx="${wi}" data-wc-prop="${esc(p.key)}" data-wc-type="num" value="${esc(p.val)}"></label>`
           if (t === 'string' || p.val == null) return `<label class="dmt-wc-pr"><span>${esc(p.key)}</span><input type="text" data-wc-idx="${wi}" data-wc-prop="${esc(p.key)}" data-wc-type="str" value="${esc(p.val ?? '')}"></label>`
           return `<div class="dmt-wc-pr"><span>${esc(p.key)}</span><code style="color:var(--dim);overflow:hidden;text-overflow:ellipsis">${esc(clip(JSON.stringify(p.val), 36))}</code></div>`
-        }).join('')}</div>` : ''}</div>`).join('')
+        }).join('')}</div>` : ''}</div>`).join(''))
     } else if (state.tab === 'attrs') {
       const rows = (scans?.attrList || scanDmAttrs()).filter((r) => !q || r.tag.includes(q) || r.id.toLowerCase().includes(q) || r.attrs.some(([k, v]) => k.includes(q) || v.toLowerCase().includes(q)))
       body._attrEls = rows.map((r) => r.el)
-      body.innerHTML = !rows.length ? `<div class="dmt-empty">No [data-m-*] attributes</div>` : rows.map((r, i) => `<button type="button" class="dmt-attr" data-attr-idx="${i}" title="Scroll to &amp; pulse element"><div><strong>&lt;${esc(r.tag)}${r.id ? '#' + esc(r.id) : ''}&gt;</strong></div>${r.attrs.map(([k, v]) => `<div><span class="dmt-attr-k">${esc(k)}</span>${v ? `=<span class="dmt-attr-v">"${esc(clip(v, 44))}"</span>` : ''}</div>`).join('')}</button>`).join('')
+      setHtml(body, !rows.length ? `<div class="dmt-empty">No [data-m-*] attributes</div>` : rows.map((r, i) => `<button type="button" class="dmt-attr" data-attr-idx="${i}" title="Scroll to &amp; pulse element"><div><strong>&lt;${esc(r.tag)}${r.id ? '#' + esc(r.id) : ''}&gt;</strong></div>${r.attrs.map(([k, v]) => `<div><span class="dmt-attr-k">${esc(k)}</span>${v ? `=<span class="dmt-attr-v">"${esc(clip(v, 44))}"</span>` : ''}</div>`).join('')}</button>`).join(''))
     }
     applySearchHighlight()
   }
 
+  const SCAN_FNS = { sig: scanSignals, wc: scanWcs, attr: scanDmAttrs }
   const getCachedScan = (kind, force = false) => {
-    const now = nowMs(), ttl = 1500
-    if (kind === 'sig') {
-      if (!force && scanCache.sig && now - scanCache.sigAt < ttl) return scanCache.sig
-      scanCache.sigAt = now; return (scanCache.sig = scanSignals())
-    }
-    if (kind === 'wc') {
-      if (!force && scanCache.wc && now - scanCache.wcAt < ttl) return scanCache.wc
-      scanCache.wcAt = now; return (scanCache.wc = scanWcs())
-    }
-    if (!force && scanCache.attr && now - scanCache.attrAt < ttl) return scanCache.attr
-    scanCache.attrAt = now; return (scanCache.attr = scanDmAttrs())
+    const now = nowMs(), at = kind + 'At'
+    if (!force && scanCache[kind] && now - scanCache[at] < 1500) return scanCache[kind]
+    scanCache[at] = now; return (scanCache[kind] = SCAN_FNS[kind]())
   }
 
   const renderUI = () => {
@@ -1731,8 +1731,8 @@
       const cntEl = $('dmt-cnt'), wireEl = $('dmt-pill-wire'), sseEl = $('dmt-pill-sse'), errEl = $('dmt-pill-err')
       if (cntEl) cntEl.textContent = String(state.events.length)
       if (wireEl) wireEl.textContent = fmtB(state.wireBytes)
-      if (sseEl) { sseEl.classList.toggle('hid', state.activeSse <= 0); if (state.activeSse > 0) sseEl.innerHTML = `<span class="dmt-pill-sep">·</span><span class="dmt-sse-dot"></span>SSE ${state.activeSse}` }
-      if (errEl) { errEl.classList.toggle('hid', errCount <= 0); if (errCount > 0) errEl.innerHTML = `<span class="dmt-pill-sep">·</span><span class="dmt-err-dot"></span>ERR${errCount > 1 ? ' ' + errCount : ''}` }
+      if (sseEl) { sseEl.classList.toggle('hid', state.activeSse <= 0); if (state.activeSse > 0) setHtml(sseEl, `<span class="dmt-pill-sep">·</span><span class="dmt-sse-dot"></span>SSE ${state.activeSse}`) }
+      if (errEl) { errEl.classList.toggle('hid', errCount <= 0); if (errCount > 0) setHtml(errEl, `<span class="dmt-pill-sep">·</span><span class="dmt-err-dot"></span>ERR${errCount > 1 ? ' ' + errCount : ''}`) }
     }
     if (fab3d) { fab3d.classList.toggle('on', state.mode3d); fab3d.setAttribute('aria-pressed', String(state.mode3d)) }
     if (drw) { drw.classList.toggle('in3d', state.mode3d && !popWin); drw.classList.toggle('flip', state.mode3d && !popWin && state.view.ry > 6) } // placed before it is measured
@@ -1793,7 +1793,7 @@
         if (ck !== chipsKey) {
           chipsKey = ck
           const kinds = errCount > 0 || state.filterKind === 'error' ? [...KIND_CHIPS, ['error', `Err${errCount ? ' ' + errCount : ''}`]] : KIND_CHIPS
-          chips.innerHTML = kinds.map(([k, l]) => `<button type="button" class="dmt-chip${k === 'error' ? ' err' : ''}${state.filterKind === k ? ' on' : ''}" aria-pressed="${state.filterKind === k}" data-kind="${k}">${l}</button>`).join('')
+          setHtml(chips, kinds.map(([k, l]) => `<button type="button" class="dmt-chip${k === 'error' ? ' err' : ''}${state.filterKind === k ? ' on' : ''}" aria-pressed="${state.filterKind === k}" data-kind="${k}">${l}</button>`).join(''))
             + (!state.mode3d && state.filterEndpoint ? `<button type="button" class="dmt-chip on" aria-pressed="true" data-clear-ep title="Clear route filter">${esc(state.filterEndpoint)} ×</button>` : '')
         }
       }
@@ -2018,7 +2018,7 @@
     if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in ShadowRoot.prototype) {
       try { const sh = new CSSStyleSheet(); sh.replaceSync(SHADOW_CSS); shadow.adoptedStyleSheets = [sh]; usedAdopted = true } catch (_) {}
     }
-    shadow.innerHTML = (usedAdopted ? '' : `<style>${SHADOW_CSS}</style>`)
+    setHtml(shadow, (usedAdopted ? '' : `<style>${SHADOW_CSS}</style>`)
       + `<div id="dmt-live" class="dmt-sr-only" role="status" aria-live="polite"></div>`
       + `<header class="dmt-horizon" id="dmt-horizon" aria-label="3D DevTools Control Bar">`
       + `<div class="dmt-hz-scroll">`
@@ -2044,7 +2044,7 @@
       + `<aside class="dmt-server" id="dmt-server" aria-label="3D Server Routes"></aside>`
       + `<section class="dmt-tl-wrap" id="dmt-tl-wrap" aria-label="Traffic Inspector &amp; Timeline"><div class="dmt-tray" id="dmt-tray"></div><div class="dmt-tl-deck" id="dmt-tl-deck"><div class="dmt-tl-rail" aria-hidden="true"></div><div class="dmt-tl-nav dmt-tl-nav-l"><button type="button" class="dmt-tl-btn" id="dmt-tl-prev" aria-label="Previous message" title="Previous message ( [ )">◀</button></div><div class="dmt-tl-track" id="dmt-tl-track" role="listbox" aria-label="Captured messages timeline"></div><div class="dmt-tl-nav dmt-tl-nav-r"><button type="button" class="dmt-tl-btn" id="dmt-tl-next" aria-label="Next message" title="Next message ( ] )">▶</button><span class="dmt-tl-stat" id="dmt-tl-stat">0</span></div><button type="button" class="dmt-tl-btn dmt-tl-live hid" id="dmt-tl-last" title="Jump to latest">Live ⏭</button></div></section>`
       + `<div class="dmt-dock" id="dmt-dock"><button type="button" class="dmt-fab" id="dmt-fab-3d" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="Enter 3D stage (Alt+Shift+3)">◫ 3D</button><button type="button" class="dmt-fab" id="dmt-fab" aria-label="Toggle dmax DevTools" aria-expanded="false">⚡ <span class="dmt-pill-cnt" id="dmt-cnt">0</span><span class="dmt-pill-sep">·</span><span class="dmt-pill-wire" id="dmt-pill-wire">0 B</span><span class="dmt-pill-sse hid" id="dmt-pill-sse"></span><span class="dmt-pill-err hid" id="dmt-pill-err"></span><span class="dmt-lag hid" id="dmt-pill-lag"></span></button><button type="button" class="dmt-fab dmt-fab-close" id="dmt-fab-close" aria-label="Hide dmax DevTools" title="Hide DevTools">×</button></div>`
-      + `<section class="dmt-drawer" id="dmt-drawer" aria-label="dmax DevTools"><header class="dmt-head"><div class="dmt-head-l"><span class="dmt-status-dot" id="dmt-status-dot"></span><span class="dmt-status" id="dmt-status">Live · 0</span><button type="button" class="dmt-hold-pill hid" id="dmt-live-pill" title="Resume live traffic tail"></button></div><div class="dmt-hbtns"><button type="button" class="dmt-ibtn" id="dmt-pause-btn" aria-label="Pause traffic capture" aria-pressed="false" title="Pause">⏸</button><button type="button" class="dmt-ibtn" id="dmt-clear-btn" aria-label="Clear" title="Clear">⌫</button><button type="button" class="dmt-ibtn" id="dmt-3d-btn" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="3D stage (Alt+Shift+3)">◫</button><button type="button" class="dmt-ibtn" id="dmt-cfg-btn" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button><button type="button" class="dmt-ibtn" id="dmt-popout-btn" aria-label="Pop out DevTools drawer" aria-pressed="false" title="Pop out drawer into its own window">↗</button><button type="button" class="dmt-ibtn" id="dmt-close-btn" aria-label="Close" title="Minimize (Esc)">×</button></div></header><div class="dmt-metrics" id="dmt-metrics"><span id="dmt-m-wire">0 B</span><b id="dmt-m-morph">0m</b><span class="dmt-lag hid" id="dmt-m-lag"></span></div><div class="dmt-bar"><div class="dmt-tabs" role="tablist" aria-label="DevTools views"><button type="button" role="tab" aria-selected="true" tabindex="0" class="dmt-tab on" data-tab="traffic">Traffic 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="signals">Signals 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="wc">WC 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="attrs">Attrs 0</button></div><input type="search" class="dmt-search" id="dmt-search" placeholder="Filter…" aria-label="Filter devtools"><div class="dmt-chips" id="dmt-chips"></div></div><div class="dmt-body" id="dmt-body" role="tabpanel"></div></section>`
+      + `<section class="dmt-drawer" id="dmt-drawer" aria-label="dmax DevTools"><header class="dmt-head"><div class="dmt-head-l"><span class="dmt-status-dot" id="dmt-status-dot"></span><span class="dmt-status" id="dmt-status">Live · 0</span><button type="button" class="dmt-hold-pill hid" id="dmt-live-pill" title="Resume live traffic tail"></button></div><div class="dmt-hbtns"><button type="button" class="dmt-ibtn" id="dmt-pause-btn" aria-label="Pause traffic capture" aria-pressed="false" title="Pause">⏸</button><button type="button" class="dmt-ibtn" id="dmt-clear-btn" aria-label="Clear" title="Clear">⌫</button><button type="button" class="dmt-ibtn" id="dmt-3d-btn" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="3D stage (Alt+Shift+3)">◫</button><button type="button" class="dmt-ibtn" id="dmt-cfg-btn" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button><button type="button" class="dmt-ibtn" id="dmt-popout-btn" aria-label="Pop out DevTools drawer" aria-pressed="false" title="Pop out drawer into its own window">↗</button><button type="button" class="dmt-ibtn" id="dmt-close-btn" aria-label="Close" title="Minimize (Esc)">×</button></div></header><div class="dmt-metrics" id="dmt-metrics"><span id="dmt-m-wire">0 B</span><b id="dmt-m-morph">0m</b><span class="dmt-lag hid" id="dmt-m-lag"></span></div><div class="dmt-bar"><div class="dmt-tabs" role="tablist" aria-label="DevTools views"><button type="button" role="tab" aria-selected="true" tabindex="0" class="dmt-tab on" data-tab="traffic">Traffic 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="signals">Signals 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="wc">WC 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="attrs">Attrs 0</button></div><input type="search" class="dmt-search" id="dmt-search" placeholder="Filter…" aria-label="Filter devtools"><div class="dmt-chips" id="dmt-chips"></div></div><div class="dmt-body" id="dmt-body" role="tabpanel"></div></section>`)
 
     if (!supports3d) { $('dmt-fab-3d')?.classList.add('hid'); $('dmt-3d-btn')?.classList.add('hid') }
 
@@ -2392,7 +2392,6 @@
       let stillMot = prefersReduced()
       try { if (!stillMot && win.getComputedStyle?.(doc.documentElement)?.getPropertyValue('--motion-scale')?.trim() === '0') stillMot = true } catch (_) {}
       const issues = [], byRule = {}; let checked = 0
-      const elSel = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList?.[0] ? '.' + el.classList[0] : '')
       const add = (rule, severity, el, prop, durMs, timing, detail) => {
         byRule[rule] = (byRule[rule] || 0) + 1
         if (issues.length < maxIssues) issues.push({ rule, severity, selector: elSel(el), prop, durMs: Math.round(durMs), timing, detail })
@@ -2445,7 +2444,6 @@
       const vw = doc.documentElement?.clientWidth || win.innerWidth || 0
       const coarse = !!(win.matchMedia?.('(pointer: coarse)')?.matches), minHit = coarse ? 32 : 24
       const issues = [], byRule = {}; let checked = 0
-      const elSel = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList?.[0] ? '.' + el.classList[0] : '')
       const add = (rule, severity, el, detail) => {
         byRule[rule] = (byRule[rule] || 0) + 1
         if (issues.length < maxIssues) issues.push({ rule, severity, selector: el ? elSel(el) : 'html', detail })

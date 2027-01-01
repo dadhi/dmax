@@ -585,8 +585,8 @@
     return out
   }
 
-  // Cache color/APCA derivations separately from spacing/radius/font/motion/app sliders (skips APCA binary searches on layout drags)
-  let lastColorKey = '', lastColorVars = null
+  // Cache color/APCA derivations (8-entry LRU so dual light+dark export/auto-mode never thrash)
+  const colorCache = new Map()
   const deriveSemanticVars = (vals) => {
     const v = vals || {}
     const bgParsed = parseOklch(v.toneBg) || { L: 0.976, C: 0.008, H: 250 }
@@ -602,8 +602,8 @@
     const crisp = !pins.includes('contrast') && mqReal('(prefers-contrast: more)') ? 1 : (typeof v.crispness === 'number' ? clamp(v.crispness, 0, 1) : null)
     const energy = typeof v.energy === 'number' ? clamp(v.energy, 0, 1) : null
     const cKey = `${dark ? 1 : 0}|${v.toneBg}|${v.toneInk}|${v.toneAccent}|${v.toneGood}|${v.toneBad}|${tint}|${vivid}|${harmony}|${neutral}|${contrast}|${crisp}|${energy}|${profile}|${v.secondaryHue}|${v.tertiaryHue}`
-    let colorVars = lastColorVars
-    if (cKey !== lastColorKey) {
+    let colorVars = colorCache.get(cKey)
+    if (!colorVars) {
       const inkParsed = parseOklch(v.toneInk) || { L: 0.205, C: 0.025, H: 255 }
       const accParsed = parseOklch(v.toneAccent) || { L: 0.56, C: 0.175, H: 257 }
       const goodParsed = parseOklch(v.toneGood) || { L: 0.54, C: 0.145, H: 172 }
@@ -682,7 +682,8 @@
         '--accent-line': formatGamutOklch(dark ? 0.42 : 0.82, isMono ? 0 : clamp(accParsed.C * (dark ? 0.52 : 0.42), 0.025, 0.11), h)
       })
       Object.defineProperty(colorVars, '_nh', { value: nh, enumerable: false })
-      lastColorKey = cKey; lastColorVars = colorVars
+      if (colorCache.size >= 8) colorCache.delete(colorCache.keys().next().value)
+      colorCache.set(cKey, colorVars)
     }
 
     const nh = colorVars._nh != null ? colorVars._nh : 255
