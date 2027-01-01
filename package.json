@@ -36,7 +36,60 @@
   "name": "dmax",
   "version": "1.0.0",
   "description": "A tiny data-maximal runtime.",
-  "main": "index.js",
+  "main": "./dmax.js",
+  "module": "./dmax.mjs",
+  "types": "./dmax.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dmax.d.ts",
+      "import": "./dmax.mjs",
+      "default": "./dmax.js"
+    },
+    "./style": {
+      "types": "./dm-style.d.ts",
+      "import": "./dm-style.mjs",
+      "default": "./dm-style.js"
+    },
+    "./tools": {
+      "types": "./dm-tools.d.ts",
+      "import": "./dm-tools.mjs",
+      "default": "./dm-tools.js"
+    },
+    "./min": {
+      "types": "./dmax.d.ts",
+      "default": "./dist/dmax.min.js"
+    },
+    "./style/min": {
+      "types": "./dm-style.d.ts",
+      "default": "./dist/dm-style.min.js"
+    },
+    "./tools/min": {
+      "types": "./dm-tools.d.ts",
+      "default": "./dist/dm-tools.min.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dmax.js",
+    "dmax.mjs",
+    "dmax.d.ts",
+    "dm-style.js",
+    "dm-style.mjs",
+    "dm-style.d.ts",
+    "dm-tools.js",
+    "dm-tools.mjs",
+    "dm-tools.d.ts",
+    "dist/*.min.js",
+    "dist/*.min.js.gz",
+    "dist/*.min.js.br",
+    "README.md",
+    "protocol.md",
+    "style.md",
+    "wc.md",
+    "devtools.md",
+    "LICENSE"
+  ],
+  "sideEffects": true,
   "directories": {
     "test": "tests"
   },
