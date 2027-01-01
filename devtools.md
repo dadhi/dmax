@@ -28,9 +28,12 @@ Toggle **◫ 3D** (or press `Alt+Shift+3`; drawer is `Alt+Shift+D`):
 - **Modern Web & Low-Tax Runtime:** Passes `modern-web-guidance legacy-scan` with `0` findings; uses WAAPI compositor motion (`0 Hz` idle `rAF`), append-only keyed timeline & traffic DOM with `content-visibility: auto`, active-tab-only cached DOM scans, coalesced burst renders, and guarded `PerformanceObserver('long-animation-frame')` jank detection. Supports `prefers-reduced-motion`, `forced-colors`, keyboard navigation, and `aria-live`. Benchmark via `npm run bench:devtools`.
 
 ## Programmatic API (`window.dmTools`)
+- `dmTools.show()` / `hide()` / `toggleVisible()`: show/hide the entire DevTools HUD (starts minimized when launched from the example nav button)
 - `dmTools.open(from?)` / `close()` / `toggle(from?)` / `popout()`: the drawer grows out of `from` (the element that opened it) and shrinks back into it on close; `popout()` detaches or re-docks the drawer window
 - On a page with the Style Studio, `dmStyle.pin(root, { tools: '/dm-tools.js', ... })` puts a `⚡` DevTools switch beside the style icon: nothing loads until it is switched on
 - `dmTools.set3d(on)` / `toggle3d()`
 - `dmTools.setView({ ry, rx, tx, ty, tz, scale, vw, vh, opacity, hudOpacity, slowMo, net, solo, showGhosts, showLanes, showOutlines, showExcerpts, showWcs, showHeat })` (`tx`, `ty`, `vw`, `vh` in px; `vw`/`vh` 0 follow the window; a `tx`, `ty` or `scale` given here wins over the fit on entering 3D)
 - `dmTools.setFilter({ kind, endpoint, query })`
+- `dmTools.auditMotion(root?)` / `dmTools.auditUx(root?)`: live runtime audits for compositor/motion ergonomics and UX anti-slop invariants (overflow, unnamed controls, tiny touch targets, clipped pinned controls, toolbar sibling overlaps)
+- `dmTools.snapshot({ limit?, motion?, ux? })`: structured JSON telemetry (signals, routes, morphs, no-ops, `Server-Timing`, Core Web Vitals, optional motion/UX audits); auto-registered with WebMCP (`document.modelContext ?? navigator.modelContext`) as `dmax_devtools_snapshot`
 - `dmTools.replay(eventId?)`, `dmTools.highlight(elOrSel, kind?, label?)`, `dmTools.pause(on?)`, `dmTools.clear()`, `dmTools.getState()`, `dmTools.destroy()`

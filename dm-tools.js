@@ -79,7 +79,8 @@
       return new URL(String(url), location.href).pathname
         .replace(/^\/[A-Za-z]:/, '')
         .replace(/\/\d+(?=\/|$)/g, '/:id')
-        .replace(/\/[0-9a-f]{8,}(?=\/|$)/gi, '/:id') || '/'
+        .replace(/\/[0-9a-f]{8,}(?=\/|$)/gi, '/:id')
+        .replace(/\/(?:baf[a-z0-9]{16,}|Qm[1-9A-HJ-NP-Za-km-z]{32,})(?=\/|$)/g, '/:cid') || '/'
     } catch (_) { return String(url || '/').split('?')[0] || '/' }
   }
 
@@ -560,7 +561,7 @@
     const ev = findEvent(state.scrubId)
     if (!ev) { tlTray.classList.remove('show'); tlTray.replaceChildren(); return }
     const vis = evVisual(ev), isFrozen = !!(frozenPkt && frozenPkt.ev.id === ev.id)
-    const latTxt = ev.morphMs != null ? `${ev.morphMs.toFixed(1)}ms morph` : ev.durMs != null ? `${ev.durMs}ms rtt` : 'instant'
+    const latTxt = (ev.morphMs != null ? `${ev.morphMs.toFixed(1)}ms morph` : ev.durMs != null ? `${ev.durMs}ms rtt` : 'instant') + (ev.serverTiming ? ` · srv ${ev.serverTiming}` : '')
     const ssePill = vis.fromSse && vis.kind !== 'sse' ? `<span class="dmt-tray-sse" title="Arrived via SSE stream"><span class="dmt-sse-dot"></span>SSE</span>` : ''
     const statusPill = ev.status >= 400 ? `<span class="dmt-err-badge">HTTP ${ev.status}</span>` : ''
     const chipsHtml = buildTargetChips(ev, vis)
@@ -805,6 +806,19 @@
     }
   })
 
+  const parseServerTiming = (hdr) => {
+    if (!hdr) return ''
+    const out = []
+    for (const part of String(hdr).split(',')) {
+      const segs = part.trim().split(';'), name = (segs[0] || '').trim()
+      if (!name) continue
+      const dSeg = segs.find((s) => /^\s*dur\s*=/i.test(s)), dur = dSeg ? parseFloat(dSeg.split('=')[1]) : NaN
+      out.push(Number.isFinite(dur) ? `${name} ${dur.toFixed(dur < 10 ? 1 : 0)}ms` : name)
+      if (out.length >= 4) break
+    }
+    return out.join(', ')
+  }
+
   const installFetchHook = () => {
     origHandles.fetchDesc = Object.getOwnPropertyDescriptor(win, 'fetch')
     origHandles.innerFetch = win.fetch
@@ -831,15 +845,15 @@
         throw err
       }
 
-      const durMs = +(nowMs() - t0).toFixed(1), ct = String(res?.headers?.get?.('content-type') || '')
+      const durMs = +(nowMs() - t0).toFixed(1), ct = String(res?.headers?.get?.('content-type') || ''), serverTiming = parseServerTiming(res?.headers?.get?.('server-timing'))
       const isSseCt = ct.includes('text/event-stream'), hasStream = !!(res?.body && typeof res.body.tee === 'function')
       const isSseStream = isSseCt && hasStream
       const status = res?.status ?? 200, isHttpErr = status >= 400 || res?.ok === false
-      const meta = { kind: isHttpErr ? 'error' : isSseStream ? 'sse' : kind, isSseStream, isSseCt, method, url: urlStr, endpoint: ep, status, durMs, sourceEl: srcEl }
+      const meta = { kind: isHttpErr ? 'error' : isSseStream ? 'sse' : kind, isSseStream, isSseCt, method, url: urlStr, endpoint: ep, status, durMs, serverTiming, sourceEl: srcEl }
 
       if (res && isHttpErr) {
         const statusMsg = `HTTP ${status}${res.statusText ? ' ' + res.statusText : ''}`
-        const errEv = recordEvent({ dir: 'in', kind: 'error', method, url: urlStr, endpoint: ep, status, bytes: 0, excerpt: statusMsg, payload: statusMsg, durMs, sourceEl: srcEl })
+        const errEv = recordEvent({ dir: 'in', kind: 'error', method, url: urlStr, endpoint: ep, status, bytes: 0, excerpt: statusMsg, payload: statusMsg, durMs, serverTiming, sourceEl: srcEl })
         let enriched = false
         const enrich = (txt) => {
           if (enriched || !errEv || !txt) return
@@ -872,13 +886,13 @@
           if (!observed) {
             observed = true
             if (isSseCt) emitSseText(txt, meta)
-            else recordEvent({ dir: 'in', kind: ct.includes('text/html') ? 'morph' : meta.kind, method, url: urlStr, endpoint: ep, status: meta.status, bytes: utf8Len(txt), targets: ct.includes('text/html') ? extractHtmlTargets(txt, '') : [], excerpt: clip(txt, 60), payload: txt, durMs, sourceEl: srcEl })
+            else recordEvent({ dir: 'in', kind: ct.includes('text/html') ? 'morph' : meta.kind, method, url: urlStr, endpoint: ep, status: meta.status, bytes: utf8Len(txt), targets: ct.includes('text/html') ? extractHtmlTargets(txt, '') : [], excerpt: clip(txt, 60), payload: txt, durMs, serverTiming, sourceEl: srcEl })
           }
           return txt
         }
         if (origJson) ov.json = async () => {
           const data = await origJson()
-          if (!observed) { observed = true; const raw = JSON.stringify(data); recordEvent({ dir: 'in', kind: 'signal', method, url: urlStr, endpoint: ep, status: meta.status, bytes: utf8Len(raw), excerpt: clip(raw, 60), payload: raw, durMs, sourceEl: srcEl }) }
+          if (!observed) { observed = true; const raw = JSON.stringify(data); recordEvent({ dir: 'in', kind: 'signal', method, url: urlStr, endpoint: ep, status: meta.status, bytes: utf8Len(raw), excerpt: clip(raw, 60), payload: raw, durMs, serverTiming, sourceEl: srcEl }) }
           return data
         }
         return proxyRes(res, ov)
@@ -1118,6 +1132,8 @@
     `@media (prefers-reduced-motion:no-preference){.dmt-lane{animation:dmt-flow .8s linear infinite}.dmt-topo,.dmt-topo-dot,.dmt-dock{transition:opacity 180ms ease}.dmt-hint-toast{transition:opacity 240ms ease}.dmt-server{transition:left 220ms ease,right 220ms ease,transform 220ms ease}.dmt-drawer{transition:left 240ms ease,right 240ms ease,display 220ms,opacity 180ms ease,scale 220ms cubic-bezier(.2,.9,.3,1);transition-behavior:allow-discrete}.dmt-drawer:not(.open){opacity:0;scale:.05}@starting-style{.dmt-drawer.open{opacity:0;scale:.05}}.dmt-port{transition:border-color 120ms,transform 100ms,opacity 120ms}.dmt-port:hover{transform:translateX(2px)}.dmt-hz-srch{transition:width 180ms cubic-bezier(.2,0,0,1)}.dmt-tl-slot,.dmt-tl-slot::after{transition:opacity 140ms ease}.dmt-tl-plate{transition:transform 150ms cubic-bezier(.16,1,.3,1),background 130ms ease,border-color 130ms ease,box-shadow 130ms ease}.dmt-popover:popover-open{opacity:1;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}@starting-style{.dmt-popover:popover-open{opacity:0}}}`,
     `@media (prefers-reduced-transparency:reduce){.dmt-drawer,.dmt-dock,.dmt-server,.dmt-horizon,.dmt-popover,.dmt-tray,.dmt-tl-plate,.dmt-hint-toast{background:var(--bg);backdrop-filter:none}}`,
     `@media (prefers-contrast:more){:host{--ln:oklch(58% .02 255);--dim:oklch(84% .015 255)}.dmt-pill,.dmt-btn,.dmt-port,.dmt-tl-plate{border-width:1.5px}}`,
+    `@media (max-height:500px){.dmt-tl-deck,.dmt-tl-track{height:92px}.dmt-tray{padding:5px 8px;gap:4px}.dmt-tray-pre{max-height:52px}.dmt-server{max-height:min(50dvh,210px)}.dmt-hint-toast{bottom:98px}.dmt-tl-live{bottom:38px}}`,
+    `@media (pointer:coarse){.dmt-horizon{height:40px}.dmt-hz-btn,.dmt-ibtn,.dmt-tl-btn{min-height:32px;min-width:32px}.dmt-tl-rail,.dmt-tl-nav{height:40px}.dmt-fab{height:36px}.dmt-fab-close{min-width:36px}.dmt-tl-live{bottom:46px}}`,
     `@media (forced-colors:active){.dmt-led,.dmt-err-dot,.dmt-status-dot{border:1px solid CanvasText}.active,.frozen{outline:2px solid Highlight;outline-offset:1px}.dmt-tl-slot.active .dmt-tl-plate{border:2px solid Highlight}}`
   ].join('')
 
@@ -1572,7 +1588,7 @@
   const makeEvRow = (ev, sel) => {
     const vis = evVisual(ev)
     const warnPills = ev.missingTargets?.length ? ev.missingTargets.map((t) => `<span class="dmt-warn-bad" title="Orphaned morph target">⚠ ${esc(t)}</span>`).join('') : ''
-    const mInfo = ev.morphMs != null ? ` · ${ev.morphMs.toFixed(1)}ms` : ev.durMs != null ? ` · ${ev.durMs}ms` : ''
+    const mInfo = (ev.morphMs != null ? ` · ${ev.morphMs.toFixed(1)}ms` : ev.durMs != null ? ` · ${ev.durMs}ms` : '') + (ev.serverTiming ? ` · srv ${ev.serverTiming}` : '')
     const div = bodyDoc().createElement('div')
     div.className = `dmt-ev${sel ? ' sel' : ''}`
     div.style.setProperty('--ec', vis.color); div.style.setProperty('--tc', vis.color)
@@ -1695,6 +1711,7 @@
   const renderUI = () => {
     if (!shadow) return
     if (hostEl) hostEl.hidden = !state.visible
+    apply3dVars()
     if (!state.visible) {
       const stKey = `0|0|0`
       if (stKey !== lastStateKey) {
@@ -1703,7 +1720,7 @@
       }
       return
     }
-    apply3dVars(); renderServerRoutes()
+    renderServerRoutes()
     if (state.view.showWcs || wcOverlays.length) syncWcOverlays()
     if (state.view.showHeat || heatLayer?.childElementCount) syncHeatOverlays()
     const errCount = state.events.reduce((n, e) => n + (evHasError(e) ? 1 : 0), 0)
@@ -2280,11 +2297,12 @@
       })
     }
     try {
-      if (typeof navigator !== 'undefined' && typeof navigator.modelContext?.registerTool === 'function') {
-        navigator.modelContext.registerTool({
+      const mctx = doc.modelContext ?? (typeof navigator !== 'undefined' ? navigator.modelContext : null)
+      if (typeof mctx?.registerTool === 'function') {
+        mctx.registerTool({
           name: 'dmax_devtools_snapshot',
-          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, Core Web Vitals (LoAF, INP, CLS), and optional motion ergonomics audit.',
-          inputSchema: { type: 'object', properties: { limit: { type: 'number' }, motion: { type: 'boolean' } } },
+          description: 'Read-only live telemetry snapshot of dmax signals, routes, morphs, no-op patches, Server-Timing, Core Web Vitals (LoAF, INP, CLS), and optional motion/UX audits.',
+          inputSchema: { type: 'object', properties: { limit: { type: 'number' }, motion: { type: 'boolean' }, ux: { type: 'boolean' } } },
           execute: (args) => api.snapshot(args || {})
         })
       }
@@ -2421,6 +2439,67 @@
       walk(root)
       return { checked, issueCount: Object.values(byRule).reduce((a, b) => a + b, 0), byRule, issues }
     },
+    auditUx(root = doc.body, opts = {}) {
+      if (!root) return { checked: 0, issueCount: 0, byRule: {}, issues: [] }
+      const maxEls = clamp(+opts?.maxEls || 500, 10, 2000), maxIssues = clamp(+opts?.maxIssues || 50, 1, 200)
+      const vw = doc.documentElement?.clientWidth || win.innerWidth || 0
+      const coarse = !!(win.matchMedia?.('(pointer: coarse)')?.matches), minHit = coarse ? 32 : 24
+      const issues = [], byRule = {}; let checked = 0
+      const elSel = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : el.classList?.[0] ? '.' + el.classList[0] : '')
+      const add = (rule, severity, el, detail) => {
+        byRule[rule] = (byRule[rule] || 0) + 1
+        if (issues.length < maxIssues) issues.push({ rule, severity, selector: el ? elSel(el) : 'html', detail })
+      }
+      if (vw > 0 && (doc.documentElement.scrollWidth || 0) > vw + 1) {
+        add('horizontal-overflow', 'high', doc.documentElement, `Document overflows viewport by ${Math.round(doc.documentElement.scrollWidth - vw)}px`)
+      }
+      const skipTags = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'SVG', 'PATH', 'DM-TOOLS-HOST', 'DM-TOOLS-STAGE'])
+      const isCtrl = (el) => el.tagName === 'BUTTON' || (el.tagName === 'A' && el.hasAttribute('href')) || (el.tagName === 'INPUT' && el.type !== 'hidden') || el.tagName === 'SELECT'
+      const barEls = []
+      const walk = (el) => {
+        if (!el || el.nodeType !== 1 || checked >= maxEls || skipTags.has(el.tagName)) return
+        checked++
+        let cs, r
+        try { cs = win.getComputedStyle?.(el); r = el.getBoundingClientRect?.() } catch (_) {}
+        const vis = !!(r && r.width > 1 && r.height > 1 && cs?.visibility !== 'hidden' && cs?.display !== 'none')
+        if (vis) {
+          if (el.tagName === 'HEADER' || el.tagName === 'NAV' || el.getAttribute?.('role') === 'toolbar') barEls.push(el)
+          if (isCtrl(el)) {
+            if (el.tagName === 'BUTTON' || el.tagName === 'A') {
+              const nm = (el.textContent || '').trim() || (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || '').trim()
+              if (!nm) add('unnamed-interactive', 'high', el, 'Visible interactive control has no accessible name')
+            }
+            const inProse = el.tagName === 'A' && !el.closest('nav,header,[role="toolbar"]')
+            if (!inProse && (r.width < minHit || r.height < minHit)) {
+              add('tiny-target', 'warn', el, `Interactive target ${Math.round(r.width)}x${Math.round(r.height)}px below ${minHit}px minimum`)
+            }
+            if (vw > 0 && (cs?.position === 'fixed' || cs?.position === 'sticky') && (r.left < -1 || r.right > vw + 1)) {
+              add('clipped-fixed', 'high', el, `Pinned control clipped outside ${vw}px viewport`)
+            }
+          }
+        }
+        for (let ch = el.firstElementChild; ch && checked < maxEls; ch = ch.nextElementSibling) walk(ch)
+      }
+      walk(root)
+      for (const bar of barEls) {
+        const ctrls = [...bar.querySelectorAll('button,a[href],input:not([type="hidden"]),select')].filter((el) => {
+          if (el.closest('dialog:not([open]),[popover]:not(:popover-open),[hidden]')) return false
+          const r = el.getBoundingClientRect?.()
+          return r && r.width > 1 && r.height > 1
+        })
+        for (let i = 0; i < ctrls.length; i++) {
+          const a = ctrls[i].getBoundingClientRect()
+          for (let j = i + 1; j < ctrls.length; j++) {
+            if (ctrls[i].contains(ctrls[j]) || ctrls[j].contains(ctrls[i])) continue
+            const b = ctrls[j].getBoundingClientRect()
+            if (a.right > b.left + 1.5 && b.right > a.left + 1.5 && a.bottom > b.top + 1.5 && b.bottom > a.top + 1.5) {
+              add('sibling-overlap', 'high', ctrls[i], `Overlaps sibling control ${elSel(ctrls[j])} inside ${elSel(bar)}`)
+            }
+          }
+        }
+      }
+      return { checked, issueCount: Object.values(byRule).reduce((a, b) => a + b, 0), byRule, issues }
+    },
     snapshot(opts = {}) {
       const lim = clamp(+(opts?.limit) || 20, 1, 200)
       const sigs = {}; const dm = globalThis.dm
@@ -2432,15 +2511,16 @@
         vitals: { lastLoaf: state.lastLoaf, worstInp: state.worstInp, cls: +state.clsScore.toFixed(4), clsCount: state.clsCount, lastIcp: state.lastIcp, lastContainerPaint: state.lastContainerPaint },
         routes: Array.from(state.routes.values()).map((r) => ({ endpoint: r.endpoint, count: r.count, bytes: r.bytes, sseOpen: r.sseOpen })),
         topChurn, signals: sigs,
-        recentEvents: state.events.slice(0, lim).map((e) => ({ id: e.id, dir: e.dir, kind: e.kind, method: e.method, endpoint: e.endpoint, status: e.status, bytes: e.bytes, morphMs: e.morphMs, noop: !!e.noop, targets: e.targets || [] }))
+        recentEvents: state.events.slice(0, lim).map((e) => ({ id: e.id, dir: e.dir, kind: e.kind, method: e.method, endpoint: e.endpoint, status: e.status, bytes: e.bytes, morphMs: e.morphMs, ...(e.serverTiming ? { serverTiming: e.serverTiming } : {}), noop: !!e.noop, targets: e.targets || [] }))
       }
       if (opts?.motion) out.motion = api.auditMotion()
+      if (opts?.ux) out.ux = api.auditUx()
       return out
     },
     getState: () => ({ ...state, supports3d, drawerMode: popWin ? 'popout' : frameBody ? 'iframe' : 'shadow', popout: !!popWin, config: { ...cfg }, routes: Array.from(state.routes.values()), heatTargets: state.heat.size, activePackets: activePackets.length, frozenPackets: activePackets.filter((p) => p.frozen).length }),
     destroy() {
       alive = false; clearTimeout(hintTimer); hintTimer = 0; clearTimeout(uiTimer); uiTimer = 0; clearTimeout(trafficLeaveTimer); trafficLeaveTimer = 0; clearTimeout(tlLeaveTimer); tlLeaveTimer = 0; trafficHover = tlHover = burstMode = false
-      try { navigator.modelContext?.unregisterTool?.('dmax_devtools_snapshot') } catch (_) {}
+      try { (doc.modelContext ?? (typeof navigator !== 'undefined' ? navigator.modelContext : null))?.unregisterTool?.('dmax_devtools_snapshot') } catch (_) {}
       try { win.CSS?.highlights?.delete('dmt-search') } catch (_) {}
       dockPopout(false); teardownBodyFrame()
       for (const o of perfObs) try { o.disconnect() } catch (_) {} perfObs.length = 0
