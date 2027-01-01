@@ -134,7 +134,10 @@
 
     // <html data-nonce="..">: compile through a nonce'd <script>, so a CSP without 'unsafe-eval' still runs expressions
     const NONCE = doc.documentElement.dataset.nonce
-    const mkScript = (txt) => { const s = doc.createElement('script'); s.setAttribute('nonce', NONCE), s.text = txt, doc.head.appendChild(s).remove(); return s.f }
+    let _ttP
+    const getTt = () => globalThis.dmTrustedPolicy || (_ttP !== undefined ? _ttP : (_ttP = (() => { try { return globalThis.trustedTypes?.createPolicy?.('dmax', { createHTML: s => s, createScript: s => s }) || null } catch (_) { return globalThis.trustedTypes?.defaultPolicy || null } })()))
+    const ttHtml = (h) => getTt()?.createHTML?.(h) ?? h
+    const mkScript = (txt) => { const s = doc.createElement('script'); s.setAttribute('nonce', NONCE), s.text = getTt()?.createScript?.(txt) ?? txt, doc.head.appendChild(s).remove(); return s.f }
     const mkFn = (args, body) => {
       if (!NONCE) return Function(...args, body)
       const f = mkScript(`document.currentScript.f=function(${args}){${body}}`)
@@ -175,10 +178,10 @@
     const M_CONSTS = assign(noProto(), { null: null, true: true, false: false, undefined: undefined })
     const tryFastFn = (() => {
       const ROOT_FNS = [a => a, (a, b) => b, (a, b, c) => c, idValFn, (a, b, c, d, e) => e, (a, b, c, d, e, w) => w]
-      const REF = `(!{1,2}|\\+)?(val|dm|wc|el|detail|trig)((?:\\??\\.[A-Za-z_$][\\w$]*)*)`
+      const REF = `(!{1,2}|\\+)?(val|dm|wc|el|detail|trig)((?:\\??\\.[A-Za-z_$][\\w$]*|\\[\\d+\\])*)`
       const ATM = `(?:'[^'\\\\]*'|"[^"\\\\]*"|-?\\d+(?:\\.\\d+)?|true|false|null|undefined|(?:${REF.replace(/\((?!\?:)/g, '(?:')}))`
       const OP = `(?:===|!==|==|!=|>=|<=|\\|\\||\\?\\?|&&|[+\\-*/%><])`
-      const RE_REF = new RegExp(`^${REF}$`), RE_BIN = new RegExp(`^(${ATM})\\s*(${OP})\\s*(${ATM})$`), RE_TERN = new RegExp(`^(${ATM}(?:\\s*${OP}\\s*${ATM})?)\\s*\\?\\s*(${ATM})\\s*:\\s*(${ATM})$`)
+      const RE_REF = new RegExp(`^${REF}$`), RE_BIN = new RegExp(`^(${ATM})\\s*(${OP})\\s*(${ATM})$`)
       const getOpt = (o, p) => { for (let i = 0; i < p.length; ++i) { if (o == null) return; o = o[p[i]] } return o }
       const ev = (x,a,b,c,d,e,w) => x[0] ? x[1] : x[1](a,b,c,d,e,w)
       const applyOp = (o, a, b) => o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : o === '/' ? a / b : o === '%' ? a % b : o === '===' ? a === b : o === '!==' ? a !== b : o === '==' ? a == b : o === '!=' ? a != b : o === '>' ? a > b : o === '<' ? a < b : o === '>=' ? a >= b : a <= b
@@ -188,7 +191,7 @@
         if ((s[0] === "'" || s[0] === '"') && s.length > 1 && s[s.length - 1] === s[0] && s.indexOf(s[0], 1) === s.length - 1 && !s.includes('\\')) return [1, s.slice(1, -1)]
         const m = RE_REF.exec(s)
         if (!m) return null
-        const [, u, r, t] = m, segs = t ? t.slice(t[0] === '?' ? 2 : 1).split(/\??\./) : null
+        const [, u, r, t] = m, segs = t ? t.match(/[A-Za-z_$][\w$]*|\d+/g) : null
         let f = ROOT_FNS[FN_ARGS.indexOf(r)]
         if (segs) {
           const k = segs[0], rf = f
@@ -197,12 +200,27 @@
         }
         return [0, u ? (a,b,c,d,e,w) => u === '!' ? !f(a,b,c,d,e,w) : u === '!!' ? !!f(a,b,c,d,e,w) : +f(a,b,c,d,e,w) : f]
       }
+      const scanUnq = (s, fn) => {
+        for (let i = 0, q = ''; i < s.length; ++i) {
+          const c = s[i]
+          if (q) { if (c === '\\') return 0; if (c === q) q = '' }
+          else if (c === "'" || c === '"') q = c
+          else if (fn(c, i) === 0) return 0
+        }
+        return 1
+      }
+      const splitAdd = (s) => {
+        const ps = []; let st = 0
+        if (!scanUnq(s, (c, i) => { if (c === '+') { const a = atom(s.slice(st, i).trim()); if (!a) return 0; ps.push(a); st = i + 1 } })) return null
+        const last = atom(s.slice(st).trim()); if (!last || ps.length < 2) return null; ps.push(last)
+        return (a,b,c,d,e,w) => { let r = ev(ps[0],a,b,c,d,e,w); for (let i = 1; i < ps.length; ++i) r += ev(ps[i],a,b,c,d,e,w); return r }
+      }
       const bin = (s) => {
         const sp = s.indexOf(' '), a = sp < 0 || s[0] === "'" || s[0] === '"' ? atom(s) : null
         if (a) return a[0] ? () => a[1] : a[1]
         if (sp === 3 && s.charCodeAt(0) === 118 && s.startsWith('val + ') && RE_NUM.test(s.slice(6))) { const rv = +s.slice(6); return (a, b, c, v) => v + rv }
         const m = RE_BIN.exec(s)
-        if (!m) return null
+        if (!m) return s.includes('+') ? splitAdd(s) : null
         const la = atom(m[1]), op = m[2], ra = atom(m[3])
         if (op === '||' || op === '??' || op === '&&') return (a,b,c,d,e,w) => op === '||' ? ev(la,a,b,c,d,e,w) || ev(ra,a,b,c,d,e,w) : op === '??' ? ev(la,a,b,c,d,e,w) ?? ev(ra,a,b,c,d,e,w) : ev(la,a,b,c,d,e,w) && ev(ra,a,b,c,d,e,w)
         if (la[0] && ra[0]) { const c = applyOp(op, la[1], ra[1]); return () => c }
@@ -210,13 +228,13 @@
         return (a,b,c,d,e,w) => applyOp(op, ev(la,a,b,c,d,e,w), ev(ra,a,b,c,d,e,w))
       }
       return (raw) => {
-        const s = raw.trim()
-        if (!s) return idValFn
+        const s = raw.trim(); if (!s) return idValFn
         if (s.length > 160 || s.includes('++') || s.includes('--')) return null
-        const fn = bin(s), m = !fn && RE_TERN.exec(s)
-        if (fn || !m) return fn
-        const cf = bin(m[1]), ta = atom(m[2]), fa = atom(m[3])
-        return (a,b,c,d,e,w) => cf(a,b,c,d,e,w) ? ev(ta,a,b,c,d,e,w) : ev(fa,a,b,c,d,e,w)
+        const fn = bin(s); if (fn || !s.includes('?')) return fn
+        let qi = -1, ci = -1
+        if (!scanUnq(s, (c, i) => c === '?' && s[i + 1] !== '.' && s[i + 1] !== '?' && s[i - 1] !== '?' ? (qi < 0 ? (qi = i, 1) : 0) : c === ':' && qi >= 0 ? (ci < 0 ? (ci = i, 1) : 0) : 1) || qi < 1 || ci <= qi + 1) return null
+        const cf = bin(s.slice(0, qi).trim()), tf = bin(s.slice(qi + 1, ci).trim()), ff = bin(s.slice(ci + 1).trim())
+        return cf && tf && ff ? (a,b,c,d,e,w) => cf(a,b,c,d,e,w) ? tf(a,b,c,d,e,w) : ff(a,b,c,d,e,w) : null
       }
     })()
     const compileFn = (dVal, dKey, args = FN_ARGS) => {
@@ -1385,7 +1403,7 @@
       for (const n of r.querySelectorAll('script,iframe,object,embed')) n.remove()
       for (const n of r.querySelectorAll('*')) for (let i = n.attributes.length - 1, a; i >= 0; --i) if (/^on/i.test((a = n.attributes[i]).name) || /^\s*(?:javascript|vbscript):/i.test(a.value)) n.removeAttribute(a.name)
     }
-    const setTplHtml = (t, h, safe) => safe ? (t.setHTML ? t.setHTML(h) : (t.innerHTML = h, stripUnsafe(t.content))) : h.includes('shadowrootmode') && t.setHTMLUnsafe ? t.setHTMLUnsafe(h) : (t.innerHTML = h)
+    const setTplHtml = (t, h, safe) => safe ? (t.setHTML ? t.setHTML(h) : (t.innerHTML = ttHtml(h), stripUnsafe(t.content))) : h.includes('shadowrootmode') && t.setHTMLUnsafe ? t.setHTMLUnsafe(ttHtml(h)) : (t.innerHTML = ttHtml(h))
     const toWcTpl = (html, props, tpl = doc.createElement('template')) => (props != null && tpl.setAttribute(DM_KEY + 'wc-props', isArr(props) ? props.join(' ') : '' + props), setTplHtml(tpl, html), tpl)
     const dmWc = (a, b, c, d) => a?.tagName === 'TEMPLATE' ? defWc(a, b?.trim(), isPlainObj(c) ? d : c, isPlainObj(c) ? c : null)
       : isStr(b) ? (c = isPlainObj(c) ? c : { props: c }, defWc(isStr(a) ? toWcTpl(b, c.props) : a, a?.trim(), d, c))
@@ -1588,7 +1606,7 @@
       if (ns === 'html') {
         const dm = RE_DOC_TAG.exec(html)
         if (dm) {
-          const d = new DOMParser().parseFromString(html, 'text/html'), t = dm[1].toLowerCase()
+          const d = new DOMParser().parseFromString(ttHtml(html), 'text/html'), t = dm[1].toLowerCase()
           const el = t === 'html' ? d.documentElement : d[t]
           if (safe && el) stripUnsafe(el)
           return el ? [el] : NIL
@@ -1814,9 +1832,10 @@
       o.retry = +o.retry || 0
       const hasR = isSse || o.retry > 0, onErr = o.onErr || noOp
       let ab = null, retryTm = 0, dead = false, gen = 0, tries = 0, lastEvId = '', srvCl = false, cReason = ''
-      const clrR = () => (clearTimeout(retryTm), retryTm = 0), wake = () => (clrR(), run().catch(onErr))
-      const onVis = (ev) => { if (!dead && !o.dead && !srvCl) ev?.type === 'online' ? (retryTm && !ab && (!isSse || o.openHidden || !doc.hidden) && wake()) : doc.hidden ? (clrR(), ++gen, ab?.(), ab = null, ss('open', false), ss('busy', false)) : !ab && wake() }
-      const cleanup = () => { doc.removeEventListener('visibilitychange', onVis), win.removeEventListener?.('online', onVis), o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
+      const clrR = () => (clearTimeout(retryTm), retryTm = 0), wake = () => (clrR(), run().catch(onErr)), pause = () => (clrR(), ++gen, ab?.(), ab = null, ss('open', false), ss('busy', false))
+      const onVis = (ev) => { const t = ev?.type; if (!dead && !o.dead && !srvCl) t === 'online' ? (retryTm && !ab && (!isSse || o.openHidden || !doc.hidden) && wake()) : t === 'pagehide' ? pause() : t === 'pageshow' ? (ev.persisted && !ab && (o.openHidden || !doc.hidden) && wake()) : doc.hidden ? pause() : !ab && wake() }
+      const WEVS = ['online', 'pagehide', 'pageshow']
+      const cleanup = () => { doc.removeEventListener('visibilitychange', onVis); for (const e of WEVS) win.removeEventListener?.(e, onVis); o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
       const stop = () => { if (dead) return; dead = true, ++gen, clrR(), ab?.(), ab = null, cleanup(), settleStat(0) }
       if (key) _fetchKeys.set(key, stop)
       if (o.signal) {
@@ -1824,7 +1843,8 @@
         o.signal.addEventListener('abort', stop, { once: true })
       }
       const sseHooks = hasR || o.vt || o.safe ? { onRetry: (ms) => { if (hasR) o.retry = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { srvCl = true, cReason = r || '' }, vt: o.vt || false, safe: !!o.safe } : null
-      const schedRetry = () => { if (!dead && !o.dead && o.retry > 0 && (!o.retryMax || tries < o.retryMax)) ++tries, retryTm = setTimeout(wake, o.retry * (0.5 + Math.random())); else cleanup() }
+      const parseRa = (h) => h ? (+h >= 0 ? +h * 1000 : Math.max(0, Date.parse(h) - Date.now())) : 0
+      const schedRetry = (ms = 0) => { if (!dead && !o.dead && o.retry > 0 && (!o.retryMax || tries < o.retryMax)) ++tries, retryTm = setTimeout(wake, ms > 0 ? ms : o.retry * (0.5 + Math.random())); else cleanup() }
       const run = async () => {
         if (dead || o.dead) { cleanup(); return mkFetchRes(false, 0) }
         if (isSse && !o.openHidden && doc.hidden) return mkFetchRes(false, 0)
@@ -1847,7 +1867,7 @@
           const res = await win.fetch(url, init)
           if (isSse || stale()) clearTimeout(toTm)
           if (stale()) return mkFetchRes(false, res.status || 0, undefined, true, timedOut)
-          if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status })
+          if (res.ok === false) throw assign(new Error('HTTP ' + res.status), { status: res.status, ra: parseRa(res.headers?.get('retry-after')) })
           const ct = res.headers?.get('content-type') || '', isSseCt = ct.includes('text/event-stream')
           let payload
           if (isSseCt) {
@@ -1877,12 +1897,12 @@
           ab = null
           const st = +err?.status || 0
           dmBatch(() => { settleStat(1); ss('err', err?.message || '' + err); ss('code', st || null) })
-          if (o.retry > 0 && (!o.retryMax || tries < o.retryMax) && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) { o.onErr?.(err), schedRetry(); return mkFetchRes(false, st, undefined, false, false, false, err) }
+          if (o.retry > 0 && (!o.retryMax || tries < o.retryMax) && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) { o.onErr?.(err), schedRetry(err?.ra); return mkFetchRes(false, st, undefined, false, false, false, err) }
           cleanup()
           throw err
         }
       }
-      if (isSse && !o.openHidden) doc.addEventListener('visibilitychange', onVis)
+      if (isSse) { if (!o.openHidden) doc.addEventListener('visibilitychange', onVis); win.addEventListener?.('pagehide', onVis); win.addEventListener?.('pageshow', onVis) }
       if (hasR) win.addEventListener?.('online', onVis)
       const p = run()
       p.abort = stop
