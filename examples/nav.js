@@ -34,7 +34,9 @@
       items: [
         { file: 'm-ex-cel.html', title: 'm-ex-cel Spreadsheet', blurb: 'Live SSE grid, reactive formulas, and dm-style token customization.' },
         { file: 'style-starter.html', title: 'Style Studio (OKLCH · APCA)', blurb: '5 empathetic Mood profiles, OKLCH/APCA/CVD engine, Image-to-Theme & 4-level Guided Freedom.' },
-        { file: 'devtools-xray.html', title: '3D X-Ray DevTools', blurb: 'Tilt the live viewport in 3D to watch slow-mo requests, SSE streams & morph outlines.' }
+        { file: 'devtools-xray.html', title: '3D X-Ray DevTools', blurb: 'Tilt the live viewport in 3D to watch slow-mo requests, SSE streams & morph outlines.' },
+        { file: 'gpu-hud-island.html', title: 'GPU Swarm & HTML-in-Canvas HUD', blurb: 'WebGPU compute → WebGL2 → 2D island, drawElementImage/CSS-3D HUD & live SVG radar.' },
+        { file: 'ipfs-local-first.html', title: 'IPFS & Local-First Hypermedia', blurb: 'In-browser SHA-256 CID Verified Fetch, tamper rejection, data-m-v pins & BroadcastChannel SSE.' }
       ]
     }
   ]
