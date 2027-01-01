@@ -79,7 +79,8 @@
       return new URL(String(url), location.href).pathname
         .replace(/^\/[A-Za-z]:/, '')
         .replace(/\/\d+(?=\/|$)/g, '/:id')
-        .replace(/\/[0-9a-f]{8,}(?=\/|$)/gi, '/:id') || '/'
+        .replace(/\/[0-9a-f]{8,}(?=\/|$)/gi, '/:id')
+        .replace(/\/(?:baf[a-z0-9]{16,}|Qm[1-9A-HJ-NP-Za-km-z]{32,})(?=\/|$)/g, '/:cid') || '/'
     } catch (_) { return String(url || '/').split('?')[0] || '/' }
   }
 
