@@ -464,6 +464,37 @@ async function testPage(browser, base, file, idx) {
       assert(mobTools.closedOk, `${file}: mobile pinned 3D close button failed to hide tools and sync ⚡ button`)
     }
 
+    // 320px WCAG 1.4.10 Reflow + RTL + forced-colors + Landscape 844x390 3D+tray & live auditUx() on representative pages
+    if (file === 'todos-live.html' || file === 'big-table.html' || file === 'contact-edit.html') {
+      await tab.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 2, mobile: true })
+      const w320 = await tab.evalJs(`(async () => { await new Promise((r) => setTimeout(r, 40)); const ov = document.documentElement.scrollWidth - window.innerWidth; const ux = window.dmTools?.auditUx?.(); return { ov, uxBad: ux ? (ux.byRule['horizontal-overflow'] || 0) + (ux.byRule['unnamed-interactive'] || 0) + (ux.byRule['sibling-overlap'] || 0) + (ux.byRule['clipped-fixed'] || 0) : 0, uxIssues: ux?.issues || [] }; })()`)
+      assert(w320.ov <= 1, `${file}: 320px WCAG Reflow overflow (${w320.ov}px)`)
+      assert.strictEqual(w320.uxBad, 0, `${file}: dmTools.auditUx() flagged high-severity issues at 320px: ${JSON.stringify(w320.uxIssues)}`)
+
+      await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+      await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] })
+      const rtlFc = await tab.evalJs(`(async () => { document.documentElement.dir = 'rtl'; await new Promise((r) => setTimeout(r, 40)); const ov = document.documentElement.scrollWidth - window.innerWidth; document.documentElement.dir = ''; return { ov }; })()`)
+      await tab.send('Emulation.setEmulatedMedia', { features: [] })
+      assert(rtlFc.ov <= 1, `${file}: RTL + forced-colors overflow (${rtlFc.ov}px)`)
+
+      if (file === 'big-table.html' || file === 'todos-live.html') {
+        await tab.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true })
+        const land = await tab.evalJs(`(async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          window.dmTools.set3d(true); await wait(120);
+          const sr = document.querySelector('dm-tools-host').shadowRoot;
+          const slot = sr.querySelector('.dmt-tl-slot');
+          if (slot) { slot.click(); await wait(60); }
+          const hzR = sr.getElementById('dmt-horizon').getBoundingClientRect();
+          const trayR = sr.getElementById('dmt-tray').getBoundingClientRect();
+          const freeAboveTray = trayR.height > 0 ? Math.round(trayR.top - hzR.bottom) : 200;
+          window.dmTools.hide();
+          return { freeAboveTray, trayH: Math.round(trayR.height) };
+        })()`)
+        assert(land.freeAboveTray >= 95, `${file}: landscape 844x390 3D stage squeezed by open tray (freeAboveTray=${land.freeAboveTray}px, trayH=${land.trayH}px)`)
+      }
+    }
+
     // Deep real-Chrome ergonomics verification for Style Studio schemes, presets, focus preservation, Escape cascade & 2D Mood Map
     if (file === 'contact-edit.html') {
       await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })

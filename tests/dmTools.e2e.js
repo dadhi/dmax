@@ -464,6 +464,7 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   await wait(30)
   assert.strictEqual(wb.dmTools.getState().visible, false, 'clicking pinned 3D close hides DevTools')
   assert.strictEqual(wb.dmTools.getState().mode3d, false, 'clicking pinned 3D close exits 3D mode')
+  assert.strictEqual(wb.document.documentElement.classList.contains('dm-tools-3d'), false, 'clicking pinned 3D close removes html.dm-tools-3d and restores page')
   assert.strictEqual(srb.host.hidden, true, 'dm-tools-host is hidden when tools are dismissed')
   assert(stateEvents.some((d) => d.visible === false), 'dm-tools:state reports visible: false on hide')
   wb.dmTools.show()
@@ -482,6 +483,47 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   wb.dmTools.toggleVisible()
   await wait(20)
   assert.strictEqual(wb.dmTools.getState().visible, false, 'toggleVisible() hides DevTools on second call')
+
+  // HTTP Server-Timing capture & rendering + auditUx() + snapshot({ ux: true })
+  wb.dmTools.clear(); wb.dmTools.open(); await wait(20)
+  wb.fetch = async () => ({
+    ok: true, status: 200,
+    headers: { get: (k) => /content-type/i.test(k) ? 'application/json' : /server-timing/i.test(k) ? 'db;dur=4.2, render;dur=11.8' : null },
+    json: async () => ({ ok: true })
+  })
+  await wb.fetch('/api/timed').then((r) => r.json())
+  await wait(180)
+  const timedSnap = wb.dmTools.snapshot({ limit: 5, ux: true })
+  assert(timedSnap.recentEvents.some((e) => e.serverTiming === 'db 4.2ms, render 12ms'), `snapshot should capture parsed Server-Timing, got ${JSON.stringify(timedSnap.recentEvents[0])}`)
+  assert(bBody.textContent.includes('srv db 4.2ms, render 12ms'), '2D traffic row displays parsed Server-Timing')
+
+  // auditUx detects unnamed interactive button, tiny target & toolbar sibling overlap
+  const uxBox = wb.document.createElement('header')
+  uxBox.innerHTML = `<button id="ux-unnamed"></button><button id="ux-ok">OK</button>`
+  wb.document.body.appendChild(uxBox)
+  const uBtn = wb.document.getElementById('ux-unnamed'), okBtn = wb.document.getElementById('ux-ok')
+  uBtn.getBoundingClientRect = () => ({ left: 10, top: 10, right: 26, bottom: 26, width: 16, height: 16 })
+  okBtn.getBoundingClientRect = () => ({ left: 18, top: 10, right: 60, bottom: 40, width: 42, height: 30 })
+  uxBox.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 48, width: 200, height: 48 })
+  const uxRes = wb.dmTools.auditUx(uxBox)
+  assert.strictEqual(uxRes.byRule['unnamed-interactive'], 1, 'auditUx flags visible unnamed button')
+  assert.strictEqual(uxRes.byRule['tiny-target'], 1, 'auditUx flags <24px interactive target')
+  assert.strictEqual(uxRes.byRule['sibling-overlap'], 1, 'auditUx flags overlapping toolbar controls')
+  uxBox.remove()
+
+  // WebMCP document.modelContext spec alignment (registerTool + unregisterTool)
+  let regTool = null, unregName = null
+  const domMcp = new JSDOM(`<!doctype html><body><script>${dmTools}</script></body>`, {
+    runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/',
+    beforeParse(w) {
+      w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder
+      w.document.modelContext = { registerTool: (t) => { regTool = t }, unregisterTool: (n) => { unregName = n } }
+    }
+  })
+  await wait(30)
+  assert(regTool && regTool.name === 'dmax_devtools_snapshot' && regTool.inputSchema?.properties?.ux, `registers WebMCP tool on document.modelContext with ux schema, got ${JSON.stringify(regTool)}`)
+  domMcp.window.dmTools.destroy()
+  assert.strictEqual(unregName, 'dmax_devtools_snapshot', 'unregisters WebMCP tool from document.modelContext on destroy()')
 
   wb.dmTools.destroy()
 

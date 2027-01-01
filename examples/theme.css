@@ -211,11 +211,11 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 400 var(--text-base)/var(--leading-body, 1.55) var(--font-sans); letter-spacing: var(--tracking-body, 0em); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
   main { margin: 0 auto; max-inline-size: var(--ex-max, 46rem); padding: var(--space-5) var(--space-4) var(--space-6); min-inline-size: 0; }
-  h1, h2, h3 { margin: 0 0 .35rem; line-height: var(--leading-tight, 1.22); font-family: var(--font-display); letter-spacing: -.015em; color: var(--ink); }
+  h1, h2, h3 { margin: 0 0 .35rem; line-height: var(--leading-tight, 1.22); font-family: var(--font-display); letter-spacing: -.015em; color: var(--ink); text-wrap: balance; }
   h1 { font-size: var(--text-xl, 1.375rem); letter-spacing: var(--tracking-display, -.025em); }
   h2 { font-size: var(--text-lg, 1.125rem); }
   h3 { font-size: var(--text-base, 1rem); }
-  p { margin: .35rem 0; color: var(--ink-dim); }
+  p { margin: .35rem 0; color: var(--ink-dim); text-wrap: pretty; }
   a { color: var(--accent-ink, var(--accent)); }
   code { font: 500 .86em/1.35 var(--font-mono); padding: .08rem .3rem; border-radius: .3rem; background: var(--surface-2); color: var(--ink); overflow-wrap: anywhere; }
   pre { margin: .45rem 0 0; padding: .7rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); font: 400 var(--text-xs, 12.5px)/var(--leading-body, 1.55) var(--font-mono); color: var(--ink); overflow: auto; }

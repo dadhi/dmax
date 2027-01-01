@@ -25,7 +25,7 @@
     <p>Edit and validation in one dialog, as in Datastar's <a href="https://data-star.dev/examples/click_to_edit">click to edit</a> and <a href="https://data-star.dev/examples/inline_validation">inline validation</a>. Opening, closing, focus and Esc belong to the platform (<code>&lt;dialog&gt;</code> with <code>commandfor</code>, available in all engines since Dec 2025), so dmax only fills the form and saves it. <code>required</code>, <code>type=email</code> and <code>minlength</code> are client rules with no request: the one rule only the server knows (a taken email) costs one request per pause, not one per keystroke. 14 lines of page markup plus a 7-line form fragment from the server, and none for the dialog logic.</p>
     <p>Read <code>data-m-ex:.set-custom-validity@err.email="val || ''"</code> as: whenever signal <code>err.email</code> changes, call <code>setCustomValidity</code> on this input with its message, so the browser blocks Save and styles the field.</p>
 
-    <div class="card" style="padding:.25rem .75rem">
+    <div class="card" style="padding:.25rem .75rem;overflow-x:auto">
       <table>
         <caption>Contacts</caption>
         <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Actions</th></tr></thead>
