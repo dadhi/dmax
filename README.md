@@ -27,6 +27,8 @@ Links:
 - `command-palette` example (`Cmd+K` native `<dialog>`, server search, `CSS.highlights` & `CommandEvent`): <https://dadhi.github.io/dmax/examples/command-palette.html>
 - `wizard-flow` example (zero-JS multi-step branching wizard with `^vt.forward`/`^vt.backward` directional View Transitions): <https://dadhi.github.io/dmax/examples/wizard-flow.html>
 - `big-table` example (10,000-row live trading grid with 16-tick SVG sparklines, sparse SSE ticks & `commandfor` sorting): <https://dadhi.github.io/dmax/examples/big-table.html>
+- `gpu-hud-island` example (sovereign `dmWc` WebGPU → WebGL2 → Canvas 2D swarm, OKLCH theme uniforms, HTML-in-Canvas / CSS-3D HUD & SSE `<svg>` radar): <https://dadhi.github.io/dmax/examples/gpu-hud-island.html>
+- `ipfs-local-first` example (Helia-style SHA-256 verified `/ipfs/<cid>` fetch, offline Service Worker + mutation queue replay & `BroadcastChannel` SSE): <https://dadhi.github.io/dmax/examples/ipfs-local-first.html>
 
 ## Design
 
@@ -93,9 +95,22 @@ Tokens:
 
 On `data-m-ex`, `data-m-sh`, and `data-m-cl`, omitting `@...` auto-subscribes to every `dm.*` and `wc.*` signal path referenced in the expression (e.g. `data-m-ex:.="dm.a + dm.b"`, `data-m-ex:.="wc.price * wc.qty"`, or `data-m-sh="dm.open && !dm.err"`). Add `^once` to evaluate once without subscribing, or write explicit `@...` triggers for exact control.
 
-## CSP
+## CSP & Trusted Types
 
-Expressions are compiled with `Function`, which a Content-Security-Policy without `'unsafe-eval'` blocks. Put the page's script nonce on the root element (`<html data-nonce="...">`, the same value as `script-src 'nonce-...'`) and dmax compiles each expression once through a nonce'd `<script>` instead.
+Common expressions (`dm.rows[0].cells[1].v`, binary/chained `+` string concat, ternary with binary branches, `el.*`/`trig.*`/`wc.*`) run on a **zero-eval fast path** (`tryFastFn`) without calling `Function` or injecting scripts. For complex JS expressions under a Content-Security-Policy without `'unsafe-eval'`, put the page's script nonce on the root element (`<html data-nonce="...">`, matching `script-src 'nonce-...'`) so dmax compiles them once through a nonce'd `<script>` instead.
+
+Under `require-trusted-types-for 'script'`, `dmax.js` and `dm-tools.js` route all HTML/script template writes through `globalThis.dmTrustedPolicy` if supplied, or automatically create `'dmax'` / `'dmax-tools'` policies (falling back to `trustedTypes.defaultPolicy`).
+
+## No-build ESM & TypeScript
+
+`dmax` is **no-build first**: `<script src="./dmax.js"></script>` works straight from disk or CDN. For native `<script type="module">`, Deno, Bun, or bundlers, zero-build ESM shims (`dmax.mjs`, `dm-style.mjs`, `dm-tools.mjs`) and hand-crafted `.d.ts` declarations are included with zero compilation step:
+
+```html
+<script type="module">
+  import { dmSet, dmWc, dmFetch } from './dmax.mjs'
+  import dmStyle from './dm-style.mjs'
+</script>
+```
 
 ## Helpers
 
@@ -103,7 +118,7 @@ dmax auto-scans `document.body` on page load. Call `dmScan(root)` for fresh mark
 
 Imperative helpers for dynamic code paths: `dmSet(...)`, `dmBatch(fn)`, `dmSub(...)`, `dmScan(...)`, `dmEl(id)`, `dmSel(...)`, `dmSelAll(...)`, `dmWc(...)`, `dmJsos(val)`, `dmAct(...)`, `dmFetch(url, opts)` / `dmFetch.abort(key)`. Multi-key `dmSet({...})`, `dm-signals` patches, and `^stat` lifecycle updates automatically run inside `dmBatch` so multi-signal bindings flush once with zero torn intermediate states.
 
-`dmFetch(url, opts)` runs a programmatic HTTP or SSE request using the same signal/DOM patching pipeline as `data-m-get`/`data-m-post` (ideal for delegated handlers, `keydown`, `popstate`, `resize`, or `.then()`/`.finally()` flows). Options: `method`, `send` (`'all'` non-`_` signals | `string[]` | `RegExp` | plain object), `headers`, `body`, `sse`, `openHidden` (default `false`: pauses SSE while `document.hidden`), `retry` (ms), `key` (cancels any prior in-flight request with the same key), `signal`, `timeout` (ms; resolves `{ ok: false, aborted: true, timedOut: true }`), `stat` (status signal root; a newer request with the same `stat` cancels the older one, as actions do), `mode`, `selector`, `vt`. Same-origin requests automatically add `dm-request: 1`.
+`dmFetch(url, opts)` runs a programmatic HTTP or SSE request using the same signal/DOM patching pipeline as `data-m-get`/`data-m-post` (ideal for delegated handlers, `keydown`, `popstate`, `resize`, or `.then()`/`.finally()` flows). Options: `method`, `send` (`'all'` non-`_` signals | `string[]` | `RegExp` | plain object), `headers`, `body`, `sse`, `openHidden` (default `false`: pauses SSE while `document.hidden`), `retry` (ms; honors RFC 9110 `Retry-After` on `429`/`503` and wakes immediately on `online`), `retryMax`, `key` (cancels any prior in-flight request with the same key), `signal`, `timeout` (ms; resolves `{ ok: false, aborted: true, timedOut: true }`), `stat` (status signal root; a newer request with the same `stat` cancels the older one, as actions do), `mode`, `selector`, `vt`, `safe`, `priority`. Active SSE streams automatically pause on `pagehide` for **bfcache** eligibility and resume on `pageshow (persisted)` with `Last-Event-ID`. Same-origin requests automatically add `dm-request: 1`.
 
 > Note on HTML attribute case: browsers lowercase attribute names before dmax reads them, so signal/status names embedded inside attribute keys (`^rw@my_input`, `^stat._btn`) should use lowercase or kebab-case (`^rw@my-input` -> `myInput`), not camelCase.
 
@@ -471,6 +486,7 @@ Reproduce locally:
 ```sh
 npm run bench:browser                            # default: 3 interleaved rounds x 30 iters
 node tools/bench-browser.js --rounds=5 --cpu=4   # 5 rounds with 4x Chrome CPU throttling
+npm run bench:tarpits                            # real-Chrome SSE reconnect & worst-case tarpit suite
 npm run bench:morph-sse                          # jsdom micro-bench (no browser needed)
 ```
 
@@ -488,13 +504,13 @@ npm run bench:morph-sse                          # jsdom micro-bench (no browser
 
 | File | Purpose |
 | --- | --- |
-| `dmax.js` | main runtime |
-| `dm-style.js` | OKLCH/APCA style engine + floating/inline inspector panel |
-| `dm-tools.js` | 2D/3D X-Ray DevTools overlay (traffic, routes, signals, WC props, RUM) |
+| `dmax.js`, `dmax.mjs`, `dmax.d.ts` | main runtime, zero-build native ESM shim & TypeScript declarations |
+| `dm-style.js`, `dm-style.mjs`, `dm-style.d.ts` | OKLCH/APCA style engine + floating/inline inspector panel |
+| `dm-tools.js`, `dm-tools.mjs`, `dm-tools.d.ts` | 2D/3D X-Ray DevTools overlay (traffic, `Server-Timing`, `/ipfs/:cid` routes, `auditUx()`, `auditMotion()`, WebMCP `document.modelContext`, WC props, RUM) |
 | `dist/dmax.min.js`, `dist/dm-style.min.js`, `dist/dm-tools.min.js` | minified builds |
 | `index.html` | notebook + live examples |
-| `examples/index.html`, `examples/nav.js`, `examples/theme.css` | grouped examples gallery, shared navigation/theme chrome, and token stylesheet |
-| `examples/*.html` (18 examples) | core hypermedia patterns, showcases, Web Components, Style Studio, and DevTools X-Ray (offline-ready with in-page mock servers; `tests/examples.e2e.js` runs them) |
+| `examples/index.html`, `examples/nav.js`, `examples/theme.css`, `examples/sw-offline.js` | grouped examples gallery, shared navigation/theme chrome, token stylesheet & zero-build offline Service Worker |
+| `examples/*.html` (20 examples) | core hypermedia patterns, showcases, GPU/HTML-in-Canvas island, IPFS local-first, Web Components, Style Studio, and DevTools X-Ray (offline-ready; `tests/examples.e2e.js` runs them) |
 | `asserts.js` | inline assert helpers for notebook tests |
 | `protocol.md` | backend wire contract |
 | `wc.md` | `data-m-wc` design sketch |

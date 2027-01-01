@@ -6,6 +6,7 @@ on:
     paths:
       - 'dmax.js'
       - 'tools/bench-morph-sse.js'
+      - 'tools/bench-tarpits.js'
       - 'tools/vendor/**'
       - '.github/workflows/bench-morph-sse.yml'
   push:
@@ -14,6 +15,7 @@ on:
     paths:
       - 'dmax.js'
       - 'tools/bench-morph-sse.js'
+      - 'tools/bench-tarpits.js'
       - 'tools/vendor/**'
       - '.github/workflows/bench-morph-sse.yml'
 
@@ -39,9 +41,19 @@ jobs:
           BM_SCENARIO_SAMPLES: '3'
         run: |
           node --expose-gc --max-old-space-size=4096 tools/bench-morph-sse.js | tee bench-morph-sse.txt
+      - name: Install Chromium for tarpit benchmarks
+        continue-on-error: true
+        run: npx playwright-core install --with-deps chromium
+      - name: Run reconnect & tarpit benchmarks
+        continue-on-error: true
+        run: |
+          node tools/bench-tarpits.js --iters=6 | tee bench-tarpits.txt
       - name: Upload benchmark output
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bench-morph-sse-output
-          path: bench-morph-sse.txt
+          path: |
+            bench-morph-sse.txt
+            bench-tarpits.txt
+          if-no-files-found: ignore

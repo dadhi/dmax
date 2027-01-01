@@ -32,15 +32,17 @@
   </style>
 </head>
 <body>
-  <main data-m-si='{"headCid":"","pins":0,"verified":0,"tampered":0,"status":"Ready — local SHA-256 verified gateway active","statusKind":"good","title":"","body":""}'
+  <main data-m-si='{"headCid":"","pins":0,"verified":0,"tampered":0,"offline":false,"queued":0,"swState":"local","status":"Ready — local SHA-256 verified gateway active","statusKind":"good","title":"","body":""}'
         data-m-get^sse^retry.2000@_init="/ipns/notes/stream">
     <h1>IPFS Content-Addressed &amp; Local-First Hypermedia</h1>
-    <p>Zero-server hypermedia running against an in-browser <strong>Helia-style Verified Fetch gateway</strong>: plain <code>data-m-get="/ipfs/&lt;cid&gt;"</code> fetches immutable HTML blocks, verifies every block's <strong>SHA-256 CID</strong> locally before morphing, pairs <code>data-m-v="&lt;cid&gt;"</code> to skip unchanged immutable blocks, and syncs mutable <code>/ipns/notes</code> revisions across tabs over <code>BroadcastChannel</code> + synthetic SSE with <code>0</code> changes to <code>dmax.js</code>.</p>
+    <p>Zero-server hypermedia running against an in-browser <strong>Helia-style Verified Fetch gateway</strong> + optional <strong>Service Worker</strong> (<code>./sw-offline.js</code>): plain <code>data-m-get="/ipfs/&lt;cid&gt;"</code> fetches immutable HTML blocks, verifies every block's <strong>SHA-256 CID</strong> locally before morphing, queues offline <code>POST /ipns/notes</code> mutations for automatic replay on <code>online</code>, pairs <code>data-m-v="&lt;cid&gt;"</code> to skip unchanged immutable blocks, and syncs across tabs over <code>BroadcastChannel</code> + synthetic SSE with <code>0</code> changes to <code>dmax.js</code>.</p>
 
     <div class="pill-row" role="status" aria-live="polite">
       <span class="cid-pill ok" id="pill-verified" data-m-ex:.="'Verified: ' + dm.verified">Verified: 0</span>
       <span class="cid-pill" id="pill-pins" data-m-ex:.="'Pinned blocks: ' + dm.pins">Pinned blocks: 0</span>
       <span class="cid-pill" id="pill-tamper" data-m-cl+err="dm.tampered > 0" data-m-ex:.="'Rejected tamper: ' + dm.tampered">Rejected tamper: 0</span>
+      <span class="cid-pill" id="pill-queue" data-m-cl+err="dm.queued > 0" data-m-ex:.="'Queued: ' + dm.queued">Queued: 0</span>
+      <span class="cid-pill" id="pill-sw" data-m-ex:.="'SW: ' + dm.swState">SW: local</span>
       <span class="cid-pill" id="pill-head" data-m-ex:.="'IPNS head: ' + (dm.headCid ? dm.headCid.slice(0, 18) + '…' : '—')">IPNS head: —</span>
     </div>
 
@@ -54,6 +56,7 @@
           <textarea id="note-body" name="body" required placeholder="Stored as an immutable SHA-256 addressed HTML fragment…">Verified locally via SHA-256 CID before DOM morph; zero trust in HTTP gateway.</textarea>
           <div class="btn-bar">
             <button type="submit" id="btn-publish" class="primary" data-m-ex:.disabled@_pub.busy>Hash, Pin &amp; Broadcast</button>
+            <button type="button" id="btn-offline" data-m-ex:offline^toggle@.click data-m-ex:.aria-pressed="String(!!dm.offline)" data-m-ex:.="dm.offline ? 'Go Online & Replay' : 'Simulate Offline'">Simulate Offline</button>
             <button type="button" id="btn-tamper" data-m-get^stat._tmp@.click="/ipfs/tamper-probe">Simulate Tampered Gateway</button>
           </div>
         </form>
@@ -81,7 +84,11 @@
       const sse = (ev, data) => `event: ${ev}\ndata: ${data}\n\n`
       const STORE_KEY = 'dmax.ipfs.blocks.v1'
       const HEAD_KEY = 'dmax.ipfs.head.v1'
+      const QUEUE_KEY = 'dmax.ipfs.queue.v1'
       const B32 = 'abcdefghijklmnopqrstuvwxyz234567'
+      const pendingQueue = []
+      const saveQueue = () => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(pendingQueue)) } catch (_) {} }
+      try { const q = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); if (Array.isArray(q)) pendingQueue.push(...q) } catch (_) {}
 
       const bytesToBase32 = (bytes) => {
         let bits = 0, val = 0, out = ''
@@ -230,11 +237,17 @@
           return mkRes(body, 200, { 'Cache-Control': 'public, max-age=31536000, immutable', 'Server-Timing': `cache;dur=0.2, sha256;dur=${verifyMs}` })
         }
 
-        // 3. Mutable IPNS publish POST /ipns/notes
+        // 3. Mutable IPNS publish POST /ipns/notes (queues cleanly when offline, auto-replays on reconnect)
         if (p === '/ipns/notes' && method === 'POST') {
           const fd = new URLSearchParams(String(init.body || ''))
           const title = (fd.get('title') || '').trim() || 'Untitled Block'
           const bodyTxt = (fd.get('body') || '').trim() || 'Empty note'
+          if (globalThis.dm?.offline) {
+            pendingQueue.push({ title, body: bodyTxt })
+            saveQueue()
+            const msg = `Offline: queued "${title}" (${pendingQueue.length} pending replay)`
+            return mkRes(sse('dm-signals', JSON.stringify({ queued: pendingQueue.length, status: msg, statusKind: 'bad' })), 200, { 'Server-Timing': 'queue;dur=0.2' })
+          }
           const t0 = performance.now()
           const { payload } = await putBlock(title, bodyTxt, true)
           const dur = Math.max(0.1, performance.now() - t0).toFixed(1)
@@ -261,6 +274,30 @@
           return mkRes(stream, 200, { 'Server-Timing': 'ipns;dur=0.2' })
         }
         return realFetch ? realFetch(url, init) : mkRes('', 404, { 'content-type': 'text/plain' })
+      }
+
+      // Replay queued offline mutations when online or when user toggles back online
+      const replayQueue = async () => {
+        if (!pendingQueue.length || globalThis.dm?.offline) return
+        const items = pendingQueue.splice(0, pendingQueue.length)
+        saveQueue()
+        let lastCid = ''
+        for (const it of items) {
+          const { cid } = await putBlock(it.title, it.body, true)
+          lastCid = cid
+        }
+        globalThis.dmSet?.({ queued: 0, status: `Replayed ${items.length} queued block(s) → ${lastCid.slice(0, 16)}…`, statusKind: 'good' })
+      }
+      if (typeof globalThis.dmSub === 'function') {
+        globalThis.dmSub('offline', (isOff) => { if (!isOff) replayQueue() })
+      }
+      window.addEventListener?.('online', () => { globalThis.dmSet?.('offline', false); replayQueue() })
+
+      // Register real zero-build Service Worker on http(s):// origins (graceful local fallback on file://)
+      if (!isJsdom && /^https?:$/.test(location.protocol) && navigator.serviceWorker?.register) {
+        navigator.serviceWorker.register('./sw-offline.js')
+          .then(() => globalThis.dmSet?.('swState', 'cached'))
+          .catch(() => globalThis.dmSet?.('swState', 'local'))
       }
     })()
   </script>

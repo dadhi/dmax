@@ -748,6 +748,16 @@ const pages = {
     await until(() => dm.verified > vBefore && $('#verify-status').textContent.includes('SHA-256 exact'))
     $('#btn-tamper').click()
     await until(() => dm.tampered === 1 && $('#verify-status').classList.contains('bad') && $('#verify-status').textContent.includes('Integrity mismatch'))
+    // Offline mutation queue + automatic replay on reconnect
+    const pinsBeforeOff = dm.pins
+    $('#btn-offline').click()
+    await until(() => dm.offline === true)
+    $('#note-title').value = 'Queued Offline Note'
+    $('#note-body').value = 'Persisted offline and replayed on online'
+    fire($('form.note-form'), 'submit')
+    await until(() => dm.queued === 1 && dm.pins === pinsBeforeOff)
+    $('#btn-offline').click()
+    await until(() => dm.offline === false && dm.queued === 0 && dm.pins === pinsBeforeOff + 1 && $('#cid-viewer').textContent.includes('Queued Offline Note'))
     p.finish()
   }
 }
