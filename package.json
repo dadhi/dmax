@@ -11,6 +11,7 @@
     "bench:browser": "node tools/bench-browser.js",
     "bench:devtools": "node tools/bench-devtools.js",
     "bench:morph-sse": "node tools/bench-morph-sse.js",
+    "bench:tarpits": "node tools/bench-tarpits.js",
     "test:actions": "node tests/actions.e2e.js",
     "test:fuzz": "node tests/fuzz.deterministic.js",
     "test:headless": "node tests/headless_tests.js",
