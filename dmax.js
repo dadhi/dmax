@@ -1806,32 +1806,31 @@
       return out
     }
     const mkFetchRes = (ok, status, payload, aborted = false, timedOut = false, closed = false, error) => assign({ ok, status, payload, aborted, timedOut, closed }, error && { error })
-    // The one request lifecycle of dmAct and dmFetch: latest run wins, stat signals, SSE/HTML/JSON/text answers,
-    // retry with jitter, pause while hidden, key/signal/timeout. build() makes [url, headers, body, selector] per run, so a retry re-reads signals.
     const runReq = (o, build) => {
       const isSse = !!o.sse, key = o.key || '', dKey = o.dKey, stat = o.stat, host = o.host
       const ss = (k, v) => stat && setSiAndNotifySubsNDeep(dKey, stat[k], v, host)
       const settleStat = (done) => dmBatch(() => { ss('abort', null); ss('open', false); ss('busy', false); if (done) ss('complete', true) })
       if (key) abortFetchKey(key)
       o.retry = +o.retry || 0
+      const hasR = isSse || o.retry > 0, onErr = o.onErr || noOp
       let ab = null, retryTm = 0, dead = false, gen = 0, tries = 0, lastEvId = '', srvCl = false, cReason = ''
-      const onErr = o.onErr || noOp
-      const onVis = () => { if (!dead && !o.dead && !srvCl) doc.hidden ? (clearTimeout(retryTm), ++gen, ab?.(), ab = null, ss('open', false), ss('busy', false)) : !ab && run().catch(onErr) }
-      const cleanup = () => { doc.removeEventListener('visibilitychange', onVis), o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
-      const stop = () => { if (dead) return; dead = true, ++gen, clearTimeout(retryTm), ab?.(), ab = null, cleanup(), settleStat(0) }
+      const clrR = () => (clearTimeout(retryTm), retryTm = 0), wake = () => (clrR(), run().catch(onErr))
+      const onVis = (ev) => { if (!dead && !o.dead && !srvCl) ev?.type === 'online' ? (retryTm && !ab && (!isSse || o.openHidden || !doc.hidden) && wake()) : doc.hidden ? (clrR(), ++gen, ab?.(), ab = null, ss('open', false), ss('busy', false)) : !ab && wake() }
+      const cleanup = () => { doc.removeEventListener('visibilitychange', onVis), win.removeEventListener?.('online', onVis), o.signal?.removeEventListener?.('abort', stop); if (key && _fetchKeys.get(key) === stop) _fetchKeys.delete(key) }
+      const stop = () => { if (dead) return; dead = true, ++gen, clrR(), ab?.(), ab = null, cleanup(), settleStat(0) }
       if (key) _fetchKeys.set(key, stop)
       if (o.signal) {
         if (o.signal.aborted) { stop(); const r = Promise.resolve(mkFetchRes(false, 0, undefined, true)); r.abort = stop; return r }
         o.signal.addEventListener('abort', stop, { once: true })
       }
-      const sseHooks = isSse || o.retry > 0 || o.vt || o.safe ? { onRetry: (ms) => { if (isSse || o.retry > 0) o.retry = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { srvCl = true, cReason = r || '' }, vt: o.vt || false, safe: !!o.safe } : null
-      const schedRetry = () => { if (!dead && !o.dead && o.retry > 0 && (!o.retryMax || tries < o.retryMax)) ++tries, retryTm = setTimeout(() => { run().catch(onErr) }, o.retry * (0.5 + Math.random())); else cleanup() }
+      const sseHooks = hasR || o.vt || o.safe ? { onRetry: (ms) => { if (hasR) o.retry = ms }, onId: (id) => { lastEvId = id }, onClose: (r) => { srvCl = true, cReason = r || '' }, vt: o.vt || false, safe: !!o.safe } : null
+      const schedRetry = () => { if (!dead && !o.dead && o.retry > 0 && (!o.retryMax || tries < o.retryMax)) ++tries, retryTm = setTimeout(wake, o.retry * (0.5 + Math.random())); else cleanup() }
       const run = async () => {
         if (dead || o.dead) { cleanup(); return mkFetchRes(false, 0) }
         if (isSse && !o.openHidden && doc.hidden) return mkFetchRes(false, 0)
         srvCl = false, cReason = ''
         const my = ++gen, stale = () => dead || my !== gen, ac = new AbortController()
-        clearTimeout(retryTm), ab?.()
+        clrR(), ab?.()
         let toTm = 0, timedOut = false
         ab = () => { clearTimeout(toTm); ac.abort() }
         try {
@@ -1857,7 +1856,7 @@
           } else if (o.html !== false && ct.includes('text/html')) {
             payload = await res.text()
             if (!stale()) runPatchEls({ dmElements: payload, mode: o.mode || 'outer', selector: selector || '', vt: o.vt || false, safe: !!o.safe })
-          } else {
+          } else if (res.status !== 204 && res.status !== 205) {
             payload = isJsonContentType(ct) ? await res.json() : await res.text()
             if (!stale()) o.onData?.(payload)
           }
@@ -1878,13 +1877,13 @@
           ab = null
           const st = +err?.status || 0
           dmBatch(() => { settleStat(1); ss('err', err?.message || '' + err); ss('code', st || null) })
-          // 4xx other than 408/429 will fail the same way again
           if (o.retry > 0 && (!o.retryMax || tries < o.retryMax) && !(st >= 400 && st < 500 && st !== 408 && st !== 429)) { o.onErr?.(err), schedRetry(); return mkFetchRes(false, st, undefined, false, false, false, err) }
           cleanup()
           throw err
         }
       }
       if (isSse && !o.openHidden) doc.addEventListener('visibilitychange', onVis)
+      if (hasR) win.addEventListener?.('online', onVis)
       const p = run()
       p.abort = stop
       return p

@@ -552,6 +552,40 @@ async function testPage(browser, base, file, idx) {
       assert(mapRes.schemesOk && mapRes.schemeApplied, `${file}: 5 profile scheme pills rendered and applied cleanly`)
       assert(mapRes.mapKeyMoved, `${file}: 2D Kobayashi Mood Map responds to keyboard ArrowRight`)
     }
+    // Real-Chrome GC memory, DOM node & JS event listener leak soak across 200 live morph + keyed dmIt cycles
+    if (file === 'wc-synergy.html') {
+      await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+      await tab.send('Performance.enable')
+      await tab.send('HeapProfiler.enable')
+      const gcMetrics = async () => {
+        await tab.send('HeapProfiler.collectGarbage')
+        await tab.send('HeapProfiler.collectGarbage')
+        const ms = (await tab.send('Performance.getMetrics')).metrics
+        const get = (k) => ms.find((x) => x.name === k)?.value || 0
+        return { nodes: get('Nodes'), listeners: get('JSEventListeners') }
+      }
+      const runSoak = (from, to) => tab.evalJs(`(() => {
+        let box = document.getElementById('soak-root');
+        if (!box) {
+          box = document.createElement('div'); box.id = 'soak-root';
+          box.innerHTML = '<div id="soak-morph"></div><ul id="soak-it" data-m-it^key.id@_soakList><template><li data-m-ex:.="$it.v" data-m-ex:_soakHit@.click="$it.id"></li></template></ul>';
+          document.body.appendChild(box);
+          window.dmSet('_soakList', []);
+          window.dmScan(box);
+        }
+        for (let i = ${from}; i < ${to}; i++) {
+          window.applyDmaxPatchElements({ html: '<div id="soak-morph">' + Array.from({ length: 8 }, (_, j) => '<p id="sm-' + ((i + j) % 10) + '" data-m-ex:.="dm._soakHit || ' + i + '" data-m-ex:_soakHit@.click="' + j + '">r' + i + '</p>').join('') + '</div>' });
+          window.dmSet('_soakList', Array.from({ length: 8 }, (_, j) => ({ id: (i + j) % 12, v: 'k' + i + '-' + j })));
+        }
+      })()`)
+      await runSoak(0, 30)
+      const before = await gcMetrics()
+      await runSoak(30, 230)
+      await tab.evalJs(`(async () => { window.dmSet('_soakList', []); document.getElementById('soak-root')?.remove(); await new Promise((r) => setTimeout(r, 80)); })()`)
+      const after = await gcMetrics()
+      assert(after.nodes <= before.nodes + 4, `${file}: DOM node leak after 200 morph/dmIt soak cycles (before=${before.nodes}, after=${after.nodes})`)
+      assert(after.listeners <= before.listeners + 2, `${file}: JS event listener leak after 200 morph/dmIt soak cycles (before=${before.listeners}, after=${after.listeners})`)
+    }
 
     assert.deepStrictEqual(tab.pageErrors, [], `${file}: browser console/page/network errors: ${tab.pageErrors.join(' | ')}`)
   } finally {
