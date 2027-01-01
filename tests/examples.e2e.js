@@ -712,6 +712,43 @@ const pages = {
     $('#reset-filters').click()
     await until(() => $$('#mkt-rows tr').length === 50 && dm.q === '')
     p.finish()
+  },
+
+  async 'gpu-hud-island'() {
+    const p = await load('gpu-hud-island')
+    const { $, $$, dm, fire } = p
+    await until(() => $$('#radar-beacons circle').length === 6)
+    assert($('#arena canvas'), 'dm-gpu-arena mounts inner canvas')
+    assert(dm.activeBackend && dm.hudTier, 'reports active render backend and HUD tier')
+    $('#btn-pause').click()
+    await until(() => dm.paused === true && $('#btn-pause').textContent === 'Resume')
+    $('#btn-tilt').click()
+    await until(() => dm.tilt === false && !$('#tactical-hud').classList.contains('tilted'))
+    $('#btn-burst').click()
+    await until(() => dm.alert.startsWith('Burst #') && $('#sector-log').textContent.includes('burst #'))
+    const sel = $('#sel-mode')
+    sel.value = 'wave'; fire(sel, 'change')
+    await until(() => dm.mode === 'wave')
+    p.finish()
+  },
+
+  async 'ipfs-local-first'() {
+    const p = await load('ipfs-local-first')
+    const { $, $$, dm, fire } = p
+    await until(() => $$('#cid-index .cid-item').length >= 2 && dm.headCid.startsWith('bafy'))
+    assert($('#cid-viewer').getAttribute('data-m-v') === dm.headCid, 'verified preview carries immutable CID data-m-v')
+    const beforePins = dm.pins
+    $('#note-title').value = 'Field Audit Note'
+    $('#note-body').value = 'SHA-256 verified immutable block'
+    fire($('form.note-form'), 'submit')
+    await until(() => dm.pins === beforePins + 1 && $('#cid-viewer').textContent.includes('Field Audit Note'))
+    const oldPinBtn = $$('#cid-index button')[1]
+    const vBefore = dm.verified
+    oldPinBtn.click()
+    await until(() => dm.verified > vBefore && $('#verify-status').textContent.includes('SHA-256 exact'))
+    $('#btn-tamper').click()
+    await until(() => dm.tampered === 1 && $('#verify-status').classList.contains('bad') && $('#verify-status').textContent.includes('Integrity mismatch'))
+    p.finish()
   }
 }
 

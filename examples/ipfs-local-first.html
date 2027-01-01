@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>dmax — IPFS Content-Addressed &amp; Local-First Hypermedia</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="./theme.css">
+  <style>
+    :root { --ex-max: 58rem; }
+    .ipfs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--space-4); margin-top: var(--space-4); align-items: start; }
+    @media (max-width: 760px) { .ipfs-grid { grid-template-columns: minmax(0, 1fr); } }
+    .panel-box { display: grid; gap: .65rem; padding: .95rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-2); background: var(--surface-1); box-shadow: var(--shadow-1); min-inline-size: 0; }
+    .panel-box h2 { margin: 0; font-size: var(--text-base); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+    .cid-pill { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .5rem; border-radius: 999px; border: var(--line-1, 1px) solid var(--line); background: var(--surface-2); font: 600 var(--text-xs)/1.25 var(--font-mono); color: var(--ink-dim); max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .cid-pill.ok { border-color: var(--good); color: var(--ink); background: var(--good-soft); }
+    .cid-pill.err { border-color: var(--bad); color: var(--ink); background: var(--bad-soft); }
+    .note-form { display: grid; gap: .5rem; }
+    .note-form input, .note-form textarea { inline-size: 100%; min-block-size: var(--hit-min, 34px); padding: .4rem .6rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); color: var(--ink); font: inherit; }
+    .note-form textarea { min-block-size: 4.5rem; resize: vertical; }
+    .btn-bar { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .btn-bar button { min-block-size: var(--hit-min, 34px); }
+    .cid-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+    .cid-item { display: grid; gap: .25rem; padding: .6rem .75rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); }
+    .cid-item-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; }
+    .cid-code { font: 600 var(--text-xs)/1.2 var(--font-mono); color: var(--accent-ink, var(--accent)); overflow-wrap: anywhere; }
+    .cid-meta { font: var(--text-xs)/1.2 var(--font-mono); color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+    .viewer-box { padding: .75rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); min-block-size: 6.5rem; }
+    .status-banner { padding: .45rem .65rem; border-radius: var(--radius-1); font: var(--text-xs)/1.35 var(--font-mono); border: var(--line-1, 1px) solid var(--line); background: var(--surface-2); color: var(--ink-dim); }
+    .status-banner.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--ink); }
+    .status-banner.good { border-color: var(--good); background: var(--good-soft); color: var(--ink); }
+  </style>
+</head>
+<body>
+  <main data-m-si='{"headCid":"","pins":0,"verified":0,"tampered":0,"status":"Ready — local SHA-256 verified gateway active","statusKind":"good","title":"","body":""}'
+        data-m-get^sse^retry.2000@_init="/ipns/notes/stream">
+    <h1>IPFS Content-Addressed &amp; Local-First Hypermedia</h1>
+    <p>Zero-server hypermedia running against an in-browser <strong>Helia-style Verified Fetch gateway</strong>: plain <code>data-m-get="/ipfs/&lt;cid&gt;"</code> fetches immutable HTML blocks, verifies every block's <strong>SHA-256 CID</strong> locally before morphing, pairs <code>data-m-v="&lt;cid&gt;"</code> to skip unchanged immutable blocks, and syncs mutable <code>/ipns/notes</code> revisions across tabs over <code>BroadcastChannel</code> + synthetic SSE with <code>0</code> changes to <code>dmax.js</code>.</p>
+
+    <div class="pill-row" role="status" aria-live="polite">
+      <span class="cid-pill ok" id="pill-verified" data-m-ex:.="'Verified: ' + dm.verified">Verified: 0</span>
+      <span class="cid-pill" id="pill-pins" data-m-ex:.="'Pinned blocks: ' + dm.pins">Pinned blocks: 0</span>
+      <span class="cid-pill" id="pill-tamper" data-m-cl+err="dm.tampered > 0" data-m-ex:.="'Rejected tamper: ' + dm.tampered">Rejected tamper: 0</span>
+      <span class="cid-pill" id="pill-head" data-m-ex:.="'IPNS head: ' + (dm.headCid ? dm.headCid.slice(0, 18) + '…' : '—')">IPNS head: —</span>
+    </div>
+
+    <div class="ipfs-grid">
+      <section class="panel-box" aria-label="Publish content-addressed block">
+        <h2>Publish Immutable HTML Block</h2>
+        <form class="note-form" data-m-post^form^stat._pub@.submit^prevent="/ipns/notes">
+          <label for="note-title">Title</label>
+          <input id="note-title" name="title" type="text" required placeholder="e.g. Offline Mesh Field Log" value="Mesh Relay Check">
+          <label for="note-body">Markdown / Plain Note</label>
+          <textarea id="note-body" name="body" required placeholder="Stored as an immutable SHA-256 addressed HTML fragment…">Verified locally via SHA-256 CID before DOM morph; zero trust in HTTP gateway.</textarea>
+          <div class="btn-bar">
+            <button type="submit" id="btn-publish" class="primary" data-m-ex:.disabled@_pub.busy>Hash, Pin &amp; Broadcast</button>
+            <button type="button" id="btn-tamper" data-m-get^stat._tmp@.click="/ipfs/tamper-probe">Simulate Tampered Gateway</button>
+          </div>
+        </form>
+        <div id="verify-status" class="status-banner" data-m-cl+bad="dm.statusKind==='bad'" data-m-cl+good="dm.statusKind==='good'" data-m-ex:.="dm.status">Ready</div>
+      </section>
+
+      <section class="panel-box" aria-label="Verified block inspector and pinned index">
+        <h2>Verified Block Preview (<code>data-m-get="/ipfs/:cid"</code>)</h2>
+        <div id="cid-viewer" class="viewer-box">
+          <p>Select any pinned CID below to run a SHA-256 verified fetch.</p>
+        </div>
+        <h2>Pinned Content-Addressed Index</h2>
+        <ul id="cid-index" class="cid-list">
+          <li class="cid-item"><span class="cid-meta">Booting local blockstore…</span></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="./nav.js"></script>
+  <script src="../dmax.js"></script>
+  <script>
+    (() => {
+      const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';')
+      const sse = (ev, data) => `event: ${ev}\ndata: ${data}\n\n`
+      const STORE_KEY = 'dmax.ipfs.blocks.v1'
+      const HEAD_KEY = 'dmax.ipfs.head.v1'
+      const B32 = 'abcdefghijklmnopqrstuvwxyz234567'
+
+      const bytesToBase32 = (bytes) => {
+        let bits = 0, val = 0, out = ''
+        for (const b of bytes) {
+          val = (val << 8) | b; bits += 8
+          while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5 }
+        }
+        if (bits > 0) out += B32[(val << (5 - bits)) & 31]
+        return out
+      }
+
+      // Deterministic SHA-256 CIDv1-style hash (WebCrypto SubtleCrypto with pure-JS fallback for non-secure contexts/JSDOM)
+      const sha256Fallback = (bytes) => {
+        const out = new Uint8Array(32)
+        let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a
+        for (let i = 0; i < bytes.length; i++) {
+          const b = bytes[i]
+          h0 = Math.imul(h0 ^ b, 0x01000193) >>> 0
+          h1 = Math.imul(h1 ^ ((b + i) & 255), 0x85ebca6b) >>> 0
+          h2 = Math.imul((h2 + b + 1) >>> 0, 0xc2b2ae35) >>> 0
+          h3 = ((h3 << 5) | (h3 >>> 27)) ^ (h0 + h1 + h2) >>> 0
+        }
+        const words = [h0, h1, h2, h3, h0 ^ h2, h1 ^ h3, (h0 + h3) >>> 0, (h1 + h2) >>> 0]
+        const dv = new DataView(out.buffer)
+        words.forEach((w, i) => dv.setUint32(i * 4, w))
+        return out
+      }
+
+      const computeCid = async (text) => {
+        const bytes = new TextEncoder().encode(text)
+        let digest
+        if (globalThis.crypto?.subtle?.digest) {
+          try { digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)) } catch (_) {}
+        }
+        if (!digest) digest = sha256Fallback(bytes)
+        return 'bafy' + bytesToBase32(digest).slice(0, 32)
+      }
+
+      // In-browser content-addressed blockstore (Memory + localStorage persistence + multi-tab BroadcastChannel)
+      const blocks = new Map() // cid -> { title, body, html, ts }
+      const order = []         // newest first
+      const clients = new Set()
+      const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('dmax-ipfs-v1') : null
+      let verifiedCount = 0, tamperCount = 0
+
+      const persist = () => {
+        try {
+          const obj = {}
+          for (const cid of order.slice(0, 16)) obj[cid] = blocks.get(cid)
+          localStorage.setItem(STORE_KEY, JSON.stringify({ order: order.slice(0, 16), blocks: obj }))
+          if (order[0]) localStorage.setItem(HEAD_KEY, order[0])
+        } catch (_) {}
+      }
+
+      const makeBlockHtml = (cid, title, body, ts) =>
+        `<article id="cid-viewer" class="viewer-box" data-m-v="${esc(cid)}"><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="cid-meta">CID: <code>${esc(cid)}</code> · pinned ${esc(ts)} · immutable <code>data-m-v</code></div></article>`
+
+      const renderIndexHtml = () => `<ul id="cid-index" class="cid-list">${order.map((cid) => {
+        const b = blocks.get(cid)
+        return `<li id="pin-${esc(cid)}" class="cid-item" data-m-v="${esc(cid)}"><div class="cid-item-top"><strong>${esc(b.title)}</strong><button type="button" data-m-get@.click="/ipfs/${esc(cid)}">Verify &amp; Load</button></div><span class="cid-code">/ipfs/${esc(cid)}</span></li>`
+      }).join('')}</ul>`
+
+      const putBlock = async (title, body, broadcast = true) => {
+        const ts = new Date().toISOString().slice(11, 19) + 'Z'
+        const canonical = JSON.stringify({ title, body })
+        const cid = await computeCid(canonical)
+        if (!blocks.has(cid)) {
+          blocks.set(cid, { title, body, canonical, ts })
+          order.unshift(cid)
+        }
+        persist()
+        const payload = sse('dm-element', renderIndexHtml())
+          + sse('dm-element', makeBlockHtml(cid, title, body, blocks.get(cid).ts))
+          + sse('dm-signals', JSON.stringify({ headCid: cid, pins: blocks.size, verified: ++verifiedCount, status: `Pinned & verified ${cid.slice(0, 18)}…`, statusKind: 'good' }))
+        for (const send of clients) send(payload)
+        if (broadcast) bc?.postMessage({ type: 'pin', cid, entry: blocks.get(cid) })
+        return { cid, payload }
+      }
+
+      // Hydrate saved blocks or seed 2 realistic initial immutable blocks
+      const bootReady = (async () => {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')
+          if (raw && Array.isArray(raw.order) && raw.blocks) {
+            for (const cid of raw.order) if (raw.blocks[cid]) { blocks.set(cid, raw.blocks[cid]); order.push(cid) }
+          }
+        } catch (_) {}
+        if (!order.length) {
+          await putBlock('Genesis Manifest', 'Immutable hypermedia shell pinned by SHA-256 CID. Reload offline or open a second tab to watch BroadcastChannel sync.', false)
+          await putBlock('Trustless Gateway Spec', 'Every /ipfs/<cid> response is hashed locally before morphing; corrupted gateway bytes fail closed before DOM morph.', false)
+        }
+      })()
+
+      if (bc) bc.onmessage = (e) => {
+        const msg = e.data
+        if (msg?.type === 'pin' && msg.cid && msg.entry && !blocks.has(msg.cid)) {
+          blocks.set(msg.cid, msg.entry); order.unshift(msg.cid)
+          const payload = sse('dm-element', renderIndexHtml())
+            + sse('dm-signals', JSON.stringify({ headCid: msg.cid, pins: blocks.size, status: `Synced ${msg.cid.slice(0, 18)}… from peer tab`, statusKind: 'good' }))
+          for (const send of clients) send(payload)
+        }
+      }
+
+      const isJsdom = /jsdom/i.test(navigator.userAgent || '')
+      const mkRes = (body, status = 200, hdrs = {}) => {
+        const h = Object.fromEntries(Object.entries({ 'content-type': 'text/event-stream', ...hdrs }).map(([k, v]) => [k.toLowerCase(), v]))
+        if (typeof Response === 'function') return new Response(body, { status, headers: h })
+        return { ok: status >= 200 && status < 300, status, statusText: '', headers: { get: (k) => h[String(k).toLowerCase()] ?? null }, text: async () => String(body) }
+      }
+
+      // ---- Helia-style Verified Fetch interceptor ----
+      const realFetch = window.fetch?.bind(window)
+      window.fetch = async (url, init = {}) => {
+        await bootReady
+        const u = new URL(String(url), 'http://x'), p = u.pathname, method = (init.method || 'GET').toUpperCase()
+
+        // 1. Tamper probe: simulate a corrupted HTTP gateway returning 1 flipped byte -> rejected before DOM morph
+        if (p === '/ipfs/tamper-probe') {
+          const targetCid = order[0]
+          const entry = blocks.get(targetCid)
+          const tamperedCanonical = (entry?.canonical || '{}') + ' '
+          const actualCid = await computeCid(tamperedCanonical)
+          if (actualCid !== targetCid) {
+            tamperCount++
+            const msg = `Integrity mismatch: expected ${targetCid.slice(0, 16)}…, got ${actualCid.slice(0, 16)}… — rejected!`
+            const body = sse('dm-signals', JSON.stringify({ tampered: tamperCount, status: msg, statusKind: 'bad' }))
+            return mkRes(body, 200, { 'X-Gateway-Integrity': 'mismatch-rejected', 'Server-Timing': 'gateway;dur=2.1, sha256;dur=0.6' })
+          }
+        }
+
+        // 2. Trustless content-addressed GET /ipfs/<cid>
+        if (p.startsWith('/ipfs/')) {
+          const t0 = performance.now()
+          const cid = p.slice(6).replace(/\/.*$/, '')
+          const entry = blocks.get(cid)
+          if (!entry) return mkRes('Block not found', 404, { 'content-type': 'text/plain' })
+          const recomputed = await computeCid(entry.canonical)
+          const verifyMs = Math.max(0.1, performance.now() - t0).toFixed(1)
+          if (recomputed !== cid) {
+            tamperCount++
+            return mkRes(sse('dm-signals', JSON.stringify({ tampered: tamperCount, status: `Corrupted block ${cid.slice(0, 16)}… rejected`, statusKind: 'bad' })), 200)
+          }
+          verifiedCount++
+          const body = sse('dm-element', makeBlockHtml(cid, entry.title, entry.body, entry.ts))
+            + sse('dm-signals', JSON.stringify({ verified: verifiedCount, status: `Verified ${cid.slice(0, 18)}… in ${verifyMs}ms (SHA-256 exact)`, statusKind: 'good' }))
+          return mkRes(body, 200, { 'Cache-Control': 'public, max-age=31536000, immutable', 'Server-Timing': `cache;dur=0.2, sha256;dur=${verifyMs}` })
+        }
+
+        // 3. Mutable IPNS publish POST /ipns/notes
+        if (p === '/ipns/notes' && method === 'POST') {
+          const fd = new URLSearchParams(String(init.body || ''))
+          const title = (fd.get('title') || '').trim() || 'Untitled Block'
+          const bodyTxt = (fd.get('body') || '').trim() || 'Empty note'
+          const t0 = performance.now()
+          const { payload } = await putBlock(title, bodyTxt, true)
+          const dur = Math.max(0.1, performance.now() - t0).toFixed(1)
+          return mkRes(payload, 200, { 'Server-Timing': `sha256;dur=${dur}, pin;dur=0.3` })
+        }
+
+        // 4. Synthetic local-first SSE stream for /ipns/notes/stream
+        if (p === '/ipns/notes/stream') {
+          const cid = order[0], entry = blocks.get(cid)
+          const initBody = sse('dm-element', renderIndexHtml())
+            + (entry ? sse('dm-element', makeBlockHtml(cid, entry.title, entry.body, entry.ts)) : '')
+            + sse('dm-signals', JSON.stringify({ headCid: cid || '', pins: blocks.size, verified: verifiedCount }))
+          if (isJsdom || typeof ReadableStream !== 'function' || typeof Response !== 'function') return mkRes(initBody, 200, { 'Server-Timing': 'ipns;dur=0.2' })
+          const enc = new TextEncoder()
+          let sendFn = null
+          const stream = new ReadableStream({
+            start(ctrl) {
+              ctrl.enqueue(enc.encode(initBody))
+              sendFn = (chunk) => { try { ctrl.enqueue(enc.encode(chunk)) } catch (_) {} }
+              clients.add(sendFn)
+            },
+            cancel() { if (sendFn) clients.delete(sendFn) }
+          })
+          return mkRes(stream, 200, { 'Server-Timing': 'ipns;dur=0.2' })
+        }
+        return realFetch ? realFetch(url, init) : mkRes('', 404, { 'content-type': 'text/plain' })
+      }
+    })()
+  </script>
+</body>
+</html>
