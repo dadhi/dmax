@@ -408,12 +408,12 @@
 
                 <label class="field">
                   <span class="field-val"><span>Raw Vividness</span><code data-m-ex:.@style="Math.round(((val && val.vividness) || 1) * 100) + '%'"></code></span>
-                  <input id="vivid-range" type="range" min="0.4" max="1.35" step="0.05" data-m-ex:.value@style.vividness^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })">
+                  <input id="vivid-range" type="range" min="0" max="2" step="0.05" list="vivid-marks" data-m-ex:.value@style.vividness^else.1^str data-m-ex:style@.input^raf="dmStyle.patchMeta(dm.style, { vividness: +val })"><datalist id="vivid-marks"><option value="0"></option><option value="0.5"></option><option value="1"></option><option value="1.35"></option></datalist>
                 </label>
 
                 <label class="field">
                   <span class="field-val"><span>Text Size</span><code data-m-ex:.@style="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span>
-                  <input id="scale-range" type="range" min="0.88" max="1.22" step="0.02" data-m-ex:.value@style.text-scale^else.1^str data-m-ex:style@.input^raf="dmStyle.setToken(dmStyle.patchMeta(dm.style, { textScale: +val }), 'textScale', +val)">
+                  <input id="scale-range" type="range" min="0.5" max="2" step="0.02" list="scale-marks" data-m-ex:.value@style.text-scale^else.1^str data-m-ex:style@.input^raf="dmStyle.setToken(dmStyle.patchMeta(dm.style, { textScale: +val }), 'textScale', +val)"><datalist id="scale-marks"><option value="0.88"></option><option value="1"></option><option value="1.12"></option><option value="1.25"></option><option value="1.5"></option></datalist>
                 </label>
               </div>
             </details>

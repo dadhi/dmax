@@ -797,6 +797,14 @@ function waitFor(conditionFn, timeout = 5000, interval = 20) {
   const scopedMotCss = window.dmStyle.exportCss(window.dmStyle.initVals(), window.dmStyle.defs, { scope: '.app', motion: true })
   assert(scopedMotCss.includes('.app { interpolate-size: allow-keywords; }') && !scopedMotCss.includes('@layer motion {\n  :scope'), 'scoped exportCss({ scope, motion: true }) targets scope selector instead of stray :scope')
 
+  // Guide-don't-block: textScale spans full 50%..200% WCAG range and vividness spans 0..2 (including true monochrome at 0)
+  const bigTxt = window.dmStyle.deriveTheme({ textScale: 1.8, vividness: 0 })
+  assert.strictEqual(bigTxt.textScale, 1.8, 'textScale allows 180% without paternalistic 130% cap')
+  assert.strictEqual(bigTxt.vividness, 0, 'vividness allows 0 (monochrome) without artificial floor')
+  assert.strictEqual(window.dmStyle.parseOklch(bigTxt.toneAccent).C, 0, 'vividness 0 produces zero-chroma monochrome accent')
+  const tsInp = findInPanel('input[aria-label="Text size"]')
+  assert(tsInp && tsInp.min === '0.5' && tsInp.max === '2' && tsInp.getAttribute('list'), 'panel Text size slider spans 0.5..2 with datalist guide marks')
+
   console.log('dmStyle smoke test passed')
 })().catch((err) => {
   console.error(err && err.stack ? err.stack : err)

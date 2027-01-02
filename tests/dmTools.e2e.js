@@ -579,6 +579,24 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   await wait(30)
   assert.strictEqual(ttCreated, 'dmax-tools', 'dm-tools creates dmax-tools Trusted Types policy')
   assert(ttCalls >= 2, `dm-tools routed innerHTML writes through TrustedHTML (${ttCalls} calls)`)
+  // Guide-don't-block: HUD opacity slider spans full 0..1 with datalist guide marks, binds --bg-s/popover/tray/plates to --hud-op, updates readout in 2D, and double-click resets to 90%
+  const hostOp = domTt.window.document.documentElement.querySelector('dm-tools-host')
+  const srOp = hostOp.shadowRoot
+  const opInp = srOp.getElementById('dmt-pop-op'), opVal = srOp.getElementById('dmt-pop-op-v')
+  assert.strictEqual(opInp.min, '0', 'HUD opacity min is uncapped at 0 (0%)')
+  assert.strictEqual(opInp.max, '1', 'HUD opacity max is uncapped at 1 (100%)')
+  assert(opInp.getAttribute('list') === 'dmt-op-marks' && srOp.querySelectorAll('#dmt-op-marks option').length >= 3, 'HUD opacity slider provides datalist guide ticks')
+  opInp.value = '0'; opInp.dispatchEvent(new domTt.window.Event('input', { bubbles: true }))
+  assert.strictEqual(hostOp.style.getPropertyValue('--hud-op'), '0', 'dragging HUD opacity to 0 sets --hud-op to 0')
+  assert.strictEqual(opVal.textContent, '0%', 'HUD opacity readout updates live in 2D mode')
+  opInp.value = '1'; opInp.dispatchEvent(new domTt.window.Event('input', { bubbles: true }))
+  assert.strictEqual(hostOp.style.getPropertyValue('--hud-op'), '1', 'dragging HUD opacity to 1 sets --hud-op to 1')
+  assert.strictEqual(opVal.textContent, '100%', 'HUD opacity readout reaches 100%')
+  opInp.dispatchEvent(new domTt.window.MouseEvent('dblclick', { bubbles: true }))
+  assert.strictEqual(hostOp.style.getPropertyValue('--hud-op'), '0.9', 'double-clicking HUD opacity resets to 0.9')
+  const cssOp = srOp.querySelector('style')?.textContent || ''
+  assert(cssOp.includes('--bg-s:var(--bg)') && cssOp.includes('.dmt-popover{') && !cssOp.includes('257/.96)') && !cssOp.includes('257/.95)'), 'all HUD overlay surfaces bind to --hud-op without hardcoded .95/.96 alpha caps')
+
   domTt.window.dmTools.destroy()
 
   wb.dmTools.destroy()

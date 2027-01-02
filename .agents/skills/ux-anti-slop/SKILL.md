@@ -13,11 +13,12 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ## 1. The 8 Non-Negotiable Human UX Invariants
 
-### 1. Sacred Escape & Close Controls (NNg #3 — User Control & Freedom)
+### 1. Sacred Escape, Close Controls & Guide-Don't-Block Ranges (NNg #3 — User Control & Freedom)
 - **Never clip or scroll-hide dismiss controls.** In any horizontally scrollable toolbar, place essential controls (`Close ×`, mode exit) in a **non-shrinking pinned sibling container** (`flex: none`) *outside* the `overflow-x: auto` scroll wrapper.
 - **Consistent top-row `×` placement.** Inside every dismissible box (inspector tray, drawer, modal, popover), pin `×` to the **top-right of Row 1** (`flex: none; align-self: flex-start` in a `flex-wrap: nowrap` header, outside any wrapping metadata/chips column) so narrow screens never push `×` onto row 2+.
 - **Close in every regime.** Minimized docks, floating pills, 2D drawers, popovers, and fullscreen/3D stages MUST each expose a dedicated, obvious `×` close/hide control inside the viewport.
 - **Layered `Escape` cascade.** `Escape` dismisses strictly one layer at a time (inline form → popover/modal → drawer → fullscreen/3D stage), never nuking the whole workspace unexpectedly.
+- **Guide, don't block — never artificially cap user control ranges.** Give sliders and numeric controls their full physically/mathematically meaningful domain (e.g., `0%–100%` opacity, `50%–200%` text scale, generous zoom/orbit bounds) instead of paternalistic caps like `65%–98%` or `88%–122%`. Guide toward comfortable sweet spots via sensible defaults, native `<datalist>` tick marks, live diagnostics, and double-click/reset-to-default — never by locking users out of the rest of the range. And verify every surface controlled by a slider actually binds to its CSS variable (no hardcoded `.95`/`.96` alpha overrides secretly defeating the slider).
 
 ### 2. Honest Bi-Directional Toggle State & Icon Parity (NNg #1 — Visibility of System Status)
 - **Never make an OFF button look disabled.** Do NOT use `opacity < 0.7` or `grayscale` on an inactive toggle button — humans read dimmed buttons as `disabled`. Use uniform monochrome `currentColor` iconography matching sibling nav icons in size, stroke, and color when OFF (avoid mismatched color emojis next to monochrome glyphs), and signal ON via accent border/soft fill/ring (`aria-pressed="true"`).
