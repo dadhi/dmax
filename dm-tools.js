@@ -197,7 +197,7 @@
 
   let nextEvId = 1, nextRouteNum = 1, lastActionEl = null, lastActionAt = 0
   let openFrom = null, hostEl = null, shadow = null, svgLanes = null, topoGroup = null, ghostGroup = null
-  let pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, srvCol = null, serverPlane = null, stageEl = null, gripEl = null
+  let pktLayer = null, pulseLayer = null, wcLayer = null, heatLayer = null, serverPlane = null, stageEl = null
   let tlWrap = null, tlDeck = null, tlTrack = null, tlTray = null, popoverEl = null
   let bodyFrame = null, frameDoc = null, frameBody = null, frameFailed = false, frameTimer = 0, popWin = null
   let uiDirty = false, uiTimer = 0, lastRenderAt = 0, was3d = false, rafId = 0, alive = true, frozenPkt = null, tlPinnedEnd = true, trafficPinnedEnd = true, trafficHover = false, trafficLeaveTimer = 0, tlHover = false, tlLeaveTimer = 0
@@ -1104,15 +1104,15 @@
     `.dmt-heat-box{border:1.5px solid var(--hc);background:color-mix(in oklab,var(--hc) 11%,transparent)}.dmt-heat-tag{position:absolute;top:-19px;right:0;padding:1px 6px;border-radius:4px;background:var(--bg-s);border:1px solid var(--hc);color:var(--hc);font:650 9.5px/1.2 var(--mono);white-space:nowrap;pointer-events:auto;cursor:help}`,
     `.dmt-car{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;display:grid;gap:2px;min-width:132px;max-width:244px;padding:4px 7px;border-radius:6px;border:1.5px solid var(--cc);background:var(--bg-s);color:var(--ink);box-shadow:var(--sh2),0 0 12px color-mix(in oklab,var(--cc) 26%,transparent);text-align:left;font:550 10.5px/1.2 var(--mono)}.dmt-car:hover{filter:brightness(1.12)}.dmt-car.frozen{z-index:9;border:2px solid var(--bad);box-shadow:0 0 0 3px color-mix(in oklab,var(--bad) 28%,transparent),var(--sh3)}`,
     `.dmt-car-pin,.dmt-car-warn{font-size:10px;color:var(--bad-i)}.dmt-car-top{display:flex;align-items:center;gap:5px}.dmt-car-badge{padding:1.5px 5px;border-radius:3px;background:var(--cc);color:var(--on-s);font-weight:800;font-size:9.5px;letter-spacing:.03em}.dmt-car-dir{font-size:10px;font-weight:600}.dmt-car-b{margin-left:auto;color:var(--cc);font-size:9.5px;font-weight:650;white-space:nowrap}.dmt-car-ex{color:var(--dim);font-size:9.5px}`,
-    `.dmt-srv-col{position:fixed;left:14px;top:50%;z-index:4;display:none;gap:8px;justify-items:center;transform:translateY(-50%);pointer-events:none}.dmt-srv-col.show{display:grid}.dmt-srv-col.right{left:auto;right:14px}.dmt-srv-col.custom{right:auto;transform:none;transition:none}`,
-    `.dmt-compass{width:92px;height:92px;padding:5px;border-radius:50%;border:1px solid var(--ln-s);background:var(--bg-s);box-shadow:var(--sh2);display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;gap:1px;pointer-events:auto;contain:layout paint style}.dmt-cmp-btn{display:inline-grid;place-items:center;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--dim);font:650 11px/1 var(--mono);cursor:pointer}.dmt-cmp-btn:hover{border-color:var(--ln-s);background:var(--s2);color:var(--ink)}.dmt-cmp-btn.rst{border-color:color-mix(in oklab,var(--ac) 65%,transparent);background:var(--ac-s);color:var(--ink);font-size:12px}.dmt-cmp-btn.rst:hover{border-color:var(--ac);background:var(--ac);color:var(--on-s)}`,
-    `.dmt-server{position:relative;z-index:4;width:clamp(138px,36dvw,196px);max-height:min(44dvh,360px);display:none;grid-template-rows:auto 1fr;pointer-events:auto;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh3);transform:perspective(960px) rotateY(var(--dmt-srv-ry,16deg)) rotateX(3deg);transform-origin:left center;overflow:hidden;contain:layout paint style}.dmt-server.show{display:grid}.dmt-srv-col.right .dmt-server{transform:perspective(960px) rotateY(calc(var(--dmt-srv-ry,16deg) * -1)) rotateX(3deg);transform-origin:right center}.dmt-srv-col.custom .dmt-server{transform:none;transition:none}`,
+    `.dmt-server{position:fixed;left:14px;top:50%;z-index:4;width:clamp(138px,36dvw,196px);max-height:min(44dvh,360px);display:none;grid-template-rows:auto 1fr;pointer-events:auto;border-radius:var(--r2);border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh3);transform:translateY(-50%) perspective(960px) rotateY(var(--dmt-srv-ry,16deg)) rotateX(3deg);transform-origin:left center;overflow:hidden;contain:layout paint style}.dmt-server.show{display:grid}.dmt-server.right{left:auto;right:14px;transform:translateY(-50%) perspective(960px) rotateY(calc(var(--dmt-srv-ry,16deg) * -1)) rotateX(3deg);transform-origin:right center}.dmt-server.custom{right:auto;transform:none;transition:none}`,
     `.dmt-srv-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px 6px;border-bottom:1px solid var(--ln);font:650 10px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--dim);cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;background:var(--s1)}.dmt-srv-head:active{cursor:grabbing}`,
     `.dmt-ports{display:grid;gap:5px;padding:7px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;align-content:start}.dmt-port{display:grid;gap:2px;width:100%;text-align:left;padding:5px 7px;border-radius:var(--r1);border:1px solid var(--ln);border-left:3px solid var(--ph);background:var(--s1);color:var(--ink);cursor:pointer}.dmt-port:hover{border-color:var(--ph);background:var(--s2)}.dmt-port.active{background:color-mix(in oklab,var(--ph) 18%,oklch(17.8% .009 257));border-color:var(--ph)}.dmt-port.dimmed{opacity:.44}.dmt-port.match{box-shadow:0 0 0 1px var(--ph),0 0 10px color-mix(in oklab,var(--ph) 28%,transparent)}.dmt-port-top{display:flex;align-items:center;gap:5px;font:600 10.5px/1.2 var(--mono)}.dmt-led{width:6px;height:6px;border-radius:999px;background:var(--ph);box-shadow:0 0 6px var(--ph);flex:none}.dmt-port-meta{display:flex;justify-content:space-between;font:500 9.5px/1.2 var(--mono);color:var(--dim)}`,
-    `.dmt-horizon{position:fixed;top:8px;left:14px;right:14px;z-index:10;min-height:32px;display:none;flex-wrap:nowrap;align-items:flex-start;gap:4px;min-width:0;padding:4px 6px 4px 8px;border-radius:16px;border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);contain:layout paint style}.dmt-horizon.show{display:flex}.dmt-hz-flow{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.dmt-hz-pin{flex:none;display:flex;align-items:center;gap:2px;padding-left:5px;margin-left:2px;border-left:1px solid var(--ln);align-self:flex-start}.dmt-hz-close{min-width:24px;padding:0 5px;font-size:13px}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-sep{width:1px;height:14px;background:var(--ln);flex:none}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
-    `.dmt-hz-ic{padding:0 4px;min-width:24px}.dmt-grip{position:fixed;z-index:9;display:none;width:24px;height:24px;margin:-12px 0 0 -12px;padding:0;border-radius:4px;border:1px solid var(--ln-s);background:var(--bg);color:var(--ink);font:12px/1 var(--mono);cursor:nwse-resize;touch-action:none;pointer-events:auto}.dmt-grip.show{display:block}.dmt-grip[data-size]::after{content:attr(data-size);position:absolute;left:28px;top:0;padding:2px 5px;border-radius:4px;background:var(--bg);white-space:nowrap;font-size:10px}.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
+    `.dmt-top{position:fixed;top:8px;left:14px;right:14px;z-index:10;display:none;gap:4px;pointer-events:none}.dmt-top.show{display:grid}`,
+    `.dmt-horizon{min-height:32px;display:flex;flex-wrap:nowrap;align-items:flex-start;gap:4px;min-width:0;padding:4px 6px 4px 8px;border-radius:16px;border:1px solid var(--ln);background:var(--bg-s);box-shadow:var(--sh2);pointer-events:auto;font:550 10.5px/1 var(--mono);color:var(--ink);contain:layout paint style}.dmt-hz-flow{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.dmt-hz-pin{flex:none;display:flex;align-items:center;gap:2px;margin-left:4px;align-self:flex-start}.dmt-hz-close{min-width:24px;padding:0 5px;font-size:13px}.dmt-hz-grp{display:flex;align-items:center;gap:3px;min-width:0;flex:0 0 auto}.dmt-hz-item{cursor:help;padding:3px 5px;border-radius:4px;white-space:nowrap;color:var(--dim)}.dmt-hz-item:hover{background:var(--s2);color:var(--ink)}`,
+    `.dmt-stage-bar{justify-self:center;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 6px;padding:3px 7px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);box-shadow:var(--sh2);pointer-events:auto;font:550 10px/1 var(--mono);color:var(--dim);contain:layout paint style}.dmt-sb-grp{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}.dmt-sb-btn{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 5px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10.5px/1 var(--mono);cursor:pointer;flex:none}.dmt-sb-btn:hover{border-color:var(--ln-s);background:var(--s2);color:var(--ink)}.dmt-sb-btn.rst{border-color:color-mix(in oklab,var(--ac) 55%,transparent);background:var(--ac-s);color:var(--ink)}.dmt-sb-btn.rst:hover{border-color:var(--ac);background:var(--ac);color:var(--on-s)}.dmt-sb-lbl{font-size:9.5px;color:var(--dim);padding:0 2px;user-select:none}.dmt-sb-sel{height:22px;max-width:136px;padding:0 6px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:600 9.5px/1 var(--mono);cursor:pointer;flex:none}.dmt-sb-sel:hover{border-color:var(--ln-s);background:var(--s2)}`,
+    `.dmt-hz-ic{padding:0 4px;min-width:24px}.dmt-hz-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hz-flt{max-width:152px}.dmt-hz-netcmp{padding:3px 6px;border-radius:999px;background:var(--good-s);border:1px solid color-mix(in oklab,var(--good) 55%,transparent);color:var(--good);font:650 9.5px/1 var(--mono);white-space:nowrap;flex:none}`,
     `.dmt-hz-srch-wrap{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 7px;border-radius:999px;border:1px solid var(--ln);background:var(--s1);flex:0 1 auto;min-width:0}.dmt-hz-srch-wrap:focus-within{border-color:var(--ac);outline:2px solid var(--ac);outline-offset:1px}.dmt-hz-srch{width:88px;border:0;background:transparent;color:var(--ink);font:10.5px/1 var(--mono)}.dmt-hz-srch:focus{width:118px}@supports (field-sizing:content){.dmt-hz-srch,.dmt-hz-srch:focus{width:auto;field-sizing:content;min-width:64px;max-width:160px}}.dmt-hz-srch:focus-visible{outline:2px solid transparent}.dmt-hz-srch::placeholder,.dmt-search::placeholder{color:oklch(72% .01 257)}.dmt-hz-match{font-size:9.5px;color:var(--ac);white-space:nowrap}`,
-    `@media (max-width:1120px){.dmt-hz-netcmp{display:none}}@media (max-width:960px){.dmt-horizon{left:8px;right:8px;padding:4px 6px;gap:3px;border-radius:14px}.dmt-hz-sep{display:none}.dmt-hz-btn{padding:0 6px;font-size:10px}.dmt-hz-item{padding:2px 4px;font-size:9.5px}.dmt-hz-srch{width:54px}.dmt-hz-srch:focus{width:84px}@supports (field-sizing:content){.dmt-hz-srch,.dmt-hz-srch:focus{width:auto;min-width:52px;max-width:110px}}.dmt-hz-flt{max-width:96px}}`,
+    `@media (max-width:1120px){.dmt-hz-netcmp{display:none}}@media (max-width:960px){.dmt-top{left:8px;right:8px}.dmt-horizon{padding:4px 6px;gap:3px;border-radius:14px}.dmt-hz-btn{padding:0 6px;font-size:10px}.dmt-hz-item{padding:2px 4px;font-size:9.5px}.dmt-hz-srch{width:54px}.dmt-hz-srch:focus{width:84px}@supports (field-sizing:content){.dmt-hz-srch,.dmt-hz-srch:focus{width:auto;min-width:52px;max-width:110px}}.dmt-hz-flt{max-width:96px}.dmt-stage-bar{padding:3px 5px;gap:2px 4px}}`,
     `.dmt-err-dot{display:inline-block;width:5px;height:5px;border-radius:999px;flex:none;background:var(--bad);box-shadow:0 0 5px var(--bad)}`,
     `.dmt-err-badge{display:inline-flex;align-items:center;background:var(--bad-s);color:var(--bad-i);white-space:nowrap;padding:1.5px 5px;border-radius:4px;border:1px solid color-mix(in oklab,var(--bad) 70%,transparent);font:700 9px/1.1 var(--mono)}`,
     `.dmt-tl-wrap{position:fixed;left:14px;right:14px;bottom:8px;z-index:11;display:none;gap:6px;pointer-events:none}.dmt-tl-wrap.show{display:grid}.dmt-tl-wrap.in2d{bottom:52px;left:auto;right:14px;width:min(640px,calc(100dvw - 28px))}@media (min-width:900px){.dmt-tl-wrap.in2d.shift-l{right:394px;width:min(540px,calc(100dvw - 412px))}}`,
@@ -1131,22 +1131,21 @@
     `.dmt-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-bottom:1px solid var(--ln);background:var(--s1);flex:none}.dmt-head-l{display:flex;align-items:center;gap:6px;min-width:0}.dmt-status{font:650 10.5px/1 var(--mono)}.dmt-status-dot{width:6px;height:6px;border-radius:999px;background:var(--good);flex:none}.dmt-status-dot.paused{background:var(--warn)}.dmt-hold-pill{display:inline-flex;align-items:center;gap:3px;min-height:20px;padding:0 6px;border-radius:999px;border:1px solid color-mix(in oklab,var(--warn) 65%,transparent);background:var(--warn-s);color:var(--warn);font:650 9.5px/1 var(--mono);cursor:pointer;white-space:nowrap;flex:none}.dmt-hold-pill:hover{border-color:var(--warn);color:var(--ink)}.dmt-hbtns{display:flex;align-items:center;gap:3px;flex-shrink:0}.dmt-ibtn{display:inline-grid;place-items:center;width:24px;height:24px;padding:0;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 12px/1 var(--mono);cursor:pointer}#dmt-3d-btn{width:auto;padding:0 6px;font-size:10px;font-weight:700}`,
     `.dmt-metrics{display:flex;align-items:center;justify-content:space-between;gap:8px;height:26px;padding:0 10px;border-bottom:1px solid var(--ln);background:var(--s1);font:500 10.5px/1 var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;flex:none}.dmt-metrics span{overflow:hidden;text-overflow:ellipsis;cursor:help}.dmt-metrics b{color:var(--ink);font-weight:600;cursor:help}`,
     `.dmt-bar{display:grid;gap:5px;padding:6px 9px;border-bottom:1px solid var(--ln);flex:none}.dmt-tabs{display:flex;gap:3px}.dmt-tab{flex:1;min-height:24px;padding:0 5px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--dim);font:600 10px/1 var(--mono);cursor:pointer;white-space:nowrap}.dmt-tab:hover{color:var(--ink)}.dmt-tab.on{background:var(--s2);border-color:var(--ln-s);color:var(--ink)}.dmt-search{width:100%;min-height:26px;padding:4px 7px;border-radius:6px;border:1px solid var(--ln);background:var(--s1);color:var(--ink);font:11px/1.25 var(--mono)}.dmt-search:focus{border-color:var(--ac)}.dmt-chip{display:inline-flex;align-items:center;min-height:24px;padding:0 7px;border-radius:999px;border:1px solid var(--ln);background:transparent;color:var(--dim);font:600 9.5px/1.15 var(--mono);cursor:pointer}.dmt-chip:hover{color:var(--ink);border-color:var(--ln-s)}.dmt-chip.err{border-color:color-mix(in oklab,var(--bad) 70%,transparent);background:var(--bad-s);color:var(--bad-i)}.dmt-chip.err.on{border-color:var(--bad);color:var(--ink)}`,
-    `@media (prefers-reduced-motion:no-preference){.dmt-lane{animation:dmt-flow .8s linear infinite}.dmt-topo,.dmt-topo-dot,.dmt-dock{transition:opacity 180ms ease}.dmt-srv-col,.dmt-server{transition:left 220ms ease,right 220ms ease,transform 220ms ease}.dmt-drawer{transition:left 240ms ease,right 240ms ease,display 220ms,opacity 180ms ease,scale 220ms cubic-bezier(.2,.9,.3,1);transition-behavior:allow-discrete}.dmt-drawer:not(.open){opacity:0;scale:.05}@starting-style{.dmt-drawer.open{opacity:0;scale:.05}}.dmt-port{transition:border-color 120ms,transform 100ms,opacity 120ms}.dmt-port:hover{transform:translateX(2px)}.dmt-hz-srch{transition:width 180ms cubic-bezier(.2,0,0,1)}.dmt-tl-slot,.dmt-tl-slot::after{transition:opacity 140ms ease}.dmt-tl-plate{transition:transform 150ms cubic-bezier(.16,1,.3,1),background 130ms ease,border-color 130ms ease,box-shadow 130ms ease}.dmt-popover:popover-open{opacity:1;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}@starting-style{.dmt-popover:popover-open{opacity:0}}}`,
-    `@media (prefers-reduced-transparency:reduce){:host{--hud-op:1}.dmt-drawer,.dmt-dock,.dmt-server,.dmt-compass,.dmt-horizon,.dmt-popover,.dmt-tray,.dmt-tl-plate{backdrop-filter:none}}`,
-    `@media (prefers-contrast:more){:host{--ln:oklch(58% .02 255);--dim:oklch(84% .015 255)}.dmt-pill,.dmt-btn,.dmt-port,.dmt-tl-plate,.dmt-compass{border-width:1.5px}}`,
-    `@media (max-height:500px){.dmt-tl-deck,.dmt-tl-track{height:92px}.dmt-tray{padding:5px 8px;gap:4px}.dmt-tray-pre{max-height:52px}.dmt-compass{width:76px;height:76px;padding:3px}.dmt-cmp-btn{width:22px;height:22px;font-size:10px}.dmt-server{max-height:min(36dvh,160px)}.dmt-tl-live{bottom:38px}}`,
-    `@media (pointer:coarse){.dmt-horizon{min-height:40px}.dmt-hz-btn,.dmt-ibtn,.dmt-tl-btn{min-height:30px;min-width:30px}.dmt-compass{width:100px;height:100px;padding:4px}.dmt-cmp-btn{width:29px;height:29px;font-size:12px}.dmt-tl-rail,.dmt-tl-nav{height:40px}.dmt-fab{height:36px}.dmt-fab-close{min-width:36px}.dmt-tl-live{bottom:46px}}`,
+    `@media (prefers-reduced-motion:no-preference){.dmt-lane{animation:dmt-flow .8s linear infinite}.dmt-topo,.dmt-topo-dot,.dmt-dock{transition:opacity 180ms ease}.dmt-server{transition:left 220ms ease,right 220ms ease,transform 220ms ease}.dmt-drawer{transition:left 240ms ease,right 240ms ease,display 220ms,opacity 180ms ease,scale 220ms cubic-bezier(.2,.9,.3,1);transition-behavior:allow-discrete}.dmt-drawer:not(.open){opacity:0;scale:.05}@starting-style{.dmt-drawer.open{opacity:0;scale:.05}}.dmt-port{transition:border-color 120ms,transform 100ms,opacity 120ms}.dmt-port:hover{transform:translateX(2px)}.dmt-hz-srch{transition:width 180ms cubic-bezier(.2,0,0,1)}.dmt-tl-slot,.dmt-tl-slot::after{transition:opacity 140ms ease}.dmt-tl-plate{transition:transform 150ms cubic-bezier(.16,1,.3,1),background 130ms ease,border-color 130ms ease,box-shadow 130ms ease}.dmt-popover:popover-open{opacity:1;transition:opacity 140ms ease,overlay 140ms,display 140ms;transition-behavior:allow-discrete}@starting-style{.dmt-popover:popover-open{opacity:0}}}`,
+    `@media (prefers-reduced-transparency:reduce){:host{--hud-op:1}.dmt-drawer,.dmt-dock,.dmt-server,.dmt-stage-bar,.dmt-horizon,.dmt-popover,.dmt-tray,.dmt-tl-plate{backdrop-filter:none}}`,
+    `@media (prefers-contrast:more){:host{--ln:oklch(58% .02 255);--dim:oklch(84% .015 255)}.dmt-pill,.dmt-btn,.dmt-port,.dmt-tl-plate,.dmt-stage-bar{border-width:1.5px}}`,
+    `@media (max-height:500px){.dmt-tl-deck,.dmt-tl-track{height:92px}.dmt-tray{padding:5px 8px;gap:4px}.dmt-tray-pre{max-height:52px}.dmt-server{max-height:min(36dvh,160px)}.dmt-tl-live{bottom:38px}}`,
+    `@media (pointer:coarse){.dmt-horizon{min-height:40px}.dmt-hz-btn,.dmt-ibtn,.dmt-tl-btn{min-height:30px;min-width:30px}.dmt-sb-btn{min-width:26px;height:26px}.dmt-sb-sel{height:26px}.dmt-tl-rail,.dmt-tl-nav{height:40px}.dmt-fab{height:36px}.dmt-fab-close{min-width:36px}.dmt-tl-live{bottom:46px}}`,
     `@media (forced-colors:active){.dmt-led,.dmt-err-dot,.dmt-status-dot{border:1px solid CanvasText}.active,.frozen{outline:2px solid Highlight;outline-offset:1px}.dmt-tl-slot.active .dmt-tl-plate{border:2px solid Highlight}}`
   ].join('')
 
   const clampSrvPos = () => {
-    const box = srvCol || serverPlane
-    if (!state.srvPos || !box) return
+    if (!state.srvPos || !serverPlane) return
     const vw = win.innerWidth || 1280, vh = win.innerHeight || 800
-    const hzR = $('dmt-horizon')?.getBoundingClientRect()
-    const topMin = hzR?.height ? Math.round(hzR.bottom) + 6 : 44
-    state.srvPos.x = clamp(Math.round(state.srvPos.x), 8, Math.max(8, vw - (box.offsetWidth || 196) - 8))
-    state.srvPos.y = clamp(Math.round(state.srvPos.y), topMin, Math.max(topMin, vh - (box.offsetHeight || 220) - 148))
+    const topR = $('dmt-top')?.getBoundingClientRect()
+    const topMin = topR?.height ? Math.round(topR.bottom) + 6 : 80
+    state.srvPos.x = clamp(Math.round(state.srvPos.x), 8, Math.max(8, vw - (serverPlane.offsetWidth || 196) - 8))
+    state.srvPos.y = clamp(Math.round(state.srvPos.y), topMin, Math.max(topMin, vh - (serverPlane.offsetHeight || 220) - 148))
   }
 
   const syncCfgBtns = () => {
@@ -1191,10 +1190,10 @@
   // Scales and centres the plane so it fills the free area between the top bar, the timeline and the Routes panel, without a scrollbar.
   const fitCam = () => {
     if (typeof win.DOMMatrix !== 'function') return
-    const v = state.view, W = win.innerWidth || 1280, deck = tlWrap?.getBoundingClientRect(), hzR = $('dmt-horizon')?.getBoundingClientRect()
-    const srv = !state.srvPos ? (srvCol || serverPlane)?.getBoundingClientRect() : null
+    const v = state.view, W = win.innerWidth || 1280, deck = tlWrap?.getBoundingClientRect(), topR = $('dmt-top')?.getBoundingClientRect()
+    const srv = !state.srvPos && state.showRoutes ? serverPlane?.getBoundingClientRect() : null
     let l = 14, r = W - 14
-    const t = hzR?.height ? Math.round(hzR.bottom) + 8 : 48, b = deck?.height ? deck.top - 8 : (win.innerHeight || 800) - 14
+    const t = topR?.height ? Math.round(topR.bottom) + 8 : 82, b = deck?.height ? deck.top - 8 : (win.innerHeight || 800) - 14
     if (srv?.width) { if (srv.left < W / 2) l = srv.right + 8; else r = srv.left - 8 }
     v.tx = v.ty = 0; v.scale = 1
     for (let i = 0; i < 4; i++) { // perspective is not linear in scale: a few rounds converge
@@ -1218,14 +1217,11 @@
       st.setProperty('--dmt-ry', `${v.ry}deg`); st.setProperty('--dmt-rx', `${v.rx}deg`); st.setProperty('--dmt-tx', `${v.tx}px`); st.setProperty('--dmt-ty', `${v.ty}px`)
       st.setProperty('--dmt-tz', `${v.tz}px`); st.setProperty('--dmt-sc', String(v.scale)); st.setProperty('--dmt-pw', `${w}px`); st.setProperty('--dmt-ph', `${h}px`)
     }
-    const br = gripEl && projectPlane(v)?.[2]
-    if (br) { gripEl.style.left = `${Math.round(br[0])}px`; gripEl.style.top = `${Math.round(br[1])}px` }
   }
-  // Drag, wheel and step moves: the camera on the next frame, the HUD (Routes side, popover) once the moves stop.
   const moveCam = () => {
     state.userInteracted3d = true
     camRaf ||= win.requestAnimationFrame?.(applyCam) || (applyCam(), 0)
-    clearTimeout(camSettle); camSettle = setTimeout(() => { if (!camDrag && !gripDrag) scheduleRender() }, 160)
+    clearTimeout(camSettle); camSettle = setTimeout(() => scheduleRender(), 160)
   }
   const fitView = (angles) => { if (angles) Object.assign(state.view, angles); state.needFit = true; state.userInteracted3d = true; scheduleRender() }
   const camStep = (k) => {
@@ -1251,21 +1247,18 @@
     }
     was3d = state.mode3d
     cachedBodyRect = null; routeAnchorCache.clear()
-    doc.documentElement.classList.toggle('dm-tools-3d', state.mode3d); gripEl?.classList.toggle('show', state.mode3d)
-    if (srvCol) {
-      srvCol.classList.toggle('show', state.mode3d)
-      if (state.srvPos) {
-        clampSrvPos(); srvCol.classList.add('custom'); srvCol.classList.remove('right')
-        srvCol.style.left = `${state.srvPos.x}px`; srvCol.style.top = `${state.srvPos.y}px`
-      } else {
-        srvCol.classList.remove('custom'); srvCol.style.left = srvCol.style.top = ''
-        srvCol.classList.toggle('right', v.ry > 6)
-      }
-    }
+    doc.documentElement.classList.toggle('dm-tools-3d', state.mode3d)
     if (serverPlane) {
       serverPlane.classList.toggle('show', state.mode3d && state.showRoutes)
       const srvRy = Math.round(clamp(16 + Math.max(0, 960 - (win.innerWidth || 1280)) * 0.032, 16, 34))
       serverPlane.style.setProperty('--dmt-srv-ry', `${srvRy}deg`)
+      if (state.srvPos) {
+        clampSrvPos(); serverPlane.classList.add('custom'); serverPlane.classList.remove('right')
+        serverPlane.style.left = `${state.srvPos.x}px`; serverPlane.style.top = `${state.srvPos.y}px`
+      } else {
+        serverPlane.classList.remove('custom'); serverPlane.style.left = serverPlane.style.top = ''
+        serverPlane.classList.toggle('right', v.ry > 6)
+      }
     }
     if (!state.mode3d) clearPops()
     renderTray(); renderTopBar(); renderTimeline(false); renderPopover()
@@ -1312,8 +1305,9 @@
   const renderTopBar = () => {
     if (!shadow) return
     syncTopology()
-    const hz = $('dmt-horizon')
+    const topWrap = $('dmt-top'), hz = $('dmt-horizon')
     if (!hz) return
+    topWrap?.classList.toggle('show', state.mode3d)
     hz.classList.toggle('show', state.mode3d)
     if (!state.mode3d) return
     const v = state.view, prof = NET_PROFILES[v.net] || NET_PROFILES.real
@@ -1339,6 +1333,13 @@
     syncPauseBtn($('dmt-tb-pause')); syncCfgBtns()
     const elMatch = $('dmt-tb-match')
     if (elMatch) elMatch.textContent = state.search.trim() ? `${state.events.filter((e) => matchesEv(e, true)).length}/${state.events.length}` : ''
+    const devSel = $('dmt-sb-dev'), devCus = $('dmt-sb-cus')
+    if (devSel) {
+      const cur = v.vw && v.vh ? `${v.vw}x${v.vh}` : 'auto'
+      const known = cur === 'auto' || [...devSel.options].some((o) => o.value === cur && o.value !== 'custom')
+      if (devCus) { devCus.hidden = known; if (!known) devCus.textContent = `${v.vw}×${v.vh}` }
+      devSel.value = known ? cur : 'custom'
+    }
   }
 
   const isTrafficHovered = () => trafficHover || !!(getBodyEl()?.matches?.(':hover') || bodyFrame?.matches?.(':hover'))
@@ -1574,8 +1575,8 @@
       popoverEl.style.bottom = `${r && r.height > 0 ? clamp(Math.round(vh - r.top + 8), 58, Math.max(58, vh - 240)) : 58}px`
       popoverEl.style.top = ''
     } else if (state.mode3d && !(hasPopover && hasAnchorPos)) {
-      const hzR = $('dmt-horizon')?.getBoundingClientRect()
-      popoverEl.style.top = `${hzR?.height ? Math.round(hzR.bottom) + 6 : 44}px`; popoverEl.style.bottom = ''
+      const topR = $('dmt-top')?.getBoundingClientRect()
+      popoverEl.style.top = `${topR?.height ? Math.round(topR.bottom) + 6 : 80}px`; popoverEl.style.bottom = ''
     } else { popoverEl.style.bottom = ''; popoverEl.style.top = '' }
     for (const el of popoverEl.querySelectorAll('[data-only3d]')) el.classList.toggle('hid', !state.mode3d || !supports3d)
     for (const el of popoverEl.querySelectorAll('[data-need3d]')) el.classList.toggle('hid', !supports3d)
@@ -1848,6 +1849,12 @@
     }
     if (d.replay) { e.stopPropagation(); replay(+d.replay); return }
     if (d.cs) { camStep(d.cs); return }
+    if (d.sz) {
+      const [w, h] = planeSize(), step = 80
+      resizePlane(d.sz === 'w-' ? w - step : d.sz === 'w+' ? w + step : w, d.sz === 'h-' ? h - step : d.sz === 'h+' ? h + step : h, true)
+      announce(`Page ${state.view.vw} by ${state.view.vh}`)
+      return
+    }
     if (t.hasAttribute('data-cam-reset')) { resetCam(); return }
     if (d.evId) { const id = +d.evId; state.selectedId = state.selectedId === id ? 0 : id; if (!state.mode3d) state.scrubId = 0; scheduleRender(); return }
     if (d.attrIdx != null) { const el = getBodyEl()?._attrEls?.[+d.attrIdx]; if (el) focusEl(el, 'get', `<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}>`) }
@@ -1858,6 +1865,11 @@
   }
   const onUiChange = (e) => {
     const t = e.target, d = t.dataset
+    if (t.id === 'dmt-sb-dev') {
+      if (t.value === 'auto') { state.view.vw = state.view.vh = 0; fitView() }
+      else { const [w, h] = t.value.split('x').map(Number); if (w && h) { state.view.vw = w; state.view.vh = h; fitView() } }
+      return
+    }
     if (d.camChk) { state.view[d.camChk] = !!t.checked; if (d.camChk === 'solo' && state.view.solo) dropActivePackets(1); scheduleRender(); return }
     if (d.wcProp != null) {
       const host = getBodyEl()?._wcEls?.[+d.wcIdx]
@@ -2009,14 +2021,19 @@
     }
     setHtml(shadow, (usedAdopted ? '' : `<style>${SHADOW_CSS}</style>`)
       + `<div id="dmt-live" class="dmt-sr-only" role="status" aria-live="polite"></div>`
+      + `<div class="dmt-top" id="dmt-top">`
       + `<header class="dmt-horizon" id="dmt-horizon" aria-label="3D DevTools Control Bar">`
       + `<div class="dmt-hz-flow">`
-      + `<div class="dmt-hz-grp"><button type="button" class="dmt-hz-btn on" id="dmt-tb-srv" aria-pressed="true">Routes</button><button type="button" class="dmt-hz-btn warn dmt-hz-flt hid" id="dmt-tb-flt" data-clear-flt></button><span class="dmt-hz-sep"></span><span class="dmt-hz-item" id="dmt-tb-wire">0 B</span><label class="dmt-hz-srch-wrap" title="Live search across timeline &amp; routes"><span style="opacity:.7" aria-hidden="true">🔍</span><input type="search" class="dmt-hz-srch" id="dmt-top-search" placeholder="Search…" aria-label="Search timeline and routes"><span class="dmt-hz-match" id="dmt-tb-match"></span></label></div>`
+      + `<div class="dmt-hz-grp"><button type="button" class="dmt-hz-btn on" id="dmt-tb-srv" aria-pressed="true">Routes</button><button type="button" class="dmt-hz-btn warn dmt-hz-flt hid" id="dmt-tb-flt" data-clear-flt></button><span class="dmt-hz-item" id="dmt-tb-wire">0 B</span><label class="dmt-hz-srch-wrap" title="Live search across timeline &amp; routes"><span style="opacity:.7" aria-hidden="true">🔍</span><input type="search" class="dmt-hz-srch" id="dmt-top-search" placeholder="Search…" aria-label="Search timeline and routes"><span class="dmt-hz-match" id="dmt-tb-match"></span></label></div>`
       + `<div class="dmt-hz-grp"><button type="button" class="dmt-hz-btn" id="dmt-tb-net">Real</button><span class="dmt-hz-netcmp hid" id="dmt-tb-netcmp"></span><button type="button" class="dmt-hz-btn" id="dmt-tb-spd">0.15×</button><button type="button" class="dmt-hz-btn" id="dmt-tb-pause" aria-label="Pause traffic capture" aria-pressed="false" title="Pause traffic capture">⏸</button><button type="button" class="dmt-hz-btn" id="dmt-tb-clear" aria-label="Clear captured history and routes" title="Clear history &amp; routes">⌫</button><button type="button" class="dmt-hz-btn" id="dmt-tb-cfg" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button></div>`
       + `</div>`
       + `<div class="dmt-hz-pin"><button type="button" class="dmt-hz-btn on" id="dmt-tb-3d" aria-pressed="true" title="Exit 3D stage (Alt+Shift+3)">3D</button><button type="button" class="dmt-hz-btn dmt-hz-close" id="dmt-tb-close" aria-label="Hide DevTools" title="Hide DevTools">×</button></div>`
       + `</header>`
-      + `<button type="button" class="dmt-grip" id="dmt-grip" aria-label="Page size: drag or arrow keys, double-click for the window size" title="Drag or arrow keys: page width and height · Double-click: window size">⇲</button>`
+      + `<div class="dmt-stage-bar" id="dmt-stage-bar" role="toolbar" aria-label="3D view and page viewport size">`
+      + `<div class="dmt-sb-grp"><button type="button" class="dmt-sb-btn" data-cs="l" aria-label="Move left" title="Move left (Alt+←)">←</button><button type="button" class="dmt-sb-btn" data-cs="u" aria-label="Move up" title="Move up (Alt+↑)">↑</button><button type="button" class="dmt-sb-btn" data-cs="d" aria-label="Move down" title="Move down (Alt+↓)">↓</button><button type="button" class="dmt-sb-btn" data-cs="r" aria-label="Move right" title="Move right (Alt+→)">→</button><button type="button" class="dmt-sb-btn" data-cs="rl" aria-label="Turn left" title="Turn left">↶</button><button type="button" class="dmt-sb-btn" data-cs="rr" aria-label="Turn right" title="Turn right">↷</button><button type="button" class="dmt-sb-btn" data-cs="out" aria-label="Zoom out" title="Zoom out (Alt+-)">−</button><button type="button" class="dmt-sb-btn" data-cs="in" aria-label="Zoom in" title="Zoom in (Alt+=)">+</button></div>`
+      + `<div class="dmt-sb-grp"><select class="dmt-sb-sel" id="dmt-sb-dev" aria-label="Page viewport preset" title="Simulated page viewport size"><option value="auto">Auto</option><option value="390x844">Phone 390×844</option><option value="768x1024">Tablet 768×1024</option><option value="1280x800">Laptop 1280×800</option><option value="1440x900">Desktop 1440×900</option><option value="custom" id="dmt-sb-cus" hidden>Custom</option></select><span class="dmt-sb-lbl">W</span><button type="button" class="dmt-sb-btn" data-sz="w-" aria-label="Narrower page width" title="Width −80px">−</button><button type="button" class="dmt-sb-btn" data-sz="w+" aria-label="Wider page width" title="Width +80px">+</button><span class="dmt-sb-lbl">H</span><button type="button" class="dmt-sb-btn" data-sz="h-" aria-label="Shorter page height" title="Height −80px">−</button><button type="button" class="dmt-sb-btn" data-sz="h+" aria-label="Taller page height" title="Height +80px">+</button><button type="button" class="dmt-sb-btn rst" data-cam-reset aria-label="Reset 3D view and page size" title="Reset view &amp; size">↺</button></div>`
+      + `</div>`
+      + `</div>`
       + `<div class="dmt-popover" id="dmt-popover" popover="auto" role="dialog" aria-label="DevTools Settings">`
       + `<div class="dmt-pop-hd"><span>⚙ Settings</span><button type="button" class="dmt-ibtn" id="dmt-pop-close" popovertarget="dmt-popover" popovertargetaction="hide" aria-label="Close settings" title="Close settings">×</button></div>`
       + `<div class="dmt-pop-row"><div class="dmt-pop-lbl"><span>HUD Opacity (α)</span><b id="dmt-pop-op-v">90%</b></div><input type="range" id="dmt-pop-op" data-cam="hudOpacity" min="0" max="1" step="0.01" value="0.9" list="dmt-op-marks" aria-label="HUD opacity" title="0%–100% · double-click to reset to 90%"><datalist id="dmt-op-marks"><option value="0.25"><option value="0.5"><option value="0.75"><option value="0.9"></datalist></div>`
@@ -2024,10 +2041,7 @@
       + `</div>`
       + `<svg class="dmt-lanes" id="dmt-lanes" aria-hidden="true"><g id="dmt-topo"></g><g id="dmt-ghosts"></g></svg>`
       + `<div class="dmt-wcs" id="dmt-wcs"></div><div class="dmt-wcs" id="dmt-heat" aria-hidden="true"></div><div class="dmt-pulses" id="dmt-pulses"></div><div class="dmt-pkts" id="dmt-pkts"></div>`
-      + `<div class="dmt-srv-col" id="dmt-srv-col">`
-      + `<div class="dmt-compass" id="dmt-compass" role="group" aria-label="3D view compass"><button type="button" class="dmt-cmp-btn" data-cs="rl" aria-label="Turn left" title="Turn left">↶</button><button type="button" class="dmt-cmp-btn" data-cs="u" aria-label="Move up" title="Move up (Alt+↑)">↑</button><button type="button" class="dmt-cmp-btn" data-cs="rr" aria-label="Turn right" title="Turn right">↷</button><button type="button" class="dmt-cmp-btn" data-cs="l" aria-label="Move left" title="Move left (Alt+←)">←</button><button type="button" class="dmt-cmp-btn rst" data-cam-reset aria-label="Reset 3D view to default" title="Reset to default view">↺</button><button type="button" class="dmt-cmp-btn" data-cs="r" aria-label="Move right" title="Move right (Alt+→)">→</button><button type="button" class="dmt-cmp-btn" data-cs="out" aria-label="Zoom out" title="Zoom out (Alt+-)">−</button><button type="button" class="dmt-cmp-btn" data-cs="d" aria-label="Move down" title="Move down (Alt+↓)">↓</button><button type="button" class="dmt-cmp-btn" data-cs="in" aria-label="Zoom in" title="Zoom in (Alt+=)">+</button></div>`
       + `<aside class="dmt-server" id="dmt-server" aria-label="3D Server Routes"></aside>`
-      + `</div>`
       + `<section class="dmt-tl-wrap" id="dmt-tl-wrap" aria-label="Traffic Inspector &amp; Timeline"><div class="dmt-tray" id="dmt-tray"></div><div class="dmt-tl-deck" id="dmt-tl-deck"><div class="dmt-tl-rail" aria-hidden="true"></div><div class="dmt-tl-nav dmt-tl-nav-l"><button type="button" class="dmt-tl-btn" id="dmt-tl-prev" aria-label="Previous message" title="Previous message ( [ )">◀</button></div><div class="dmt-tl-track" id="dmt-tl-track" role="listbox" aria-label="Captured messages timeline"></div><div class="dmt-tl-nav dmt-tl-nav-r"><button type="button" class="dmt-tl-btn" id="dmt-tl-next" aria-label="Next message" title="Next message ( ] )">▶</button><span class="dmt-tl-stat" id="dmt-tl-stat">0</span></div><button type="button" class="dmt-tl-btn dmt-tl-live hid" id="dmt-tl-last" title="Jump to latest">Live ⏭</button></div></section>`
       + `<div class="dmt-dock" id="dmt-dock"><button type="button" class="dmt-fab" id="dmt-fab-3d" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="Enter 3D stage (Alt+Shift+3)">3D</button><button type="button" class="dmt-fab" id="dmt-fab" aria-label="Toggle dmax DevTools" aria-expanded="false">⚡ <span class="dmt-pill-cnt" id="dmt-cnt">0</span><span class="dmt-pill-sep">·</span><span class="dmt-pill-wire" id="dmt-pill-wire">0 B</span><span class="dmt-pill-sse hid" id="dmt-pill-sse"></span><span class="dmt-pill-err hid" id="dmt-pill-err"></span></button><button type="button" class="dmt-fab dmt-fab-close" id="dmt-fab-close" aria-label="Hide dmax DevTools" title="Hide DevTools">×</button></div>`
       + `<section class="dmt-drawer" id="dmt-drawer" aria-label="dmax DevTools"><header class="dmt-head"><div class="dmt-head-l"><span class="dmt-status-dot" id="dmt-status-dot"></span><span class="dmt-status" id="dmt-status">Live</span><button type="button" class="dmt-hold-pill hid" id="dmt-live-pill" title="Resume live traffic tail"></button></div><div class="dmt-hbtns"><button type="button" class="dmt-ibtn" id="dmt-pause-btn" aria-label="Pause traffic capture" aria-pressed="false" title="Pause">⏸</button><button type="button" class="dmt-ibtn" id="dmt-clear-btn" aria-label="Clear" title="Clear">⌫</button><button type="button" class="dmt-ibtn" id="dmt-3d-btn" aria-label="Toggle 3D X-Ray" aria-pressed="false" title="3D stage (Alt+Shift+3)">3D</button><button type="button" class="dmt-ibtn" id="dmt-cfg-btn" popovertarget="dmt-popover" aria-label="Settings" aria-expanded="false" title="Settings">⚙</button><button type="button" class="dmt-ibtn" id="dmt-popout-btn" aria-label="Pop out DevTools drawer" aria-pressed="false" title="Pop out drawer into its own window">↗</button><button type="button" class="dmt-ibtn" id="dmt-close-btn" aria-label="Close" title="Minimize (Esc)">×</button></div></header><div class="dmt-metrics" id="dmt-metrics"><span id="dmt-m-wire">0 B</span><b id="dmt-m-morph">0m</b></div><div class="dmt-bar"><div class="dmt-tabs" role="tablist" aria-label="DevTools views"><button type="button" role="tab" aria-selected="true" tabindex="0" class="dmt-tab on" data-tab="traffic">Traffic 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="signals">Signals 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="wc">WC 0</button><button type="button" role="tab" aria-selected="false" tabindex="-1" class="dmt-tab" data-tab="attrs">Attrs 0</button></div><input type="search" class="dmt-search" id="dmt-search" placeholder="Filter…" aria-label="Filter devtools"><div class="dmt-chips" id="dmt-chips"></div></div><div class="dmt-body" id="dmt-body" role="tabpanel"></div></section>`)
@@ -2038,7 +2052,7 @@
     doc.documentElement.append(stageEl, hostEl)
     svgLanes = $('dmt-lanes'); topoGroup = $('dmt-topo'); ghostGroup = $('dmt-ghosts')
     wcLayer = $('dmt-wcs'); heatLayer = $('dmt-heat'); pktLayer = $('dmt-pkts'); pulseLayer = $('dmt-pulses')
-    srvCol = $('dmt-srv-col'); serverPlane = $('dmt-server'); tlWrap = $('dmt-tl-wrap'); tlDeck = $('dmt-tl-deck')
+    serverPlane = $('dmt-server'); tlWrap = $('dmt-tl-wrap'); tlDeck = $('dmt-tl-deck')
     tlTrack = $('dmt-tl-track'); tlTray = $('dmt-tray'); popoverEl = $('dmt-popover')
 
     const on = (id, fn, ev = 'click') => $(id)?.addEventListener(ev, fn)
@@ -2085,8 +2099,6 @@
     on('dmt-tb-pause', () => api.pause(!state.paused)); on('dmt-pause-btn', () => api.pause(!state.paused))
     on('dmt-pop-op', () => { state.view.hudOpacity = 0.9; const inp = $('dmt-pop-op'); if (inp) inp.value = '0.9'; apply3dVars() }, 'dblclick')
     on('dmt-tb-clear', () => api.clear()); on('dmt-clear-btn', () => api.clear())
-    gripEl = $('dmt-grip'); on('dmt-grip', onGripDown, 'pointerdown'); on('dmt-grip', onGripMove, 'pointermove'); on('dmt-grip', onGripUp, 'pointerup'); on('dmt-grip', onGripUp, 'pointercancel')
-    on('dmt-grip', onGripKey, 'keydown'); on('dmt-grip', () => { state.view.vw = state.view.vh = 0; fitView() }, 'dblclick')
     on('dmt-tb-3d', () => api.toggle3d()); on('dmt-3d-btn', () => api.toggle3d())
     on('dmt-popout-btn', togglePopout)
     on('dmt-close-btn', () => api.close())
@@ -2129,11 +2141,11 @@
     serverPlane.addEventListener('pointerdown', (e) => {
       if (!e.target.closest?.('[data-srv-drag]')) return
       e.preventDefault(); e.stopPropagation(); state.userInteracted3d = true
-      const r = (srvCol || serverPlane).getBoundingClientRect()
+      const r = serverPlane.getBoundingClientRect()
       srvDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top }
       doc.documentElement.classList.add('dm-tools-orbiting'); renderTopBar()
     })
-    onSrvMove = (e) => { if (!srvDrag || !srvCol) return; state.srvPos = { x: e.clientX - srvDrag.dx, y: e.clientY - srvDrag.dy }; apply3dVars() }
+    onSrvMove = (e) => { if (!srvDrag || !serverPlane) return; state.srvPos = { x: e.clientX - srvDrag.dx, y: e.clientY - srvDrag.dy }; apply3dVars() }
     onSrvUp = () => { if (!srvDrag) return; srvDrag = null; doc.documentElement.classList.remove('dm-tools-orbiting') }
     win.addEventListener('pointermove', onSrvMove); win.addEventListener('pointerup', onSrvUp)
 
@@ -2167,43 +2179,21 @@
     }
   }
 
-  let camDrag = null, gripDrag = null
   const resetCam = () => { state.view.vw = state.view.vh = 0; state.srvPos = null; state.showRoutes = true; fitView(defaultCam()) }
-  // Not user-select on <html>: an inherited property there restyles every element at each drag start and end (40-50 ms on 10k elements).
-  const onSelectStart = (e) => { if (gripDrag) e.preventDefault() }
-  // The plane follows the window until the grip sizes it.
   const onResize = () => { if (state.mode3d) { state.needFit ||= !state.view.vw; scheduleRender() } else if (state.cfgOpen) renderPopover() }
-  const onGripDown = (e) => {
-    e.preventDefault(); const [w, h] = planeSize(); gripDrag = { x: e.clientX, y: e.clientY, w, h }
-    doc.documentElement.classList.add('dm-tools-orbiting')
-    try { gripEl.setPointerCapture(e.pointerId) } catch { } // keeps the moves when the pointer leaves the small grip; absent for synthetic pointers
-  }
-  const onGripMove = (e) => {
-    if (!gripDrag) return
-    // A screen pixel is about 1/scale plane pixels (the turn is ignored).
-    resizePlane(Math.round(gripDrag.w + (e.clientX - gripDrag.x) / state.view.scale), Math.round(gripDrag.h + (e.clientY - gripDrag.y) / state.view.scale))
-    gripEl.dataset.size = `${state.view.vw}×${state.view.vh}`
-  }
   // shortcut: the body takes the size, but the page's vh/vw units and media queries still follow the window; an iframe would be needed for that.
-  const resizePlane = (w, h) => {
-    const v = state.view, tl0 = projectPlane(v)?.[0]
-    v.vw = clamp(w, 320, 3840); v.vh = clamp(h, 240, 2160)
-    const tl1 = projectPlane(v)?.[0] // the origin is the plane's centre: keep the top-left corner where it was on screen
-    if (tl0 && tl1) { v.tx = Math.round(v.tx + tl0[0] - tl1[0]); v.ty = Math.round(v.ty + tl0[1] - tl1[1]) }
+  const resizePlane = (w, h, refit = false) => {
+    const v = state.view
+    v.vw = clamp(w, 200, 3840); v.vh = clamp(h, 200, 2400)
+    if (refit) { fitView(); return }
     moveCam()
-  }
-  const onGripUp = () => { if (!gripDrag) return; gripDrag = null; delete gripEl.dataset.size; doc.documentElement.classList.remove('dm-tools-orbiting'); scheduleRender() }
-  const onGripKey = (e) => {
-    const k = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[e.key]
-    if (!k) return
-    e.preventDefault(); const [w, h] = planeSize(); resizePlane(w + k[0], h + k[1]); announce(`Page ${state.view.vw} by ${state.view.vh}`)
   }
 
   const boot = () => {
     installDmaxHooks()
     if (!origHandles.applyEls) win.addEventListener('load', installDmaxHooks, { once: true })
     for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.addEventListener(ev, trackUserEl, true)
-    win.addEventListener('resize', onResize); doc.addEventListener('keydown', onKey); doc.addEventListener('selectstart', onSelectStart)
+    win.addEventListener('resize', onResize); doc.addEventListener('keydown', onKey)
     if (typeof PerformanceObserver === 'function') {
       const supported = PerformanceObserver.supportedEntryTypes || null
       const addObs = (type, onEntries) => {
@@ -2441,6 +2431,14 @@
             if (vw > 0 && (cs?.position === 'fixed' || cs?.position === 'sticky') && (r.left < -1 || r.right > vw + 1)) {
               add('clipped-fixed', 'high', el, `Pinned control clipped outside ${vw}px viewport`)
             }
+            const pr = el.parentElement?.getBoundingClientRect?.(), pcs = el.parentElement ? win.getComputedStyle?.(el.parentElement) : null
+            if (pr && pcs && pr.width > 1 && pr.height > 1 && Math.abs(pr.width - pr.height) <= Math.max(pr.width, pr.height) * 0.25) {
+              const rs = String(pcs.borderTopLeftRadius || pcs.borderRadius || '').trim(), pR = Math.min(pr.width, pr.height) / 2
+              const isCirc = rs.endsWith('%') ? parseFloat(rs) >= 45 : (parseFloat(rs) || 0) >= pR * 0.9
+              if (isCirc && Math.hypot(r.left + r.width / 2 - (pr.left + pr.width / 2), r.top + r.height / 2 - (pr.top + pr.height / 2)) + Math.min(r.width, r.height) / 2 > pR + 1) {
+                add('clipped-by-curve', 'warn', el, 'Control extends past circular container curve')
+              }
+            }
           }
           if (el.tagName === 'P' && (el.textContent || '').trim().length > 120 && r.width > (parseFloat(cs?.fontSize) || 16) * 52) {
             add('measure-too-wide', 'warn', el, `Paragraph measure ${Math.round(r.width)}px exceeds comfortable ~68ch limit`)
@@ -2500,14 +2498,14 @@
       for (const o of perfObs) try { o.disconnect() } catch (_) {} perfObs.length = 0
       if (rafId && typeof win.cancelAnimationFrame === 'function') { win.cancelAnimationFrame(rafId); rafId = 0 }
       clearStageObjects(true); clearPops(); clearRings()
-      state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); camDrag = gripDrag = null; applyCam(); stageEl?.remove(); stageEl = gripEl = null
+      state.mode3d = false; win.cancelAnimationFrame?.(camRaf); clearTimeout(camSettle); applyCam(); stageEl?.remove(); stageEl = null
       doc.documentElement.classList.remove('dm-tools-3d', 'dm-tools-orbiting')
       try { doc.dispatchEvent(new CustomEvent('dm-tools:state', { detail: { visible: false, open: false, mode3d: false, destroyed: true } })) } catch (_) {}
       for (const ev of ['pointerdown', 'submit', 'input', 'change']) doc.removeEventListener(ev, trackUserEl, true)
       win.removeEventListener('resize', onResize)
       if (onSrvMove) win.removeEventListener('pointermove', onSrvMove)
       if (onSrvUp) win.removeEventListener('pointerup', onSrvUp)
-      doc.removeEventListener('keydown', onKey); doc.removeEventListener('selectstart', onSelectStart)
+      doc.removeEventListener('keydown', onKey)
       hostEl?.remove(); hostEl = shadow = null; doc.getElementById('dm-tools-stage-css')?.remove()
       if (origHandles.applyEls && globalThis.applyDmaxPatchElements === origHandles.wrappedEls) globalThis.applyDmaxPatchElements = origHandles.applyEls
       if (origHandles.applySigs && globalThis.applyDmaxPatchSigs === origHandles.wrappedSigs) globalThis.applyDmaxPatchSigs = origHandles.applySigs

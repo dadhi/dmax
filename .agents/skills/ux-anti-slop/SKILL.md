@@ -38,12 +38,14 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ### 6. Zero Collision, Zero Hidden Overflow & Zero Spill in Toolbars
 - **Wrap visibly instead of silently hiding controls behind horizontal scroll:** Never clip trailing toolbar controls mid-word inside an unindicated `overflow-x: auto` strip. Prune redundant controls first, then allow primary toolbars to wrap cleanly onto a compact 2nd row (`flex-wrap: wrap`) on narrow viewports while keeping pinned exit/close controls anchored at Row 1 top-right (`align-self: flex-start`).
+- **No floating / unconnected hairline dividers:** Never leave vertical or horizontal separator lines (`border-left`, `1px` spacer bars) floating mid-container disconnected from outer edges when a toolbar wraps — remove them and use spacing/grouping, or connect them cleanly edge-to-edge.
+- **Concentric, non-clipping control geometry:** Never place grid or corner buttons inside a tightly-fitted circular (`border-radius: 50%`) or heavily-rounded container where hover/press/focus fills get sliced by the parent's curve. Match inner control radius concentrically (`R_inner <= R_outer - padding`) and keep every interactive state strictly inside the container's safe inner bounds.
 - **No shrinking text into neighbors:** Inside any flex toolbar, give control groups `flex: 0 0 auto` so text/inputs never crush into siblings.
 - **Single-line rails stay single-line:** Status/empty captions inside fixed-height rails (`32–36px`) MUST have `min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%` so text never wraps vertically out of its pill.
 
 ### 7. Touch, Pointer & High-Frequency Ergonomics
 - Enforce `>= 44×44px` hit targets on coarse touch pointers (or compact `>= 28–30px` in radial dials) and `>= 24×24px` minimum on compact desktop HUDs.
-- **Prefer steady discrete controls over jittery touch void-gestures:** On mobile/touch 3D or canvas HUDs, replace erratic finger void-drag/pinch-zoom gestures + hint banners with an explicit compact on-canvas compass dial and one clear Reset-to-Default control.
+- **Prefer steady discrete controls over jittery touch void-gestures:** On mobile/touch 3D or canvas HUDs, replace erratic finger void-drag/pinch-zoom gestures, corner resize handles, and hint banners with a sleek narrow discrete control strip (pan/orbit/zoom + viewport size presets/steppers + single Reset) right under the navigation bar.
 - Never hide core functionality behind hover-only interactions (touch devices have no hover).
 - Freeze/hold live-streaming lists on pointer hover or active inspection so rows never jump out from under the user's cursor or tap.
 
@@ -67,7 +69,7 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 ### The 97% Machine-Checked Gate (0 Flake, 0 Tokens, Run First)
 1. **Runtime UX & Motion Audits (`dmTools.auditUx()` + `dmTools.auditMotion()` / WebMCP `dmax_devtools_snapshot({ ux: true, motion: true })`)**:
    - **High-severity blockers (must be `0`)**: `horizontal-overflow`, `hidden-hscroll-nav`, `nested-interactive` (WCAG 4.1.2), `unlabeled-input`, `unnamed-interactive`, `clipped-fixed`, `sibling-overlap`, `layout-transition`.
-   - **Warn-level slop checks**: `tiny-target`, `disabled-looking-toggle`, `clipped-text`, `duplicate-indicator`, `measure-too-wide` (`> 52 × fontSize`), `transition-all`, `ease-in-entrance`, `slow-micro`.
+   - **Warn-level slop checks**: `tiny-target`, `disabled-looking-toggle`, `clipped-text`, `clipped-by-curve`, `duplicate-indicator`, `measure-too-wide` (`> 52 × fontSize`), `transition-all`, `ease-in-entrance`, `slow-micro`.
 2. **Color & Contrast by Construction (`dmStyle.diagnose()`)**: Solve `--ink-dim` and `--ink-muted` against `--surface-2` (not only `--surface-1`) so every pill, table header, and label clears WCAG AA (`>= 4.5:1`) AND APCA in both Light & Dark modes.
 3. **Platform Hygiene (`modern-web-guidance legacy-scan`)**: `0` findings on touched files.
 4. **Dual-Viewport Automated Geometry Gate (`1280×800` Desktop + `390×844` Mobile)**:

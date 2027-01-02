@@ -402,7 +402,7 @@ async function testPage(browser, base, file, idx) {
 
         // Zero overlap & zero hidden off-screen overflow across wrapping top bar flow + pinned strip
         const checkNoOverlap = (container) => {
-          const items = [...container.querySelectorAll('button,input,.dmt-hz-item')].filter((el) => {
+          const items = [...container.querySelectorAll('button,input,select,.dmt-hz-item')].filter((el) => {
             const r = el.getBoundingClientRect();
             return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
           });
@@ -420,10 +420,14 @@ async function testPage(browser, base, file, idx) {
         };
         const scrollOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-flow'));
         const pinOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-pin'));
+        const pinEl = hz.querySelector('.dmt-hz-pin');
+        const noFloatingDivider = !!(pinEl && parseFloat(getComputedStyle(pinEl).borderLeftWidth) === 0);
 
-        const cmpEl = sr.getElementById('dmt-compass');
-        const cmpR = cmpEl ? cmpEl.getBoundingClientRect() : null;
-        const compassAboveRoutes = !!(cmpR && cmpR.width >= 70 && cmpR.left >= 0 && cmpR.right <= vw + 1 && cmpR.bottom <= srvR.top + 2);
+        const hzR = hz.getBoundingClientRect();
+        const sbEl = sr.getElementById('dmt-stage-bar');
+        const sbR = sbEl ? sbEl.getBoundingClientRect() : null;
+        const sbOverlap = sbEl ? checkNoOverlap(sbEl) : { ok: false, missing: true };
+        const stageBarUnderNav = !!(sbR && sbR.height >= 24 && sbR.top >= hzR.bottom - 1 && sbR.left >= -1 && sbR.right <= vw + 1 && sbOverlap.ok && !sr.getElementById('dmt-compass') && !sr.getElementById('dmt-grip') && noFloatingDivider);
 
         const tlEmpty = sr.querySelector('.dmt-tl-empty'), tlRail = sr.querySelector('.dmt-tl-rail');
         let tlEmptyFits = true;
@@ -431,7 +435,7 @@ async function testPage(browser, base, file, idx) {
           const er = tlEmpty.getBoundingClientRect(), rr = tlRail.getBoundingClientRect();
           tlEmptyFits = er.height <= rr.height && er.top >= rr.top - 2 && er.bottom <= rr.bottom + 2;
         }
-        const hintFits = compassAboveRoutes;
+        const hintFits = stageBarUnderNav;
 
         // Full-width carousel (Live pill floats above rather than eating track width) & open card tray close button pinned to top row
         const tlDeckEl = sr.getElementById('dmt-tl-deck'), tlTrackEl = sr.getElementById('dmt-tl-track'), tlLiveEl = sr.getElementById('dmt-tl-last');
