@@ -408,10 +408,10 @@
 
   // Soft-knee hyperbolic chroma projection into a profile's guardrail manifold (elastic when Energy > profile default)
   const projectChroma = (rawC, vivid, dark, P, hard = false) => {
-    if (rawC < 0.015) return 0
+    if (rawC < 0.015 || vivid <= 0.001) return 0
     const scaled = Math.max(0.055, rawC) * vivid
-    if (!P) return clamp(scaled, 0.04, dark ? 0.185 : 0.22)
-    const cMin = dark ? P.cMinD : P.cMinL, baseMax = dark ? P.cMaxD : P.cMaxL
+    if (!P) return clamp(scaled, vivid < 1 ? 0.04 * vivid : 0.04, dark ? 0.185 : 0.22)
+    const cMin = (dark ? P.cMinD : P.cMinL) * Math.min(1, vivid), baseMax = dark ? P.cMaxD : P.cMaxL
     const ratio = !hard && P.vividness > 0 ? vivid / P.vividness : 1
     const cMax = ratio > 1.02 ? clamp(baseMax * ratio, baseMax, dark ? 0.185 : 0.22) : baseMax
     const knee = cMax * 0.80
@@ -454,7 +454,7 @@
     const P = PROFILES[profileId] || PROFILES.balanced
     const seed = parseOklch(seedInput) || { L: 0.56, C: 0.175, H: 257 }
     const dark = isDarkMode(mode, 1)
-    const vivid = opts.vividness != null ? clamp(+opts.vividness, 0.35, 1.45) : P.vividness
+    const vivid = opts.vividness != null ? clamp(+opts.vividness, 0, 2) : P.vividness
     return solveAccent(seed, dark, vivid, seed.C < 0.015, P, opts.hard !== false)
   }
 
@@ -542,8 +542,8 @@
     const energy = opts.energy != null ? clamp(+opts.energy, 0, 1) : (opts.vividness != null ? clamp((+opts.vividness - 0.48) / 0.87, 0, 1) : P.energy)
     const comfort = opts.comfort != null ? clamp(+opts.comfort, 0, 1) : (opts.density === 'compact' ? 0.05 : opts.density === 'spacious' ? 0.95 : opts.density === 'comfortable' ? 0.45 : P.comfort)
     const softness = opts.softness != null ? clamp(+opts.softness, 0, 1) : (opts.radiusPreset === 'sharp' ? 0 : opts.radiusPreset === 'refined' ? 0.35 : opts.radiusPreset === 'soft' ? 0.65 : opts.radiusPreset === 'pill' ? 0.95 : P.softness)
-    const textScale = clamp(opts.textScale != null ? +opts.textScale : P.textScale, 0.85, 1.3)
-    const vivid = clamp(opts.vividness != null ? +opts.vividness : P.vividness, 0.35, 1.45)
+    const textScale = clamp(opts.textScale != null ? +opts.textScale : P.textScale, 0.5, 2)
+    const vivid = clamp(opts.vividness != null ? +opts.vividness : P.vividness, 0, 2)
     const clarityClamp = 1 - sstep(0.78, 1, crispness)
     const autoTint = warmth >= 0 ? lerp(0.008, 0.015, warmth) : lerp(0.008, 0.011, -warmth)
     const rawTint = opts.tint != null ? +opts.tint : (opts.warmth != null ? autoTint * clarityClamp : P.tint)
@@ -648,7 +648,7 @@
       emitRole('warn', parseOklch(warnCol), true)
       emitRole('bad', badParsed, true)
 
-      const inkDim = bestOn(s1, C.dim, neutralH)
+      const inkDim = bestOn(s2, C.dim, neutralH)
       const lineP = parseOklch(bestOn(s1, dark ? C.lineD : C.lineL, neutralH))
       const lineStrP = parseOklch(bestOn(s1, dark ? C.strongD : C.strongL, neutralH))
       const lineCol = formatGamutOklch(lineP.L, tint * 1.15, neutralH)
@@ -675,7 +675,7 @@
       Object.assign(colorVars, {
         '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
         '--ink': formatGamutOklch(inkParsed.L, inkParsed.C, inkParsed.H),
-        '--ink-dim': inkDim, '--ink-muted': bestOn(s1, Math.max(48, C.dim - 14), neutralH), '--muted': inkDim,
+        '--ink-dim': inkDim, '--ink-muted': bestOn(s2, Math.max(66, C.dim - 6), neutralH), '--muted': inkDim,
         '--line': lineCol, '--line-strong': lineStrCol,
         '--accent-ink': accentInk,
         '--accent-hover': formatGamutOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
@@ -726,7 +726,7 @@
     const motDist = motStill ? '0px' : Math.round(8 * clamp(mot.scale, 0.5, 1.3)) + 'px'
     const enterScale = motStill ? '1' : String(+(1 - 0.04 * clamp(mot.scale, 0.5, 1.2)).toFixed(3))
     const pressScale = motStill ? '1' : '0.97'
-    const ts = clamp(v.textScale != null ? +v.textScale : 1, 0.85, 1.3)
+    const ts = clamp(v.textScale != null ? +v.textScale : 1, 0.5, 2)
     const scTxt = (r) => ts === 1 ? `${r}rem` : `calc(${r}rem * var(--text-scale, 1))`
     const vars = { ...colorVars }
     for (let i = 1; i <= 6; i++) vars[`--sp-${i}`] = (v[`space${i}`] != null ? v[`space${i}`] : defs[i - 1].val) + 'rem'
@@ -1678,7 +1678,7 @@
     // Level 3: Tools, Diagnostics, Axis Decouplers (with per-axis unpin), Raw Tones & Layout
     const toolsBar = `<div class="tools"><button type="button" data-copy-css>copy styles</button>${isStandard ? '<button type="button" data-copy-dual title="Copy light-dark() dual CSS with OS empathy rules">dual css</button>' : ''}<button type="button" data-import-css>import</button><button type="button" data-reset data-m-ex:${signal}@.click="dmStyle.initVals(dmStyle.panels['${name}'])">reset</button></div>`
     const diagLine = isStandard ? `<div class="diag-line" data-m-ex:.@${signal}="(() => { const d = dmStyle.diagnose(val); return 'CVD ΔE ' + d.cvdDeutan + (d.glare ? ' · glare!' : '') + (d.ok ? (d.drift.length ? ' · ' + d.drift[0].label : ' · all checks ok') : ' · ' + d.issues.length + ' hint' + (d.issues.length > 1 ? 's' : '')) })()"></div>` : ''
-    const textScaleDecouple = `<label class="ctl"><span class="ctl-row"><span>Text size</span><code data-m-ex:.@${signal}="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span><span class="decouple-row"><input type="range" min="0.88" max="1.22" step="0.02" aria-label="Text size" data-m-ex:.value@${signal}="String((val && val.textScale) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.setToken(dmStyle.patchMeta(${sigJs}, { textScale: +val }), 'textScale', +val)"><button type="button" class="unpin" title="Restore Text size to Comfort lever" aria-label="Reset Text size" hidden data-m-sh^hidden@${signal}="Array.isArray(val && val.pinned) && val.pinned.includes('textScale')" data-m-ex:${signal}@.click="dmStyle.unpinToken(${sigJs}, 'textScale')">↺</button></span></label>`
+    const textScaleDecouple = `<label class="ctl"><span class="ctl-row"><span>Text size</span><code data-m-ex:.@${signal}="Math.round(((val && val.textScale) || 1) * 100) + '%'"></code></span><span class="decouple-row"><input type="range" min="0.5" max="2" step="0.02" list="${esc(name)}-dl-ts" aria-label="Text size" title="50%–200% · double-click to reset to 100%" data-m-ex:.value@${signal}="String((val && val.textScale) || 1)" data-m-ex:${signal}@.input^raf="dmStyle.setToken(dmStyle.patchMeta(${sigJs}, { textScale: +val }), 'textScale', +val)" data-m-ex:${signal}@.dblclick="dmStyle.unpinToken(${sigJs}, 'textScale')"><datalist id="${esc(name)}-dl-ts"><option value="0.88"><option value="1"><option value="1.12"><option value="1.25"><option value="1.5"></datalist><button type="button" class="unpin" title="Restore Text size to Comfort lever" aria-label="Reset Text size" hidden data-m-sh^hidden@${signal}="Array.isArray(val && val.pinned) && val.pinned.includes('textScale')" data-m-ex:${signal}@.click="dmStyle.unpinToken(${sigJs}, 'textScale')">↺</button></span></label>`
     const decoupleSec = isStandard ? `<div class="sub-group"><h4>Decouple axes</h4><div class="grid-2">${stdControls.neutral()}${stdControls.surface()}${stdControls.motion()}${textScaleDecouple}</div></div>` : ''
     const fineGrained = `${toolsBar}${diagLine}${decoupleSec}${parts.tone.length ? `<div class="sub-group"><h4>Tones</h4><div class="defs">${parts.tone.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}${parts.range.length ? `<div class="sub-group"><h4>Layout</h4><div class="defs">${parts.range.map((d) => renderDef(d, false)).join('')}</div></div>` : ''}`
     const tier3 = isStandard ? `<details class="sec" name="dm-style-tier" data-tier="3"><summary><span>Tokens &amp; CSS</span><span class="scent">Overrides · OKLCH · CVD · Export</span></summary>${fineGrained}</details>` : `<section class="group">${fineGrained}</section>`

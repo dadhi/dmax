@@ -378,6 +378,8 @@ async function testPage(browser, base, file, idx) {
         window.dmTools.show();
         await wait(60);
         const host = document.querySelector('dm-tools-host'), sr = host.shadowRoot;
+        const uxAud = window.dmTools.auditUx(document.body);
+        const uxHigh = (uxAud.issues || []).filter((i) => i.severity === 'high');
         const fabClose = sr.getElementById('dmt-fab-close');
         const fcR = fabClose.getBoundingClientRect();
         const fabCloseVis = fcR.width >= 24 && fcR.height >= 24 && fcR.left >= 0 && fcR.right <= vw + 1;
@@ -400,7 +402,7 @@ async function testPage(browser, base, file, idx) {
 
         // Zero overlap & zero hidden off-screen overflow across wrapping top bar flow + pinned strip
         const checkNoOverlap = (container) => {
-          const items = [...container.querySelectorAll('button,input,.dmt-hz-item')].filter((el) => {
+          const items = [...container.querySelectorAll('button,input,select,.dmt-hz-item')].filter((el) => {
             const r = el.getBoundingClientRect();
             return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
           });
@@ -418,10 +420,14 @@ async function testPage(browser, base, file, idx) {
         };
         const scrollOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-flow'));
         const pinOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-pin'));
+        const pinEl = hz.querySelector('.dmt-hz-pin');
+        const noFloatingDivider = !!(pinEl && parseFloat(getComputedStyle(pinEl).borderLeftWidth) === 0);
 
-        const cmpEl = sr.getElementById('dmt-compass');
-        const cmpR = cmpEl ? cmpEl.getBoundingClientRect() : null;
-        const compassAboveRoutes = !!(cmpR && cmpR.width >= 70 && cmpR.left >= 0 && cmpR.right <= vw + 1 && cmpR.bottom <= srvR.top + 2);
+        const hzR = hz.getBoundingClientRect();
+        const sbEl = sr.getElementById('dmt-stage-bar');
+        const sbR = sbEl ? sbEl.getBoundingClientRect() : null;
+        const sbOverlap = sbEl ? checkNoOverlap(sbEl) : { ok: false, missing: true };
+        const stageBarUnderNav = !!(sbR && sbR.height >= 24 && sbR.top >= hzR.bottom - 1 && sbR.left >= -1 && sbR.right <= vw + 1 && sbOverlap.ok && !sr.getElementById('dmt-compass') && !sr.getElementById('dmt-grip') && noFloatingDivider);
 
         const tlEmpty = sr.querySelector('.dmt-tl-empty'), tlRail = sr.querySelector('.dmt-tl-rail');
         let tlEmptyFits = true;
@@ -429,7 +435,7 @@ async function testPage(browser, base, file, idx) {
           const er = tlEmpty.getBoundingClientRect(), rr = tlRail.getBoundingClientRect();
           tlEmptyFits = er.height <= rr.height && er.top >= rr.top - 2 && er.bottom <= rr.bottom + 2;
         }
-        const hintFits = compassAboveRoutes;
+        const hintFits = stageBarUnderNav;
 
         // Full-width carousel (Live pill floats above rather than eating track width) & open card tray close button pinned to top row
         const tlDeckEl = sr.getElementById('dmt-tl-deck'), tlTrackEl = sr.getElementById('dmt-tl-track'), tlLiveEl = sr.getElementById('dmt-tl-last');
@@ -451,8 +457,9 @@ async function testPage(browser, base, file, idx) {
         sr.getElementById('dmt-tb-close').click();
         await wait(60);
         const closedOk = window.dmTools.getState().visible === false && host.hidden === true && tBtn?.getAttribute('aria-pressed') === 'false';
-        return { fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, trackFullWidth, liveFloats, trayCloseTopRow, closedOk };
+        return { uxHigh, fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, trackFullWidth, liveFloats, trayCloseTopRow, closedOk };
       })()`)
+      assert.strictEqual(mobTools.uxHigh.length, 0, `${file}: mobile auditUx() reported high-severity UX slop: ${JSON.stringify(mobTools.uxHigh)}`)
       assert(mobTools.fabCloseVis, `${file}: mobile minimized dock close button clipped/invisible`)
       assert(mobTools.pktsZ > mobTools.srvZ, `${file}: mobile 3D packets (z=${mobTools.pktsZ}) must stack above Routes (z=${mobTools.srvZ})`)
       assert(mobTools.srvRy >= 28, `${file}: mobile 390px Routes angle should steepen (>=28deg), got ${mobTools.srvRy}deg`)

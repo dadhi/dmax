@@ -13,11 +13,12 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ## 1. The 8 Non-Negotiable Human UX Invariants
 
-### 1. Sacred Escape & Close Controls (NNg #3 — User Control & Freedom)
+### 1. Sacred Escape, Close Controls & Guide-Don't-Block Ranges (NNg #3 — User Control & Freedom)
 - **Never clip or scroll-hide dismiss controls.** In any horizontally scrollable toolbar, place essential controls (`Close ×`, mode exit) in a **non-shrinking pinned sibling container** (`flex: none`) *outside* the `overflow-x: auto` scroll wrapper.
 - **Consistent top-row `×` placement.** Inside every dismissible box (inspector tray, drawer, modal, popover), pin `×` to the **top-right of Row 1** (`flex: none; align-self: flex-start` in a `flex-wrap: nowrap` header, outside any wrapping metadata/chips column) so narrow screens never push `×` onto row 2+.
 - **Close in every regime.** Minimized docks, floating pills, 2D drawers, popovers, and fullscreen/3D stages MUST each expose a dedicated, obvious `×` close/hide control inside the viewport.
 - **Layered `Escape` cascade.** `Escape` dismisses strictly one layer at a time (inline form → popover/modal → drawer → fullscreen/3D stage), never nuking the whole workspace unexpectedly.
+- **Guide, don't block — never artificially cap user control ranges.** Give sliders and numeric controls their full physically/mathematically meaningful domain (e.g., `0%–100%` opacity, `50%–200%` text scale, generous zoom/orbit bounds) instead of paternalistic caps like `65%–98%` or `88%–122%`. Guide toward comfortable sweet spots via sensible defaults, native `<datalist>` tick marks, live diagnostics, and double-click/reset-to-default — never by locking users out of the rest of the range. And verify every surface controlled by a slider actually binds to its CSS variable (no hardcoded `.95`/`.96` alpha overrides secretly defeating the slider).
 
 ### 2. Honest Bi-Directional Toggle State & Icon Parity (NNg #1 — Visibility of System Status)
 - **Never make an OFF button look disabled.** Do NOT use `opacity < 0.7` or `grayscale` on an inactive toggle button — humans read dimmed buttons as `disabled`. Use uniform monochrome `currentColor` iconography matching sibling nav icons in size, stroke, and color when OFF (avoid mismatched color emojis next to monochrome glyphs), and signal ON via accent border/soft fill/ring (`aria-pressed="true"`).
@@ -37,12 +38,14 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ### 6. Zero Collision, Zero Hidden Overflow & Zero Spill in Toolbars
 - **Wrap visibly instead of silently hiding controls behind horizontal scroll:** Never clip trailing toolbar controls mid-word inside an unindicated `overflow-x: auto` strip. Prune redundant controls first, then allow primary toolbars to wrap cleanly onto a compact 2nd row (`flex-wrap: wrap`) on narrow viewports while keeping pinned exit/close controls anchored at Row 1 top-right (`align-self: flex-start`).
+- **No floating / unconnected hairline dividers:** Never leave vertical or horizontal separator lines (`border-left`, `1px` spacer bars) floating mid-container disconnected from outer edges when a toolbar wraps — remove them and use spacing/grouping, or connect them cleanly edge-to-edge.
+- **Concentric, non-clipping control geometry:** Never place grid or corner buttons inside a tightly-fitted circular (`border-radius: 50%`) or heavily-rounded container where hover/press/focus fills get sliced by the parent's curve. Match inner control radius concentrically (`R_inner <= R_outer - padding`) and keep every interactive state strictly inside the container's safe inner bounds.
 - **No shrinking text into neighbors:** Inside any flex toolbar, give control groups `flex: 0 0 auto` so text/inputs never crush into siblings.
 - **Single-line rails stay single-line:** Status/empty captions inside fixed-height rails (`32–36px`) MUST have `min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%` so text never wraps vertically out of its pill.
 
 ### 7. Touch, Pointer & High-Frequency Ergonomics
 - Enforce `>= 44×44px` hit targets on coarse touch pointers (or compact `>= 28–30px` in radial dials) and `>= 24×24px` minimum on compact desktop HUDs.
-- **Prefer steady discrete controls over jittery touch void-gestures:** On mobile/touch 3D or canvas HUDs, replace erratic finger void-drag/pinch-zoom gestures + hint banners with an explicit compact on-canvas compass dial and one clear Reset-to-Default control.
+- **Prefer steady discrete controls over jittery touch void-gestures:** On mobile/touch 3D or canvas HUDs, replace erratic finger void-drag/pinch-zoom gestures, corner resize handles, and hint banners with a sleek narrow discrete control strip (pan/orbit/zoom + viewport size presets/steppers + single Reset) right under the navigation bar.
 - Never hide core functionality behind hover-only interactions (touch devices have no hover).
 - Freeze/hold live-streaming lists on pointer hover or active inspection so rows never jump out from under the user's cursor or tap.
 
@@ -59,9 +62,19 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ---
 
-## 2. Mandatory Automated Finish Gate (1280px Desktop + 390×844 Mobile)
+## 2. The 97/3 Anti-Slop Workflow (Deterministic Machine Gate First, Human Taste Second)
 
-**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 7 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
+**Never ask an agent to blindly self-critique its own screenshots first** — confirmation bias causes VLMs to hallucinate "looks great!" over clipped buttons, low contrast, or wide prose. Always split UI verification **97/3**:
+
+### The 97% Machine-Checked Gate (0 Flake, 0 Tokens, Run First)
+1. **Runtime UX & Motion Audits (`dmTools.auditUx()` + `dmTools.auditMotion()` / WebMCP `dmax_devtools_snapshot({ ux: true, motion: true })`)**:
+   - **High-severity blockers (must be `0`)**: `horizontal-overflow`, `hidden-hscroll-nav`, `nested-interactive` (WCAG 4.1.2), `unlabeled-input`, `unnamed-interactive`, `clipped-fixed`, `sibling-overlap`, `layout-transition`.
+   - **Warn-level slop checks**: `tiny-target`, `disabled-looking-toggle`, `clipped-text`, `clipped-by-curve`, `duplicate-indicator`, `measure-too-wide` (`> 52 × fontSize`), `transition-all`, `ease-in-entrance`, `slow-micro`.
+2. **Color & Contrast by Construction (`dmStyle.diagnose()`)**: Solve `--ink-dim` and `--ink-muted` against `--surface-2` (not only `--surface-1`) so every pill, table header, and label clears WCAG AA (`>= 4.5:1`) AND APCA in both Light & Dark modes.
+3. **Platform Hygiene (`modern-web-guidance legacy-scan`)**: `0` findings on touched files.
+4. **Dual-Viewport Automated Geometry Gate (`1280×800` Desktop + `390×844` Mobile)**:
+
+Every Playwright/CDP verification run MUST assert these 7 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
 
 1. **Zero horizontal page overflow:** `document.documentElement.scrollWidth <= window.innerWidth + 1`.
 2. **Zero sibling overlap in toolbars:** For every pair of visible sibling controls inside a header/toolbar, assert their bounding rects do not intersect (`!(a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1)`).
@@ -73,11 +86,9 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ---
 
-## 3. Quick Pre-PR Checklist
+## 3. The 3% Irreducible Human Taste & Visual-Crop Review (After 97% Passes)
 
-- [ ] Tested on real Chromium at `390×844` mobile AND `1280×800` desktop?
-- [ ] All close buttons visible without scrolling (and pinned on Row 1 top-right of every card/tray/drawer)?
-- [ ] Toggle icon matches sibling nav icons when OFF (never looks disabled) and highlights cleanly when ON in sync with all close paths?
-- [ ] Transient overlays/cards stack above static panels, and status pills float without carving dead space from carousels?
-- [ ] Request → server → response animations preserve causal order instead of firing simultaneously?
-- [ ] `modern-web-guidance legacy-scan` reports `0` findings on touched files?
+- [ ] **No AI aesthetic clichés:** Avoid unmotivated purple/blue mesh gradients, uniform 3-card-with-icon feature grids, unnecessary card-in-card nesting (outside live preview sandboxes), and decorative emoji clutter on buttons/headers.
+- [ ] **Domain personality & single dominant CTA:** One clear `.primary` action per form/section; visual density matches surface type (dense for tools/tables, airy for editorial).
+- [ ] **Real cropped screenshots (`390×844` mobile + `1280×800` desktop, Light + Dark):** Inspect actual rendered screenshots *only after* the 97% deterministic gate reports 0 high-severity issues.
+- [ ] **All states designed:** Empty, loading, error, offline, and reduced-motion states have real UI—not just the happy path.

@@ -57,7 +57,7 @@
   --chart-4: light-dark(oklch(75% 0.135 85), oklch(88% 0.115 85));
   --chart-5: light-dark(oklch(56% 0.135 24), oklch(56% 0.115 24));
   --chart-6: light-dark(oklch(37% 0.135 320), oklch(76% 0.115 320));
-  --syn-cmt: light-dark(oklch(55.2% 0.015 255), oklch(83% 0.006 255));
+  --syn-cmt: light-dark(oklch(48.8% 0.015 255), oklch(83.3% 0.006 255));
   --syn-kw: light-dark(oklch(46% 0.14 257), oklch(78% 0.113 257));
   --syn-str: light-dark(oklch(45% 0.119 152), oklch(80% 0.123 152));
   --syn-num: light-dark(oklch(48% 0.119 55), oklch(82% 0.117 55));
@@ -70,9 +70,9 @@
   --panel: light-dark(oklch(99.4% 0.003 255), oklch(18.6% 0.009 255));
   --panel-2: light-dark(oklch(95.3% 0.01 255), oklch(22.1% 0.01 255));
   --ink: light-dark(oklch(25.7% 0.015 255), oklch(89.8% 0.006 255));
-  --ink-dim: light-dark(oklch(55.2% 0.015 255), oklch(83% 0.006 255));
-  --ink-muted: light-dark(oklch(65.2% 0.015 255), oklch(75.1% 0.006 255));
-  --muted: light-dark(oklch(55.2% 0.015 255), oklch(83% 0.006 255));
+  --ink-dim: light-dark(oklch(48.8% 0.015 255), oklch(83.3% 0.006 255));
+  --ink-muted: light-dark(oklch(53.7% 0.015 255), oklch(80.2% 0.006 255));
+  --muted: light-dark(oklch(48.8% 0.015 255), oklch(83.3% 0.006 255));
   --line: light-dark(oklch(90.8% 0.01 255), oklch(47.2% 0.01 255));
   --line-strong: light-dark(oklch(85.6% 0.012 255), oklch(55.5% 0.012 255));
   --accent-ink: light-dark(oklch(52% 0.173 257), oklch(79.5% 0.104 257));
@@ -215,7 +215,7 @@
   h1 { font-size: var(--text-xl, 1.375rem); letter-spacing: var(--tracking-display, -.025em); }
   h2 { font-size: var(--text-lg, 1.125rem); }
   h3 { font-size: var(--text-base, 1rem); }
-  p { margin: .35rem 0; color: var(--ink-dim); text-wrap: pretty; }
+  p { margin: .35rem 0; color: var(--ink-dim); text-wrap: pretty; max-inline-size: var(--measure, 68ch); }
   a { color: var(--accent-ink, var(--accent)); }
   code { font: 500 .86em/1.35 var(--font-mono); padding: .08rem .3rem; border-radius: .3rem; background: var(--surface-2); color: var(--ink); overflow-wrap: anywhere; }
   pre { margin: .45rem 0 0; padding: .7rem .85rem; border: var(--line-1, 1px) solid var(--line); border-radius: var(--radius-1); background: var(--surface-2); font: 400 var(--text-xs, 12.5px)/var(--leading-body, 1.55) var(--font-mono); color: var(--ink); overflow: auto; }
