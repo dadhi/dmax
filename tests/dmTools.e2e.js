@@ -508,18 +508,29 @@ const wait = (ms = 25) => new Promise((r) => setTimeout(r, ms))
   assert.strictEqual(ipfsRoutes.length, 1, 'IPFS CIDv1 & CIDv0 paths normalize and group under single /ipfs/:cid route')
   assert(ipfsRoutes[0].count >= 2, `grouped /ipfs/:cid route should count both CID fetches, got ${ipfsRoutes[0].count}`)
 
-  // auditUx detects unnamed interactive button, tiny target & toolbar sibling overlap
+  // auditUx detects unnamed interactive button, tiny target, sibling overlap, unlabeled input, nested interactive, disabled-looking toggle & duplicate indicator
   const uxBox = wb.document.createElement('header')
-  uxBox.innerHTML = `<button id="ux-unnamed"></button><button id="ux-ok">OK</button>`
+  uxBox.innerHTML = `<button id="ux-unnamed"></button><button id="ux-ok">OK</button><input id="ux-unlbl" type="text"><button id="ux-outer"><a id="ux-inner" href="#x">Go</a></button><button id="ux-dim" aria-pressed="false" style="opacity:0.5">Toggle</button><span id="ux-d1">Routes 2</span><span id="ux-d2">ROUTES 2</span>`
   wb.document.body.appendChild(uxBox)
   const uBtn = wb.document.getElementById('ux-unnamed'), okBtn = wb.document.getElementById('ux-ok')
-  uBtn.getBoundingClientRect = () => ({ left: 10, top: 10, right: 26, bottom: 26, width: 16, height: 16 })
-  okBtn.getBoundingClientRect = () => ({ left: 18, top: 10, right: 60, bottom: 40, width: 42, height: 30 })
-  uxBox.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 48, width: 200, height: 48 })
+  const setBox = (id, l, t, w, h) => { wb.document.getElementById(id).getBoundingClientRect = () => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h }) }
+  setBox('ux-unnamed', 10, 10, 16, 16)
+  setBox('ux-ok', 18, 10, 42, 30)
+  setBox('ux-unlbl', 70, 10, 80, 30)
+  setBox('ux-outer', 160, 10, 60, 30)
+  setBox('ux-inner', 165, 12, 40, 26)
+  setBox('ux-dim', 230, 10, 60, 30)
+  setBox('ux-d1', 300, 10, 60, 20)
+  setBox('ux-d2', 370, 10, 60, 20)
+  uxBox.getBoundingClientRect = () => ({ left: 0, top: 0, right: 450, bottom: 48, width: 450, height: 48 })
   const uxRes = wb.dmTools.auditUx(uxBox)
   assert.strictEqual(uxRes.byRule['unnamed-interactive'], 1, 'auditUx flags visible unnamed button')
   assert.strictEqual(uxRes.byRule['tiny-target'], 1, 'auditUx flags <24px interactive target')
   assert.strictEqual(uxRes.byRule['sibling-overlap'], 1, 'auditUx flags overlapping toolbar controls')
+  assert.strictEqual(uxRes.byRule['unlabeled-input'], 1, 'auditUx flags unlabeled input')
+  assert.strictEqual(uxRes.byRule['nested-interactive'], 1, 'auditUx flags nested interactive link inside button')
+  assert.strictEqual(uxRes.byRule['disabled-looking-toggle'], 1, 'auditUx flags low-opacity inactive toggle')
+  assert.strictEqual(uxRes.byRule['duplicate-indicator'], 1, 'auditUx flags repeated "Routes 2" / "ROUTES 2" indicator')
   uxBox.remove()
 
   // WebMCP document.modelContext spec alignment (registerTool + unregisterTool)

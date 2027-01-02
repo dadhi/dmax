@@ -378,6 +378,8 @@ async function testPage(browser, base, file, idx) {
         window.dmTools.show();
         await wait(60);
         const host = document.querySelector('dm-tools-host'), sr = host.shadowRoot;
+        const uxAud = window.dmTools.auditUx(document.body);
+        const uxHigh = (uxAud.issues || []).filter((i) => i.severity === 'high');
         const fabClose = sr.getElementById('dmt-fab-close');
         const fcR = fabClose.getBoundingClientRect();
         const fabCloseVis = fcR.width >= 24 && fcR.height >= 24 && fcR.left >= 0 && fcR.right <= vw + 1;
@@ -451,8 +453,9 @@ async function testPage(browser, base, file, idx) {
         sr.getElementById('dmt-tb-close').click();
         await wait(60);
         const closedOk = window.dmTools.getState().visible === false && host.hidden === true && tBtn?.getAttribute('aria-pressed') === 'false';
-        return { fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, trackFullWidth, liveFloats, trayCloseTopRow, closedOk };
+        return { uxHigh, fabCloseVis, pktsZ, srvZ, srvRy, srvCompact, allPinnedOk, pinBtns, scrollOverlap, pinOverlap, tlEmptyFits, hintFits, trackFullWidth, liveFloats, trayCloseTopRow, closedOk };
       })()`)
+      assert.strictEqual(mobTools.uxHigh.length, 0, `${file}: mobile auditUx() reported high-severity UX slop: ${JSON.stringify(mobTools.uxHigh)}`)
       assert(mobTools.fabCloseVis, `${file}: mobile minimized dock close button clipped/invisible`)
       assert(mobTools.pktsZ > mobTools.srvZ, `${file}: mobile 3D packets (z=${mobTools.pktsZ}) must stack above Routes (z=${mobTools.srvZ})`)
       assert(mobTools.srvRy >= 28, `${file}: mobile 390px Routes angle should steepen (>=28deg), got ${mobTools.srvRy}deg`)

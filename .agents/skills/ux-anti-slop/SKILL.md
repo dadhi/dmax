@@ -59,9 +59,19 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ---
 
-## 2. Mandatory Automated Finish Gate (1280px Desktop + 390×844 Mobile)
+## 2. The 97/3 Anti-Slop Workflow (Deterministic Machine Gate First, Human Taste Second)
 
-**Never ship a UI/HUD change verified only on desktop.** Every Playwright/CDP verification run MUST assert these 7 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
+**Never ask an agent to blindly self-critique its own screenshots first** — confirmation bias causes VLMs to hallucinate "looks great!" over clipped buttons, low contrast, or wide prose. Always split UI verification **97/3**:
+
+### The 97% Machine-Checked Gate (0 Flake, 0 Tokens, Run First)
+1. **Runtime UX & Motion Audits (`dmTools.auditUx()` + `dmTools.auditMotion()` / WebMCP `dmax_devtools_snapshot({ ux: true, motion: true })`)**:
+   - **High-severity blockers (must be `0`)**: `horizontal-overflow`, `hidden-hscroll-nav`, `nested-interactive` (WCAG 4.1.2), `unlabeled-input`, `unnamed-interactive`, `clipped-fixed`, `sibling-overlap`, `layout-transition`.
+   - **Warn-level slop checks**: `tiny-target`, `disabled-looking-toggle`, `clipped-text`, `duplicate-indicator`, `measure-too-wide` (`> 52 × fontSize`), `transition-all`, `ease-in-entrance`, `slow-micro`.
+2. **Color & Contrast by Construction (`dmStyle.diagnose()`)**: Solve `--ink-dim` and `--ink-muted` against `--surface-2` (not only `--surface-1`) so every pill, table header, and label clears WCAG AA (`>= 4.5:1`) AND APCA in both Light & Dark modes.
+3. **Platform Hygiene (`modern-web-guidance legacy-scan`)**: `0` findings on touched files.
+4. **Dual-Viewport Automated Geometry Gate (`1280×800` Desktop + `390×844` Mobile)**:
+
+Every Playwright/CDP verification run MUST assert these 7 geometric & behavioral invariants at **both `1280×800` and `390×844`**:
 
 1. **Zero horizontal page overflow:** `document.documentElement.scrollWidth <= window.innerWidth + 1`.
 2. **Zero sibling overlap in toolbars:** For every pair of visible sibling controls inside a header/toolbar, assert their bounding rects do not intersect (`!(a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1)`).
@@ -73,11 +83,9 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 
 ---
 
-## 3. Quick Pre-PR Checklist
+## 3. The 3% Irreducible Human Taste & Visual-Crop Review (After 97% Passes)
 
-- [ ] Tested on real Chromium at `390×844` mobile AND `1280×800` desktop?
-- [ ] All close buttons visible without scrolling (and pinned on Row 1 top-right of every card/tray/drawer)?
-- [ ] Toggle icon matches sibling nav icons when OFF (never looks disabled) and highlights cleanly when ON in sync with all close paths?
-- [ ] Transient overlays/cards stack above static panels, and status pills float without carving dead space from carousels?
-- [ ] Request → server → response animations preserve causal order instead of firing simultaneously?
-- [ ] `modern-web-guidance legacy-scan` reports `0` findings on touched files?
+- [ ] **No AI aesthetic clichés:** Avoid unmotivated purple/blue mesh gradients, uniform 3-card-with-icon feature grids, unnecessary card-in-card nesting (outside live preview sandboxes), and decorative emoji clutter on buttons/headers.
+- [ ] **Domain personality & single dominant CTA:** One clear `.primary` action per form/section; visual density matches surface type (dense for tools/tables, airy for editorial).
+- [ ] **Real cropped screenshots (`390×844` mobile + `1280×800` desktop, Light + Dark):** Inspect actual rendered screenshots *only after* the 97% deterministic gate reports 0 high-severity issues.
+- [ ] **All states designed:** Empty, loading, error, offline, and reduced-motion states have real UI—not just the happy path.

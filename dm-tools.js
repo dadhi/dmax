@@ -2406,20 +2406,31 @@
         add('horizontal-overflow', 'high', doc.documentElement, `Document overflows viewport by ${Math.round(doc.documentElement.scrollWidth - vw)}px`)
       }
       const skipTags = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'SVG', 'PATH', 'DM-TOOLS-HOST', 'DM-TOOLS-STAGE'])
-      const isCtrl = (el) => el.tagName === 'BUTTON' || (el.tagName === 'A' && el.hasAttribute('href')) || (el.tagName === 'INPUT' && el.type !== 'hidden') || el.tagName === 'SELECT'
-      const barEls = []
-      const walk = (el) => {
+      const isCtrl = (el) => el.tagName === 'BUTTON' || (el.tagName === 'A' && el.hasAttribute('href')) || (el.tagName === 'INPUT' && el.type !== 'hidden') || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA'
+      const barEls = [], indMap = new Map()
+      const walk = (el, inCtrl = false) => {
         if (!el || el.nodeType !== 1 || checked >= maxEls || skipTags.has(el.tagName)) return
         checked++
         let cs, r
         try { cs = win.getComputedStyle?.(el); r = el.getBoundingClientRect?.() } catch (_) {}
         const vis = !!(r && r.width > 1 && r.height > 1 && cs?.visibility !== 'hidden' && cs?.display !== 'none')
+        const ctrl = vis && isCtrl(el)
         if (vis) {
-          if (el.tagName === 'HEADER' || el.tagName === 'NAV' || el.getAttribute?.('role') === 'toolbar') barEls.push(el)
-          if (isCtrl(el)) {
+          if (el.tagName === 'HEADER' || el.tagName === 'NAV' || el.getAttribute?.('role') === 'toolbar') {
+            barEls.push(el)
+            if ((el.scrollWidth || 0) > (el.clientWidth || 0) + 2) add('hidden-hscroll-nav', 'high', el, `Toolbar overflows horizontally (${el.scrollWidth}px > ${el.clientWidth}px)`)
+          }
+          if (ctrl) {
+            if (inCtrl) add('nested-interactive', 'high', el, 'Interactive control nested inside another interactive ancestor')
             if (el.tagName === 'BUTTON' || el.tagName === 'A') {
               const nm = (el.textContent || '').trim() || (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || '').trim()
               if (!nm) add('unnamed-interactive', 'high', el, 'Visible interactive control has no accessible name')
+              if ((el.scrollWidth || 0) > (el.clientWidth || 0) + 3 && cs?.textOverflow !== 'ellipsis' && !el.title) add('clipped-text', 'warn', el, 'Control label clipped without ellipsis or title')
+            } else if (!/^(submit|button|reset)$/.test(el.type || '') && !(el.labels?.length || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.closest?.('label'))) {
+              add('unlabeled-input', 'high', el, 'Visible form control has no associated label or aria-label')
+            }
+            if (el.getAttribute('aria-pressed') === 'false' && !el.disabled && (parseFloat(cs?.opacity) < 0.75 || (cs?.filter && cs.filter !== 'none'))) {
+              add('disabled-looking-toggle', 'warn', el, 'Inactive toggle looks disabled via opacity/filter')
             }
             const inProse = el.tagName === 'A' && !el.closest('nav,header,[role="toolbar"]')
             if (!inProse && (r.width < minHit || r.height < minHit)) {
@@ -2429,8 +2440,17 @@
               add('clipped-fixed', 'high', el, `Pinned control clipped outside ${vw}px viewport`)
             }
           }
+          if (el.tagName === 'P' && (el.textContent || '').trim().length > 120 && r.width > (parseFloat(cs?.fontSize) || 16) * 52) {
+            add('measure-too-wide', 'warn', el, `Paragraph measure ${Math.round(r.width)}px exceeds comfortable ~68ch limit`)
+          }
+          const directTxt = [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim()).map((n) => n.nodeValue.trim()).join(' ')
+          if (directTxt && /^[A-Za-z][A-Za-z\s]{1,18}\s*:?\s*\d+$/.test(directTxt) && !el.closest?.('table,ul,ol,select')) {
+            const k = directTxt.toLowerCase().replace(/[:\s]+/g, ' ')
+            if (indMap.has(k)) add('duplicate-indicator', 'warn', el, `Repeated indicator "${directTxt}" shown more than once`)
+            else indMap.set(k, el)
+          }
         }
-        for (let ch = el.firstElementChild; ch && checked < maxEls; ch = ch.nextElementSibling) walk(ch)
+        for (let ch = el.firstElementChild; ch && checked < maxEls; ch = ch.nextElementSibling) walk(ch, inCtrl || ctrl)
       }
       walk(root)
       for (const bar of barEls) {

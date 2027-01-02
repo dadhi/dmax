@@ -648,7 +648,7 @@
       emitRole('warn', parseOklch(warnCol), true)
       emitRole('bad', badParsed, true)
 
-      const inkDim = bestOn(s1, C.dim, neutralH)
+      const inkDim = bestOn(s2, C.dim, neutralH)
       const lineP = parseOklch(bestOn(s1, dark ? C.lineD : C.lineL, neutralH))
       const lineStrP = parseOklch(bestOn(s1, dark ? C.strongD : C.strongL, neutralH))
       const lineCol = formatGamutOklch(lineP.L, tint * 1.15, neutralH)
@@ -675,7 +675,7 @@
       Object.assign(colorVars, {
         '--bg': bg, '--surface-1': s1, '--surface-2': s2, '--surface-3': s3, '--panel': s1, '--panel-2': s2,
         '--ink': formatGamutOklch(inkParsed.L, inkParsed.C, inkParsed.H),
-        '--ink-dim': inkDim, '--ink-muted': bestOn(s1, Math.max(48, C.dim - 14), neutralH), '--muted': inkDim,
+        '--ink-dim': inkDim, '--ink-muted': bestOn(s2, Math.max(66, C.dim - 6), neutralH), '--muted': inkDim,
         '--line': lineCol, '--line-strong': lineStrCol,
         '--accent-ink': accentInk,
         '--accent-hover': formatGamutOklch(clamp(accParsed.L + (dark ? 0.05 : -0.05), 0.2, 0.9), accParsed.C, h),
