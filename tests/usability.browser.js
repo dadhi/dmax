@@ -392,20 +392,21 @@ async function testPage(browser, base, file, idx) {
         const srvCompact = srvR.width > 60 && srvR.right <= vw * 0.48;
 
         const hz = sr.getElementById('dmt-horizon');
-        const pinBtns = ['dmt-tb-3d', 'dmt-tb-tools', 'dmt-tb-close'].map((id) => {
+        const pinBtns = ['dmt-tb-3d', 'dmt-tb-close'].map((id) => {
           const r = sr.getElementById(id).getBoundingClientRect();
           return { id, ok: r.width >= 20 && r.height >= 20 && r.left >= 0 && r.right <= vw + 1, l: Math.round(r.left), r: Math.round(r.right) };
         });
         const allPinnedOk = pinBtns.every((b) => b.ok);
 
-        // Zero overlap between visible sibling controls in the scrollable strip & pinned strip
+        // Zero overlap & zero hidden off-screen overflow across wrapping top bar flow + pinned strip
         const checkNoOverlap = (container) => {
-          const items = [...container.querySelectorAll('button,input,.dmt-hz-item,.dmt-lag')].filter((el) => {
+          const items = [...container.querySelectorAll('button,input,.dmt-hz-item')].filter((el) => {
             const r = el.getBoundingClientRect();
             return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
           });
           for (let i = 0; i < items.length; i++) {
             const a = items[i].getBoundingClientRect();
+            if (a.left < -1 || a.right > vw + 1) return { ok: false, clipped: items[i].id || items[i].className };
             for (let j = i + 1; j < items.length; j++) {
               const b = items[j].getBoundingClientRect();
               if (a.right > b.left + 1.5 && b.right > a.left + 1.5 && a.bottom > b.top + 1.5 && b.bottom > a.top + 1.5) {
@@ -415,8 +416,12 @@ async function testPage(browser, base, file, idx) {
           }
           return { ok: true };
         };
-        const scrollOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-scroll'));
+        const scrollOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-flow'));
         const pinOverlap = checkNoOverlap(hz.querySelector('.dmt-hz-pin'));
+
+        const cmpEl = sr.getElementById('dmt-compass');
+        const cmpR = cmpEl ? cmpEl.getBoundingClientRect() : null;
+        const compassAboveRoutes = !!(cmpR && cmpR.width >= 70 && cmpR.left >= 0 && cmpR.right <= vw + 1 && cmpR.bottom <= srvR.top + 2);
 
         const tlEmpty = sr.querySelector('.dmt-tl-empty'), tlRail = sr.querySelector('.dmt-tl-rail');
         let tlEmptyFits = true;
@@ -424,9 +429,7 @@ async function testPage(browser, base, file, idx) {
           const er = tlEmpty.getBoundingClientRect(), rr = tlRail.getBoundingClientRect();
           tlEmptyFits = er.height <= rr.height && er.top >= rr.top - 2 && er.bottom <= rr.bottom + 2;
         }
-        const hintEl = sr.getElementById('dmt-tb-hint');
-        const hr = hintEl ? hintEl.getBoundingClientRect() : { left: 0, right: 0 };
-        const hintFits = !hintEl || (hr.left >= 0 && hr.right <= vw + 1);
+        const hintFits = compassAboveRoutes;
 
         // Full-width carousel (Live pill floats above rather than eating track width) & open card tray close button pinned to top row
         const tlDeckEl = sr.getElementById('dmt-tl-deck'), tlTrackEl = sr.getElementById('dmt-tl-track'), tlLiveEl = sr.getElementById('dmt-tl-last');

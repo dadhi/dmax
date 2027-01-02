@@ -35,16 +35,23 @@ Always pair with `/ponytails` (smallest complete fix), `/modern-web-guidance` (`
 - Never hardcode desktop panel widths (`196px`) or fixed 3D angles (`16deg`) that consume half a 390px phone screen.
 - Use fluid `clamp(...)` sizing and viewport-adaptive angles (e.g. steeper `rotateY` on narrow screens via CSS custom property updated on open & `resize`) so primary content keeps generous horizontal breathing room while auxiliary panels remain legible.
 
-### 6. Zero Collision & Zero Spill in Fixed Bars
-- **No shrinking text into neighbors:** Inside a single-row toolbar, give control groups `flex: 0 0 auto` inside an explicit `.scroll` flex child (`flex: 1 1 auto; min-width: 0; overflow-x: auto`). Never use `flex: 0 1 auto` on a group containing text + inputs without `overflow: hidden`.
+### 6. Zero Collision, Zero Hidden Overflow & Zero Spill in Toolbars
+- **Wrap visibly instead of silently hiding controls behind horizontal scroll:** Never clip trailing toolbar controls mid-word inside an unindicated `overflow-x: auto` strip. Prune redundant controls first, then allow primary toolbars to wrap cleanly onto a compact 2nd row (`flex-wrap: wrap`) on narrow viewports while keeping pinned exit/close controls anchored at Row 1 top-right (`align-self: flex-start`).
+- **No shrinking text into neighbors:** Inside any flex toolbar, give control groups `flex: 0 0 auto` so text/inputs never crush into siblings.
 - **Single-line rails stay single-line:** Status/empty captions inside fixed-height rails (`32–36px`) MUST have `min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%` so text never wraps vertically out of its pill.
 
 ### 7. Touch, Pointer & High-Frequency Ergonomics
-- Enforce `>= 44×44px` hit targets on coarse touch pointers (or generous padding) and `>= 24×24px` minimum on compact desktop HUDs.
+- Enforce `>= 44×44px` hit targets on coarse touch pointers (or compact `>= 28–30px` in radial dials) and `>= 24×24px` minimum on compact desktop HUDs.
+- **Prefer steady discrete controls over jittery touch void-gestures:** On mobile/touch 3D or canvas HUDs, replace erratic finger void-drag/pinch-zoom gestures + hint banners with an explicit compact on-canvas compass dial and one clear Reset-to-Default control.
 - Never hide core functionality behind hover-only interactions (touch devices have no hover).
 - Freeze/hold live-streaming lists on pointer hover or active inspection so rows never jump out from under the user's cursor or tap.
 
-### 8. Anti-AI-Slop Visual Restraint, Motion Budget & Causal Sequencing
+### 8. Zero Redundant Repetition & Honest Metrics (First Sign of UI Slop)
+- **Single indicator per fact:** Never repeat the same count, label, or view twice in the same viewport (e.g. `Routes 2` in the toolbar AND `ROUTES 2` on the panel; `Live · 300` above `Traffic 300`; opening a duplicate 2D events drawer on top of a 3D event carousel). Pruning repetition removes cognitive clutter AND immediately frees horizontal space on phones.
+- **No confusing or bogus metrics:** Never display a persistent scary badge derived from an unrelated one-off event (e.g. dividing `1000 / coldBootLongFrameMs` and showing `13fps` from initial page load while the page sits at 60 fps). Keep raw RUM diagnostics in tooltips or programmatic snapshots; only show live, self-explanatory metrics in persistent HUD pills.
+- **No decorative icon clutter on short text labels:** When a crisp 2-character label (`3D`) is already self-explanatory, don't prepend an arbitrary box glyph (`◫ 3D`).
+
+### 9. Anti-AI-Slop Visual Restraint, Motion Budget & Causal Sequencing
 - **Palette discipline:** Tinted neutrals (`oklch`), 1 primary accent + semantic roles; no generic purple-indigo neon gradients, no gratuitous glow/glassmorphism clutter, no pure `#000`/`#fff` harshness.
 - **Data typography:** Apply `font-variant-numeric: tabular-nums` to all live counters, timings, byte counts, and FPS badges so numbers never jitter horizontally.
 - **Motion discipline:** Compositor-only (`transform`, `opacity`, `clip-path`), `<= 300ms` micro-interactions, never `ease-in` on entrances (use `ease-out` or critically-damped `linear()` spring), zero decorative bounce on high-frequency controls, and strict `prefers-reduced-motion` / `--motion-scale: 0` compliance.
